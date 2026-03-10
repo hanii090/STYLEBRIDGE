@@ -1,0 +1,301 @@
+// app/tryon/result.tsx - Try-on result modal
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Image,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import {
+  X,
+  ShoppingBag,
+  Heart,
+  ArrowsClockwise,
+  Check,
+  ImageSquare,
+} from 'phosphor-react-native';
+import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/spacing';
+import { GlassCard, GlassButton, GlassChip } from '../../components/ui';
+import { useStore } from '../../store/useStore';
+
+export default function TryOnResultScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { tryOnResult, tryOnOutfit, setTryOnResult, setUserPhoto } = useStore();
+
+  const handleClose = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setTryOnResult(null);
+    setUserPhoto(null);
+    router.back();
+  };
+
+  const handleShopLook = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    // In a real app, navigate to shopping
+  };
+
+  const handleSave = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    // In a real app, save to gallery
+  };
+
+  const handleTryAnother = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setTryOnResult(null);
+    router.back();
+  };
+
+  return (
+    <View style={styles.container}>
+      <LinearGradient
+        colors={[colors.bg.gradient1, colors.bg.gradient2]}
+        style={StyleSheet.absoluteFillObject}
+      />
+
+      {/* Close button */}
+      <Pressable
+        style={[styles.closeButton, { top: insets.top + 16 }]}
+        onPress={handleClose}
+      >
+        <X size={24} color={colors.text.primary} weight="bold" />
+      </Pressable>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 32 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Result image */}
+        <Animated.View entering={FadeIn.delay(100).springify()} style={styles.imageContainer}>
+          {tryOnResult ? (
+            <Image
+              source={{ uri: `data:image/png;base64,${tryOnResult}` }}
+              style={styles.resultImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.resultImage, styles.placeholderImage]}>
+              <ImageSquare size={64} color={colors.text.tertiary} weight="thin" />
+              <Text style={styles.placeholderText}>Virtual try-on preview</Text>
+            </View>
+          )}
+          <LinearGradient
+            colors={[colors.metallic.gold, colors.metallic.bronze]}
+            style={styles.imageBorder}
+          />
+        </Animated.View>
+
+        {/* Match assessment */}
+        <Animated.View entering={FadeInUp.delay(200).springify()}>
+          <GlassCard style={styles.assessmentCard}>
+            <View style={styles.assessmentHeader}>
+              <View style={styles.matchBadge}>
+                <Check size={16} color="#FFF" weight="bold" />
+              </View>
+              <Text style={styles.assessmentTitle}>Great match!</Text>
+            </View>
+            <Text style={styles.assessmentText}>
+              This outfit complements your style beautifully. The colors and
+              silhouette work well with your body type.
+            </Text>
+          </GlassCard>
+        </Animated.View>
+
+        {/* Outfit items */}
+        {tryOnOutfit && (
+          <Animated.View entering={FadeInUp.delay(300).springify()}>
+            <Text style={styles.sectionTitle}>In This Look</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.itemsScroll}
+            >
+              {tryOnOutfit.translatedItems.map((item) => (
+                <Pressable key={item.id} style={styles.itemCard}>
+                  <View
+                    style={[
+                      styles.itemColorSwatch,
+                      { backgroundColor: item.color },
+                    ]}
+                  />
+                  <Text style={styles.itemName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.itemPrice}>
+                    ₹{item.price.toLocaleString()}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Animated.View>
+        )}
+
+        {/* Action buttons */}
+        <Animated.View entering={FadeInUp.delay(400).springify()} style={styles.actions}>
+          <GlassButton
+            title="Shop This Look"
+            onPress={handleShopLook}
+            icon={<ShoppingBag size={18} color="#FFF" />}
+          />
+          <View style={styles.secondaryActions}>
+            <GlassButton
+              title="Save"
+              variant="secondary"
+              onPress={handleSave}
+              icon={<Heart size={18} color={colors.text.primary} />}
+              style={styles.secondaryButton}
+            />
+            <GlassButton
+              title="Try Another"
+              variant="secondary"
+              onPress={handleTryAnother}
+              icon={<ArrowsClockwise size={18} color={colors.text.primary} />}
+              style={styles.secondaryButton}
+            />
+          </View>
+        </Animated.View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.bg.primary,
+  },
+  closeButton: {
+    position: 'absolute',
+    right: 20,
+    zIndex: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.glass.bg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.glass.border,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+  },
+  imageContainer: {
+    alignItems: 'center',
+    marginBottom: 24,
+    position: 'relative',
+  },
+  resultImage: {
+    width: 280,
+    height: 380,
+    borderRadius: radius.xl,
+    zIndex: 2,
+  },
+  placeholderImage: {
+    backgroundColor: colors.bg.tertiary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12,
+  },
+  placeholderText: {
+    ...typography.bodyMedium,
+    color: colors.text.tertiary,
+  },
+  imageBorder: {
+    position: 'absolute',
+    top: -3,
+    left: '50%',
+    marginLeft: -143,
+    width: 286,
+    height: 386,
+    borderRadius: radius.xl + 3,
+    zIndex: 1,
+  },
+  assessmentCard: {
+    marginBottom: 24,
+    backgroundColor: colors.semantic.success + '10',
+    borderColor: colors.semantic.success + '30',
+  },
+  assessmentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  matchBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.semantic.success,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  assessmentTitle: {
+    ...typography.headlineMedium,
+    color: colors.semantic.success,
+  },
+  assessmentText: {
+    ...typography.bodyMedium,
+    color: colors.text.secondary,
+    lineHeight: 22,
+  },
+  sectionTitle: {
+    ...typography.labelMedium,
+    color: colors.text.tertiary,
+    marginBottom: 12,
+  },
+  itemsScroll: {
+    gap: 12,
+    marginBottom: 32,
+  },
+  itemCard: {
+    width: 100,
+    padding: 12,
+    backgroundColor: colors.glass.bg,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.glass.border,
+  },
+  itemColorSwatch: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  itemName: {
+    ...typography.bodySmall,
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  itemPrice: {
+    ...typography.labelLarge,
+    color: colors.accent.primary,
+  },
+  actions: {
+    gap: 12,
+  },
+  secondaryActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  secondaryButton: {
+    flex: 1,
+  },
+});

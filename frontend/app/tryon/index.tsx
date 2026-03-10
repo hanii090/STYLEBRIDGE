@@ -1,0 +1,398 @@
+// app/tryon/index.tsx - Virtual try-on upload screen
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Image,
+} from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
+import {
+  CaretLeft,
+  UserFocus,
+  TShirt,
+  Check,
+  ImageSquare,
+  Sparkle,
+} from 'phosphor-react-native';
+import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
+import { spacing, radius } from '../../theme/spacing';
+import { GlassCard, GlassButton, GlassChip } from '../../components/ui';
+import { useStore } from '../../store/useStore';
+import { generateTryOn } from '../../services/api';
+
+const bodyTypes = ['Slim', 'Regular', 'Athletic', 'Plus'];
+
+export default function TryOnScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { userPhoto, setUserPhoto, tryOnOutfit, setTryOnResult } = useStore();
+  const [selectedBodyType, setSelectedBodyType] = useState('Regular');
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleBack = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    router.back();
+  };
+
+  const handleSelectUserPhoto = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.8,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0].base64) {
+      setUserPhoto(result.assets[0].base64);
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (!userPhoto || !tryOnOutfit) return;
+    
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    setIsGenerating(true);
+
+    try {
+      const outfitDescription = tryOnOutfit.translatedItems
+        .map((item) => `${item.name} (${item.color})`)
+        .join(', ');
+
+      const response = await generateTryOn({
+        user_photo_base64: userPhoto,
+        outfit_description: outfitDescription,
+        outfit_items: tryOnOutfit.translatedItems.map((item) => item.name),
+      });
+
+      if (response.success) {
+        setTryOnResult(response.generated_image_base64 || null);
+        router.push('/tryon/result');
+      }
+    } catch (error) {
+      console.error('Try-on generation error:', error);
+      // Navigate to result even on error (will show placeholder)
+      setTryOnResult(null);
+      router.push('/tryon/result');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const canGenerate = userPhoto && tryOnOutfit;
+
+  return (
+    <View style={styles.container}>
+      <LinearGradient
+        colors={[colors.bg.gradient1, colors.bg.gradient2]}
+        style={StyleSheet.absoluteFillObject}
+      />
+
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <Pressable style={styles.backButton} onPress={handleBack}>
+          <CaretLeft size={24} color={colors.text.primary} weight="bold" />
+        </Pressable>
+        <Text style={styles.headerTitle}>Virtual Try-On</Text>
+        <View style={styles.headerRight} />
+      </View>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeInDown.delay(100).springify()}>
+          <Text style={styles.description}>
+            Upload your photo and see yourself in the translated outfit
+          </Text>
+        </Animated.View>
+
+        {/* Photo selection cards */}
+        <Animated.View
+          entering={FadeInDown.delay(150).springify()}
+          style={styles.cardsContainer}
+        >
+          {/* User Photo */}
+          <GlassCard
+            style={styles.uploadCard}
+            onPress={handleSelectUserPhoto}
+            dashed={!userPhoto}
+          >
+            {userPhoto ? (
+              <View style={styles.selectedPhotoContainer}>
+                <Image
+                  source={{ uri: `data:image/jpeg;base64,${userPhoto}` }}
+                  style={styles.selectedPhoto}
+                  resizeMode="cover"
+                />
+                <View style={styles.checkBadge}>
+                  <Check size={14} color="#FFF" weight="bold" />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.uploadContent}>
+                <UserFocus size={36} color={colors.metallic.gold} weight="duotone" />
+                <Text style={styles.uploadLabel}>Your Photo</Text>
+                <Text style={styles.uploadHint}>Tap to select</Text>
+              </View>
+            )}
+          </GlassCard>
+
+          {/* Outfit */}
+          <GlassCard
+            style={[styles.uploadCard, styles.outfitCard]}
+          >
+            {tryOnOutfit ? (
+              <View style={styles.outfitContent}>
+                <View style={styles.outfitIconContainer}>
+                  <TShirt size={36} color={colors.semantic.success} weight="fill" />
+                </View>
+                <Text style={styles.outfitTitle} numberOfLines={2}>
+                  {tryOnOutfit.title}
+                </Text>
+                <Text style={styles.outfitItems}>
+                  {tryOnOutfit.translatedItems.length} items
+                </Text>
+                <View style={styles.checkBadge}>
+                  <Check size={14} color="#FFF" weight="bold" />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.uploadContent}>
+                <TShirt size={36} color={colors.text.tertiary} weight="thin" />
+                <Text style={styles.uploadLabel}>Outfit</Text>
+                <Text style={styles.uploadHint}>Select from translations</Text>
+              </View>
+            )}
+          </GlassCard>
+        </Animated.View>
+
+        {/* Body type selector */}
+        <Animated.View entering={FadeInDown.delay(200).springify()}>
+          <Text style={styles.sectionLabel}>Body Type (optional)</Text>
+          <View style={styles.bodyTypeContainer}>
+            {bodyTypes.map((type) => (
+              <GlassChip
+                key={type}
+                label={type}
+                selected={selectedBodyType === type}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedBodyType(type);
+                }}
+                size="small"
+              />
+            ))}
+          </View>
+        </Animated.View>
+
+        {/* Selected outfit details */}
+        {tryOnOutfit && (
+          <Animated.View entering={FadeInUp.delay(250).springify()}>
+            <Text style={styles.sectionLabel}>Outfit Items</Text>
+            <View style={styles.outfitItemsContainer}>
+              {tryOnOutfit.translatedItems.map((item) => (
+                <View key={item.id} style={styles.outfitItemRow}>
+                  <View
+                    style={[styles.itemColor, { backgroundColor: item.color }]}
+                  />
+                  <Text style={styles.itemName}>{item.name}</Text>
+                  <Text style={styles.itemBrand}>{item.brand}</Text>
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+        )}
+      </ScrollView>
+
+      {/* Generate button */}
+      <Animated.View
+        entering={FadeInUp.delay(300).springify()}
+        style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}
+      >
+        <GlassButton
+          title={isGenerating ? "Generating..." : "Generate Try-On ✨"}
+          onPress={handleGenerate}
+          disabled={!canGenerate || isGenerating}
+          icon={<Sparkle size={18} color="#FFF" weight="fill" />}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: colors.bg.primary,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.glass.bg,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.glass.border,
+  },
+  headerTitle: {
+    ...typography.headlineMedium,
+    color: colors.text.primary,
+  },
+  headerRight: {
+    width: 40,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 20,
+  },
+  description: {
+    ...typography.bodyMedium,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  cardsContainer: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 32,
+  },
+  uploadCard: {
+    flex: 1,
+    height: 180,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  outfitCard: {
+    backgroundColor: colors.semantic.success + '10',
+  },
+  uploadContent: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  uploadLabel: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+  },
+  uploadHint: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+  },
+  selectedPhotoContainer: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
+  },
+  selectedPhoto: {
+    width: '100%',
+    height: '100%',
+    borderRadius: radius.lg,
+  },
+  checkBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.semantic.success,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  outfitContent: {
+    alignItems: 'center',
+    gap: 8,
+    position: 'relative',
+    width: '100%',
+    height: '100%',
+    padding: 16,
+    justifyContent: 'center',
+  },
+  outfitIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.semantic.success + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  outfitTitle: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  outfitItems: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+  },
+  sectionLabel: {
+    ...typography.labelMedium,
+    color: colors.text.tertiary,
+    marginBottom: 12,
+  },
+  bodyTypeContainer: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 32,
+  },
+  outfitItemsContainer: {
+    backgroundColor: colors.glass.bg,
+    borderRadius: radius.lg,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: colors.glass.border,
+  },
+  outfitItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  itemColor: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+  },
+  itemName: {
+    ...typography.bodyMedium,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  itemBrand: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    backgroundColor: 'rgba(10, 10, 15, 0.9)',
+    borderTopWidth: 1,
+    borderTopColor: colors.glass.border,
+  },
+});
