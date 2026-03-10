@@ -1,4 +1,4 @@
-// app/tryon/index.tsx - Virtual try-on upload screen
+// app/tryon/index.tsx - Virtual try-on upload screen with warm design
 import React, { useState } from 'react';
 import {
   View,
@@ -8,7 +8,6 @@ import {
   Pressable,
   Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -19,13 +18,12 @@ import {
   UserFocus,
   TShirt,
   Check,
-  ImageSquare,
   Sparkle,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, GlassButton, GlassChip } from '../../components/ui';
+import { Card, Button, Chip } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { generateTryOn } from '../../services/api';
 
@@ -94,10 +92,9 @@ export default function TryOnScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[colors.bg.gradient1, colors.bg.gradient2]}
-        style={StyleSheet.absoluteFillObject}
-      />
+      {/* Decorative circles */}
+      <View style={[styles.circle, styles.circle1]} />
+      <View style={[styles.circle, styles.circle2]} />
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
@@ -125,10 +122,9 @@ export default function TryOnScreen() {
           style={styles.cardsContainer}
         >
           {/* User Photo */}
-          <GlassCard
-            style={styles.uploadCard}
+          <Pressable
+            style={[styles.uploadCard, userPhoto && styles.uploadCardActive]}
             onPress={handleSelectUserPhoto}
-            dashed={!userPhoto}
           >
             {userPhoto ? (
               <View style={styles.selectedPhotoContainer}>
@@ -143,16 +139,19 @@ export default function TryOnScreen() {
               </View>
             ) : (
               <View style={styles.uploadContent}>
-                <UserFocus size={36} color={colors.metallic.gold} weight="duotone" />
+                <UserFocus size={36} color={colors.accent.primary} weight="duotone" />
                 <Text style={styles.uploadLabel}>Your Photo</Text>
                 <Text style={styles.uploadHint}>Tap to select</Text>
               </View>
             )}
-          </GlassCard>
+          </Pressable>
 
           {/* Outfit */}
-          <GlassCard
-            style={[styles.uploadCard, styles.outfitCard]}
+          <View
+            style={[
+              styles.uploadCard,
+              tryOnOutfit && styles.uploadCardSuccess,
+            ]}
           >
             {tryOnOutfit ? (
               <View style={styles.outfitContent}>
@@ -176,7 +175,7 @@ export default function TryOnScreen() {
                 <Text style={styles.uploadHint}>Select from translations</Text>
               </View>
             )}
-          </GlassCard>
+          </View>
         </Animated.View>
 
         {/* Body type selector */}
@@ -184,7 +183,7 @@ export default function TryOnScreen() {
           <Text style={styles.sectionLabel}>Body Type (optional)</Text>
           <View style={styles.bodyTypeContainer}>
             {bodyTypes.map((type) => (
-              <GlassChip
+              <Chip
                 key={type}
                 label={type}
                 selected={selectedBodyType === type}
@@ -202,7 +201,7 @@ export default function TryOnScreen() {
         {tryOnOutfit && (
           <Animated.View entering={FadeInUp.delay(250).springify()}>
             <Text style={styles.sectionLabel}>Outfit Items</Text>
-            <View style={styles.outfitItemsContainer}>
+            <Card variant="elevated" style={styles.outfitItemsContainer}>
               {tryOnOutfit.translatedItems.map((item) => (
                 <View key={item.id} style={styles.outfitItemRow}>
                   <View
@@ -212,7 +211,7 @@ export default function TryOnScreen() {
                   <Text style={styles.itemBrand}>{item.brand}</Text>
                 </View>
               ))}
-            </View>
+            </Card>
           </Animated.View>
         )}
       </ScrollView>
@@ -222,11 +221,12 @@ export default function TryOnScreen() {
         entering={FadeInUp.delay(300).springify()}
         style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}
       >
-        <GlassButton
-          title={isGenerating ? "Generating..." : "Generate Try-On ✨"}
+        <Button
+          title={isGenerating ? "Generating..." : "Generate Try-On"}
           onPress={handleGenerate}
           disabled={!canGenerate || isGenerating}
-          icon={<Sparkle size={18} color="#FFF" weight="fill" />}
+          icon={<Sparkle size={18} color={colors.text.inverse} weight="fill" />}
+          fullWidth
         />
       </Animated.View>
     </View>
@@ -238,6 +238,24 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.primary,
   },
+  circle: {
+    position: 'absolute',
+    borderRadius: 999,
+    backgroundColor: colors.neutral.sand,
+    opacity: 0.4,
+  },
+  circle1: {
+    width: 300,
+    height: 300,
+    top: -50,
+    right: -100,
+  },
+  circle2: {
+    width: 200,
+    height: 200,
+    bottom: 100,
+    left: -80,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -246,21 +264,19 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.glass.bg,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card.bg,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.glass.border,
   },
   headerTitle: {
     ...typography.headlineMedium,
     color: colors.text.primary,
   },
   headerRight: {
-    width: 40,
+    width: 44,
   },
   scrollView: {
     flex: 1,
@@ -282,10 +298,22 @@ const styles = StyleSheet.create({
   uploadCard: {
     flex: 1,
     height: 180,
+    borderRadius: radius.xl,
+    backgroundColor: colors.card.bg,
+    borderWidth: 2,
+    borderColor: colors.card.border,
+    borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
   },
-  outfitCard: {
+  uploadCardActive: {
+    borderColor: colors.accent.primary,
+    borderStyle: 'solid',
+  },
+  uploadCardSuccess: {
+    borderColor: colors.semantic.success,
+    borderStyle: 'solid',
     backgroundColor: colors.semantic.success + '10',
   },
   uploadContent: {
@@ -308,7 +336,7 @@ const styles = StyleSheet.create({
   selectedPhoto: {
     width: '100%',
     height: '100%',
-    borderRadius: radius.lg,
+    borderRadius: radius.xl - 2,
   },
   checkBadge: {
     position: 'absolute',
@@ -358,12 +386,8 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   outfitItemsContainer: {
-    backgroundColor: colors.glass.bg,
-    borderRadius: radius.lg,
     padding: 16,
     gap: 12,
-    borderWidth: 1,
-    borderColor: colors.glass.border,
   },
   outfitItemRow: {
     flexDirection: 'row',
@@ -391,8 +415,8 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingTop: 16,
-    backgroundColor: 'rgba(10, 10, 15, 0.9)',
+    backgroundColor: colors.bg.primary,
     borderTopWidth: 1,
-    borderTopColor: colors.glass.border,
+    borderTopColor: colors.card.border,
   },
 });

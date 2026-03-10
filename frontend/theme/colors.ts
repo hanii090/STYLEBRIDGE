@@ -1,62 +1,63 @@
-// theme/colors.ts - Metallic Frost Design System
+// theme/colors.ts - Warm Earthy Color Palette
 
 export const colors = {
-  // ── Backgrounds ──
+  // ── Primary Backgrounds ──
   bg: {
-    primary: '#0A0A0F',        // Near-black with blue undertone
-    secondary: '#12121A',      // Slightly lighter dark
-    tertiary: '#1A1A28',       // Card backgrounds
-    gradient1: '#0D0D1A',      // Gradient start
-    gradient2: '#1A0A2E',      // Gradient end (deep purple)
+    primary: '#FAF7F0',        // Cream - main background
+    secondary: '#F5F1E8',      // Slightly darker cream
+    tertiary: '#EBE6DB',       // Card backgrounds
+    dark: '#4A4947',           // Dark sections
   },
 
-  // ── Glass ──
-  glass: {
-    bg: 'rgba(255, 255, 255, 0.06)',      // Glass panel fill
-    bgHover: 'rgba(255, 255, 255, 0.10)', // Glass panel hover
-    border: 'rgba(255, 255, 255, 0.12)',   // Subtle glass border
-    borderActive: 'rgba(255, 255, 255, 0.20)', // Active glass border
-    shimmer: 'rgba(255, 255, 255, 0.04)', // Inner shimmer highlight
-  },
-
-  // ── Accent — Rose Gold (primary action) ──
+  // ── Accent Colors ──
   accent: {
-    primary: '#E94560',        // Rose-red — CTAs, active states
-    secondary: '#FF6B81',      // Lighter rose — hover states
-    muted: 'rgba(233, 69, 96, 0.15)', // Background tint
-    gradient1: '#E94560',      // Gradient start
-    gradient2: '#C73550',      // Gradient end
+    primary: '#B17457',        // Terracotta - primary CTA
+    secondary: '#C48B6F',      // Lighter terracotta
+    muted: 'rgba(177, 116, 87, 0.12)', // Background tint
   },
 
-  // ── Metallic — Gold (premium feel) ──
-  metallic: {
-    gold: '#D4A843',           // Warm gold — icons, highlights
-    silver: '#C0C0D0',         // Cool silver — secondary icons
-    bronze: '#B87333',         // Bronze — tertiary accents
+  // ── Neutral Tones ──
+  neutral: {
+    sand: '#D8D2C2',           // Sandy beige - borders, dividers
+    warm: '#E5DFD0',           // Warm gray
+    cool: '#C9C3B5',           // Cool beige
   },
 
-  // ── Semantic ──
-  semantic: {
-    success: '#0D9488',        // Teal — matches, confirmations
-    warning: '#D97706',        // Amber — missing items, suggestions
-    error: '#DC2626',          // Red — errors
-    info: '#3B82F6',           // Blue — tips, info
-  },
-
-  // ── Text ──
+  // ── Text Colors ──
   text: {
-    primary: '#F5F5F7',        // Near-white
-    secondary: '#A0A0B0',     // Muted
-    tertiary: '#6B6B80',      // Subtle
-    inverse: '#0A0A0F',       // For light backgrounds
-    accent: '#E94560',         // Accent text
-    gold: '#D4A843',           // Metallic text
+    primary: '#4A4947',        // Dark charcoal - main text
+    secondary: '#7A7875',      // Medium gray - secondary text
+    tertiary: '#A9A5A0',       // Light gray - hints
+    inverse: '#FAF7F0',        // For dark backgrounds
+    accent: '#B17457',         // Terracotta text
+  },
+
+  // ── Card & Surface ──
+  card: {
+    bg: '#FFFFFF',
+    border: '#E5E0D5',
+    shadow: 'rgba(74, 73, 71, 0.08)',
+  },
+
+  // ── Semantic Colors ──
+  semantic: {
+    success: '#6B9080',        // Sage green
+    warning: '#D4A574',        // Warm amber
+    error: '#C17B7B',          // Muted red
+    info: '#8BA4B4',           // Soft blue
   },
 
   // ── Direction Tags ──
   direction: {
-    westernToDesi: { bg: 'rgba(233, 69, 96, 0.15)', text: '#FF6B81' },
-    desiToWestern: { bg: 'rgba(13, 148, 136, 0.15)', text: '#2DD4BF' },
-    fusion: { bg: 'rgba(212, 168, 67, 0.15)', text: '#D4A843' },
+    westernToDesi: { bg: '#F5EDE8', text: '#B17457', border: '#D8C4B8' },
+    desiToWestern: { bg: '#E8F0ED', text: '#6B9080', border: '#B8D4C8' },
+    fusion: { bg: '#F0EDE5', text: '#8B7355', border: '#D4C8B8' },
+  },
+
+  // ── Overlays ──
+  overlay: {
+    light: 'rgba(250, 247, 240, 0.9)',
+    dark: 'rgba(74, 73, 71, 0.7)',
+    gradient: ['transparent', 'rgba(74, 73, 71, 0.6)'],
   },
 } as const;

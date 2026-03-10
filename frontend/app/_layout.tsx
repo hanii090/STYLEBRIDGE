@@ -1,4 +1,4 @@
-// app/_layout.tsx - Root layout with navigation
+// app/_layout.tsx - Root layout
 import React from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -10,7 +10,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.container}>
       <View style={styles.container}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Stack
           screenOptions={{
             headerShown: false,
@@ -19,7 +19,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="index" />
-          <Stack.Screen name="onboarding" />
+          <Stack.Screen name="onboarding/index" />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen 
             name="translate/analyzing" 

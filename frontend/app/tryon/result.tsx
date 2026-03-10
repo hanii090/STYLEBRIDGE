@@ -1,4 +1,4 @@
-// app/tryon/result.tsx - Try-on result modal
+// app/tryon/result.tsx - Try-on result modal with warm design
 import React from 'react';
 import {
   View,
@@ -8,7 +8,6 @@ import {
   Pressable,
   Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -24,7 +23,7 @@ import {
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, GlassButton, GlassChip } from '../../components/ui';
+import { Card, Button } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 
 export default function TryOnResultScreen() {
@@ -57,10 +56,9 @@ export default function TryOnResultScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[colors.bg.gradient1, colors.bg.gradient2]}
-        style={StyleSheet.absoluteFillObject}
-      />
+      {/* Decorative circles */}
+      <View style={[styles.circle, styles.circle1]} />
+      <View style={[styles.circle, styles.circle2]} />
 
       {/* Close button */}
       <Pressable
@@ -92,15 +90,12 @@ export default function TryOnResultScreen() {
               <Text style={styles.placeholderText}>Virtual try-on preview</Text>
             </View>
           )}
-          <LinearGradient
-            colors={[colors.metallic.gold, colors.metallic.bronze]}
-            style={styles.imageBorder}
-          />
+          <View style={styles.imageBorder} />
         </Animated.View>
 
         {/* Match assessment */}
         <Animated.View entering={FadeInUp.delay(200).springify()}>
-          <GlassCard style={styles.assessmentCard}>
+          <Card variant="elevated" style={styles.assessmentCard}>
             <View style={styles.assessmentHeader}>
               <View style={styles.matchBadge}>
                 <Check size={16} color="#FFF" weight="bold" />
@@ -111,7 +106,7 @@ export default function TryOnResultScreen() {
               This outfit complements your style beautifully. The colors and
               silhouette work well with your body type.
             </Text>
-          </GlassCard>
+          </Card>
         </Animated.View>
 
         {/* Outfit items */}
@@ -135,7 +130,7 @@ export default function TryOnResultScreen() {
                     {item.name}
                   </Text>
                   <Text style={styles.itemPrice}>
-                    ₹{item.price.toLocaleString()}
+                    Rs {item.price.toLocaleString()}
                   </Text>
                 </Pressable>
               ))}
@@ -145,24 +140,25 @@ export default function TryOnResultScreen() {
 
         {/* Action buttons */}
         <Animated.View entering={FadeInUp.delay(400).springify()} style={styles.actions}>
-          <GlassButton
+          <Button
             title="Shop This Look"
             onPress={handleShopLook}
-            icon={<ShoppingBag size={18} color="#FFF" />}
+            icon={<ShoppingBag size={18} color={colors.text.inverse} />}
+            fullWidth
           />
           <View style={styles.secondaryActions}>
-            <GlassButton
+            <Button
               title="Save"
-              variant="secondary"
+              variant="outline"
               onPress={handleSave}
-              icon={<Heart size={18} color={colors.text.primary} />}
+              icon={<Heart size={18} color={colors.accent.primary} />}
               style={styles.secondaryButton}
             />
-            <GlassButton
+            <Button
               title="Try Another"
-              variant="secondary"
+              variant="outline"
               onPress={handleTryAnother}
-              icon={<ArrowsClockwise size={18} color={colors.text.primary} />}
+              icon={<ArrowsClockwise size={18} color={colors.accent.primary} />}
               style={styles.secondaryButton}
             />
           </View>
@@ -177,18 +173,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.primary,
   },
+  circle: {
+    position: 'absolute',
+    borderRadius: 999,
+    backgroundColor: colors.neutral.sand,
+    opacity: 0.4,
+  },
+  circle1: {
+    width: 300,
+    height: 300,
+    top: -50,
+    right: -100,
+  },
+  circle2: {
+    width: 200,
+    height: 200,
+    bottom: 200,
+    left: -80,
+  },
   closeButton: {
     position: 'absolute',
     right: 20,
     zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.glass.bg,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card.bg,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.glass.border,
   },
   scrollView: {
     flex: 1,
@@ -225,12 +237,13 @@ const styles = StyleSheet.create({
     width: 286,
     height: 386,
     borderRadius: radius.xl + 3,
+    backgroundColor: colors.accent.primary,
+    opacity: 0.3,
     zIndex: 1,
   },
   assessmentCard: {
     marginBottom: 24,
-    backgroundColor: colors.semantic.success + '10',
-    borderColor: colors.semantic.success + '30',
+    backgroundColor: colors.semantic.success + '15',
   },
   assessmentHeader: {
     flexDirection: 'row',
@@ -267,12 +280,12 @@ const styles = StyleSheet.create({
   itemCard: {
     width: 100,
     padding: 12,
-    backgroundColor: colors.glass.bg,
+    backgroundColor: colors.card.bg,
     borderRadius: radius.lg,
     alignItems: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: colors.glass.border,
+    borderColor: colors.card.border,
   },
   itemColorSwatch: {
     width: 40,

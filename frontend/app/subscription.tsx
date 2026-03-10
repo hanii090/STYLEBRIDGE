@@ -1,4 +1,4 @@
-// app/subscription.tsx - Premium paywall screen
+// app/subscription.tsx - Subscription screen with warm design
 import React, { useState } from 'react';
 import {
   View,
@@ -7,7 +7,6 @@ import {
   ScrollView,
   Pressable,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -21,7 +20,7 @@ import {
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { spacing, radius } from '../theme/spacing';
-import { GlassCard, GlassButton, GlassChip } from '../components/ui';
+import { Card, Button, Chip } from '../components/ui';
 
 const features = [
   'Unlimited translations',
@@ -43,27 +42,14 @@ export default function SubscriptionScreen() {
 
   const handleSubscribe = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    // In a real app, initiate payment flow
     router.back();
   };
 
-  const monthlyPrice = '£4.99';
-  const yearlyPrice = '£39.99';
-  const yearlyMonthly = '£3.33';
-
   return (
     <View style={styles.container}>
-      {/* Animated gradient background */}
-      <LinearGradient
-        colors={[colors.accent.primary + '20', colors.metallic.gold + '10', colors.bg.gradient2]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFillObject}
-      />
-
-      {/* Background orbs */}
-      <View style={[styles.orb, styles.orb1]} />
-      <View style={[styles.orb, styles.orb2]} />
+      {/* Decorative circles */}
+      <View style={[styles.circle, styles.circle1]} />
+      <View style={[styles.circle, styles.circle2]} />
 
       {/* Close button */}
       <Pressable
@@ -84,9 +70,9 @@ export default function SubscriptionScreen() {
         {/* Header */}
         <Animated.View entering={FadeIn.delay(100)} style={styles.header}>
           <View style={styles.crownContainer}>
-            <Crown size={48} color={colors.metallic.gold} weight="fill" />
+            <Crown size={40} color={colors.accent.primary} weight="fill" />
           </View>
-          <Text style={styles.title}>Unlock Style Bridge Pro</Text>
+          <Text style={styles.title}>Style Bridge Pro</Text>
           <Text style={styles.subtitle}>
             Get unlimited access to all features
           </Text>
@@ -94,7 +80,7 @@ export default function SubscriptionScreen() {
 
         {/* Features */}
         <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <GlassCard style={styles.featuresCard}>
+          <Card variant="elevated" style={styles.featuresCard}>
             {features.map((feature, index) => (
               <Animated.View
                 key={feature}
@@ -107,7 +93,7 @@ export default function SubscriptionScreen() {
                 <Text style={styles.featureText}>{feature}</Text>
               </Animated.View>
             ))}
-          </GlassCard>
+          </Card>
         </Animated.View>
 
         {/* Pricing toggle */}
@@ -150,35 +136,29 @@ export default function SubscriptionScreen() {
               >
                 Yearly
               </Text>
-              {isYearly && (
-                <View style={styles.saveBadge}>
-                  <Text style={styles.saveText}>SAVE 33%</Text>
-                </View>
-              )}
             </Pressable>
           </View>
 
           <View style={styles.priceContainer}>
             <Text style={styles.priceValue}>
-              {isYearly ? yearlyPrice : monthlyPrice}
+              {isYearly ? '£39.99' : '£4.99'}
             </Text>
             <Text style={styles.pricePeriod}>
               {isYearly ? '/year' : '/month'}
             </Text>
           </View>
           {isYearly && (
-            <Text style={styles.priceBreakdown}>
-              That's just {yearlyMonthly}/month
-            </Text>
+            <Text style={styles.priceBreakdown}>Save 33% - just £3.33/month</Text>
           )}
         </Animated.View>
 
         {/* CTA */}
         <Animated.View entering={FadeInUp.delay(500).springify()} style={styles.ctaContainer}>
-          <GlassButton
+          <Button
             title="Start Free Trial"
             onPress={handleSubscribe}
-            icon={<Sparkle size={18} color="#FFF" weight="fill" />}
+            fullWidth
+            icon={<Sparkle size={18} color={colors.text.inverse} weight="fill" />}
           />
           <Pressable onPress={handleClose}>
             <Text style={styles.maybeLater}>Maybe later</Text>
@@ -197,38 +177,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.primary,
   },
-  orb: {
+  circle: {
     position: 'absolute',
-    borderRadius: 200,
+    borderRadius: 999,
+    backgroundColor: colors.neutral.sand,
+    opacity: 0.4,
   },
-  orb1: {
-    width: 400,
-    height: 400,
-    top: -100,
-    right: -100,
-    backgroundColor: colors.accent.primary,
-    opacity: 0.08,
-  },
-  orb2: {
+  circle1: {
     width: 300,
     height: 300,
-    bottom: 100,
-    left: -100,
-    backgroundColor: colors.metallic.gold,
-    opacity: 0.06,
+    top: -50,
+    right: -100,
+  },
+  circle2: {
+    width: 200,
+    height: 200,
+    bottom: 200,
+    left: -80,
   },
   closeButton: {
     position: 'absolute',
     right: 20,
     zIndex: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.glass.bg,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card.bg,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.glass.border,
   },
   scrollView: {
     flex: 1,
@@ -244,7 +220,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: colors.metallic.gold + '15',
+    backgroundColor: colors.accent.muted,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
@@ -287,20 +263,15 @@ const styles = StyleSheet.create({
   },
   toggleContainer: {
     flexDirection: 'row',
-    backgroundColor: colors.glass.bg,
+    backgroundColor: colors.bg.tertiary,
     borderRadius: radius.full,
     padding: 4,
     marginBottom: 24,
-    borderWidth: 1,
-    borderColor: colors.glass.border,
   },
   toggleOption: {
     paddingVertical: 10,
     paddingHorizontal: 24,
     borderRadius: radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   toggleOptionActive: {
     backgroundColor: colors.accent.primary,
@@ -310,17 +281,6 @@ const styles = StyleSheet.create({
     color: colors.text.secondary,
   },
   toggleTextActive: {
-    color: '#FFF',
-  },
-  saveBadge: {
-    backgroundColor: colors.metallic.gold,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-  },
-  saveText: {
-    ...typography.mono,
-    fontSize: 8,
     color: colors.text.inverse,
   },
   priceContainer: {
@@ -339,7 +299,7 @@ const styles = StyleSheet.create({
   },
   priceBreakdown: {
     ...typography.bodySmall,
-    color: colors.text.secondary,
+    color: colors.semantic.success,
     marginTop: 8,
   },
   ctaContainer: {
@@ -347,7 +307,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   maybeLater: {
-    ...typography.bodyMedium,
+    ...typography.labelLarge,
     color: colors.text.tertiary,
   },
   trialText: {

@@ -1,32 +1,27 @@
-// app/(tabs)/explore.tsx - Explore grid screen
+// app/(tabs)/explore.tsx - Explore grid with outfit images
 import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  Pressable,
   RefreshControl,
   Dimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import {
-  MagnifyingGlass,
-  ImageSquare,
-  Heart,
-} from 'phosphor-react-native';
+import { MagnifyingGlass } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, GlassChip, GlassInput, DirectionTag, ShimmerLoader } from '../../components/ui';
+import { Input, Chip, OutfitCard } from '../../components/ui';
 import { filterCategories, demoTranslations, trendingLooks } from '../../constants/demo-data';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_WIDTH = (SCREEN_WIDTH - 52) / 2;
+const CARD_GAP = 12;
+const CARD_WIDTH = (SCREEN_WIDTH - 40 - CARD_GAP) / 2;
 
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
@@ -35,16 +30,15 @@ export default function ExploreScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Mock explore data - combining demo data
   const exploreItems = [
     ...demoTranslations,
     ...trendingLooks.map((t, i) => ({
       id: `explore-${i}`,
       title: t.title,
       direction: t.direction,
+      sourceImage: t.image,
       vibes: ['Stylish'],
       likes: t.likes,
-      height: i % 2 === 0 ? 260 : 180,
     })),
   ];
 
@@ -60,11 +54,6 @@ export default function ExploreScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[colors.bg.gradient1, colors.bg.gradient2]}
-        style={StyleSheet.absoluteFillObject}
-      />
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -87,7 +76,7 @@ export default function ExploreScreen() {
 
         {/* Search */}
         <Animated.View entering={FadeInDown.delay(150).springify()}>
-          <GlassInput
+          <Input
             placeholder="Search styles, occasions..."
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -104,7 +93,7 @@ export default function ExploreScreen() {
             contentContainerStyle={styles.filterScroll}
           >
             {filterCategories.map((filter) => (
-              <GlassChip
+              <Chip
                 key={filter}
                 label={filter}
                 selected={selectedFilter === filter}
@@ -123,45 +112,19 @@ export default function ExploreScreen() {
               .map((item, index) => (
                 <Animated.View
                   key={item.id}
-                  entering={FadeInUp.delay(250 + index * 30).springify()}
+                  entering={FadeInUp.delay(250 + index * 50).springify()}
                 >
-                  <Pressable
-                    style={[
-                      styles.gridCard,
-                      { height: index % 2 === 0 ? 260 : 180 },
-                    ]}
+                  <OutfitCard
+                    id={item.id}
+                    title={item.title}
+                    image={item.sourceImage}
+                    direction={item.direction}
+                    likes={'likes' in item ? item.likes : undefined}
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       router.push(`/translate/${item.id}`);
                     }}
-                  >
-                    <View style={styles.cardImagePlaceholder}>
-                      <ImageSquare
-                        size={40}
-                        color={colors.text.tertiary}
-                        weight="thin"
-                      />
-                    </View>
-                    <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.8)']}
-                      style={styles.cardOverlay}
-                    >
-                      <DirectionTag direction={item.direction} size="small" />
-                      <Text style={styles.cardTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      {'likes' in item && (
-                        <View style={styles.likesRow}>
-                          <Heart
-                            size={12}
-                            color={colors.accent.secondary}
-                            weight="fill"
-                          />
-                          <Text style={styles.likesText}>{item.likes}</Text>
-                        </View>
-                      )}
-                    </LinearGradient>
-                  </Pressable>
+                    size={index % 2 === 0 ? 'large' : 'medium'}
+                  />
                 </Animated.View>
               ))}
           </View>
@@ -171,35 +134,19 @@ export default function ExploreScreen() {
               .map((item, index) => (
                 <Animated.View
                   key={item.id}
-                  entering={FadeInUp.delay(280 + index * 30).springify()}
+                  entering={FadeInUp.delay(280 + index * 50).springify()}
                 >
-                  <Pressable
-                    style={[
-                      styles.gridCard,
-                      { height: index % 2 === 0 ? 180 : 260 },
-                    ]}
+                  <OutfitCard
+                    id={item.id}
+                    title={item.title}
+                    image={item.sourceImage}
+                    direction={item.direction}
+                    likes={'likes' in item ? item.likes : undefined}
                     onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                       router.push(`/translate/${item.id}`);
                     }}
-                  >
-                    <View style={styles.cardImagePlaceholder}>
-                      <ImageSquare
-                        size={40}
-                        color={colors.text.tertiary}
-                        weight="thin"
-                      />
-                    </View>
-                    <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.8)']}
-                      style={styles.cardOverlay}
-                    >
-                      <DirectionTag direction={item.direction} size="small" />
-                      <Text style={styles.cardTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                    </LinearGradient>
-                  </Pressable>
+                    size={index % 2 === 0 ? 'medium' : 'large'}
+                  />
                 </Animated.View>
               ))}
           </View>
@@ -221,7 +168,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   title: {
-    ...typography.displayMedium,
+    ...typography.displaySmall,
     color: colors.text.primary,
     marginBottom: 16,
   },
@@ -235,43 +182,10 @@ const styles = StyleSheet.create({
   },
   gridContainer: {
     flexDirection: 'row',
-    gap: 12,
+    gap: CARD_GAP,
   },
   column: {
     flex: 1,
-    gap: 12,
-  },
-  gridCard: {
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    backgroundColor: colors.bg.tertiary,
-  },
-  cardImagePlaceholder: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.bg.secondary,
-  },
-  cardOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 12,
-    gap: 4,
-  },
-  cardTitle: {
-    ...typography.headlineSmall,
-    color: colors.text.primary,
-  },
-  likesRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  likesText: {
-    ...typography.bodySmall,
-    color: colors.text.secondary,
+    gap: CARD_GAP,
   },
 });

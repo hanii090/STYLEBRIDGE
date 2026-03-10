@@ -1,4 +1,4 @@
-// app/translate/[id].tsx - Translation result screen
+// app/translate/[id].tsx - Translation result with warm design
 import React, { useEffect, useState } from 'react';
 import {
   View,
@@ -6,8 +6,8 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -17,7 +17,6 @@ import {
   Heart,
   ShareNetwork,
   UserFocus,
-  ImageSquare,
   Lamp,
   ShoppingBag,
   ArrowRight,
@@ -25,7 +24,7 @@ import {
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, GlassButton, GlassChip, DirectionTag } from '../../components/ui';
+import { Card, Button, Chip, DirectionTag } from '../../components/ui';
 import { useStore, Translation } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
 
@@ -36,7 +35,6 @@ export default function TranslationResultScreen() {
   const { currentTranslation, savedTranslations, saveTranslation, unsaveTranslation, setTryOnOutfit } = useStore();
   const [isSaved, setIsSaved] = useState(false);
 
-  // Get translation from store or demo data
   const translation = currentTranslation?.id === id
     ? currentTranslation
     : (demoTranslations.find((t) => t.id === id) as Translation | undefined) || demoTranslations[0];
@@ -60,20 +58,10 @@ export default function TranslationResultScreen() {
     setIsSaved(!isSaved);
   };
 
-  const handleShare = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // In a real app, implement share functionality
-  };
-
   const handleTryOn = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setTryOnOutfit(translation as Translation);
     router.push('/tryon');
-  };
-
-  const handleShop = (productId: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // In a real app, open affiliate link in browser
   };
 
   if (!translation) {
@@ -86,18 +74,19 @@ export default function TranslationResultScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[colors.bg.gradient1, colors.bg.gradient2]}
-        style={StyleSheet.absoluteFillObject}
-      />
-
       {/* Header */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable style={styles.backButton} onPress={handleBack}>
           <CaretLeft size={24} color={colors.text.primary} weight="bold" />
         </Pressable>
         <Text style={styles.headerTitle}>Translation</Text>
-        <View style={styles.headerRight} />
+        <Pressable style={styles.saveButton} onPress={handleSave}>
+          <Heart
+            size={24}
+            color={isSaved ? colors.accent.primary : colors.text.tertiary}
+            weight={isSaved ? 'fill' : 'regular'}
+          />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -108,18 +97,14 @@ export default function TranslationResultScreen() {
         {/* Source Preview */}
         <Animated.View entering={FadeInDown.delay(100).springify()}>
           <View style={styles.sourcePreview}>
-            <View style={styles.sourceImagePlaceholder}>
-              <ImageSquare size={48} color={colors.text.tertiary} weight="thin" />
+            <Image
+              source={{ uri: translation.sourceImage }}
+              style={styles.sourceImage}
+              resizeMode="cover"
+            />
+            <View style={styles.sourceOverlay}>
+              <DirectionTag direction={translation.direction as any} />
             </View>
-            <LinearGradient
-              colors={['transparent', 'rgba(10, 10, 15, 0.9)']}
-              style={styles.sourceOverlay}
-            >
-              <View style={styles.sourceInfo}>
-                <DirectionTag direction={translation.direction as any} />
-                <Text style={styles.sourceLabel}>From Instagram</Text>
-              </View>
-            </LinearGradient>
           </View>
         </Animated.View>
 
@@ -128,23 +113,23 @@ export default function TranslationResultScreen() {
           entering={FadeInDown.delay(150).springify()}
           style={styles.vibesContainer}
         >
-          {translation.vibes.map((vibe, index) => (
-            <GlassChip key={vibe} label={vibe} size="small" />
+          {translation.vibes.map((vibe) => (
+            <Chip key={vibe} label={vibe} size="small" />
           ))}
         </Animated.View>
 
-        {/* Cultural Context Card */}
+        {/* Cultural Context */}
         <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <GlassCard style={styles.contextCard}>
+          <Card variant="elevated" style={styles.contextCard}>
             <View style={styles.contextHeader}>
-              <Lamp size={20} color={colors.metallic.gold} weight="duotone" />
+              <Lamp size={20} color={colors.accent.primary} weight="duotone" />
               <Text style={styles.contextLabel}>Cultural Context</Text>
             </View>
             <Text style={styles.contextText}>{translation.culturalContext}</Text>
-          </GlassCard>
+          </Card>
         </Animated.View>
 
-        {/* Translated Outfit Section */}
+        {/* Products Section */}
         <Animated.View entering={FadeInDown.delay(250).springify()}>
           <Text style={styles.sectionTitle}>Your Translated Look</Text>
         </Animated.View>
@@ -155,24 +140,14 @@ export default function TranslationResultScreen() {
             key={item.id}
             entering={FadeInUp.delay(300 + index * 80).springify()}
           >
-            <GlassCard style={styles.productCard} onPress={() => handleShop(item.id)}>
+            <Card variant="elevated" style={styles.productCard}>
               <View style={styles.productContent}>
-                {/* Color swatch */}
-                <View style={styles.colorSwatchContainer}>
-                  <View style={[styles.colorSwatch, { backgroundColor: item.color }]} />
-                </View>
-
-                {/* Product info */}
+                <View style={[styles.colorSwatch, { backgroundColor: item.color }]} />
                 <View style={styles.productInfo}>
                   <Text style={styles.productName}>{item.name}</Text>
-                  <Text style={styles.productDetail}>{item.type}</Text>
-                  <View style={styles.productTags}>
-                    <GlassChip label={item.brand} size="small" />
-                    <GlassChip label={item.occasion} size="small" />
-                  </View>
+                  <Text style={styles.productBrand}>{item.brand}</Text>
+                  <Chip label={item.occasion} size="small" />
                 </View>
-
-                {/* Price & action */}
                 <View style={styles.productAction}>
                   <Text style={styles.productPrice}>₹{item.price.toLocaleString()}</Text>
                   <Pressable style={styles.shopLink}>
@@ -181,7 +156,7 @@ export default function TranslationResultScreen() {
                   </Pressable>
                 </View>
               </View>
-            </GlassCard>
+            </Card>
           </Animated.View>
         ))}
       </ScrollView>
@@ -191,31 +166,18 @@ export default function TranslationResultScreen() {
         entering={FadeInUp.delay(500).springify()}
         style={[styles.actionBar, { paddingBottom: insets.bottom + 16 }]}
       >
-        <GlassButton
+        <Button
           title="Try On"
-          variant="secondary"
+          variant="outline"
           onPress={handleTryOn}
-          icon={<UserFocus size={18} color={colors.text.primary} />}
+          icon={<UserFocus size={18} color={colors.accent.primary} />}
           style={styles.actionButton}
         />
-        <GlassButton
-          title={isSaved ? "Saved" : "Save"}
-          variant="secondary"
-          onPress={handleSave}
-          icon={
-            <Heart
-              size={18}
-              color={isSaved ? colors.accent.primary : colors.text.primary}
-              weight={isSaved ? 'fill' : 'regular'}
-            />
-          }
-          style={styles.actionButton}
-        />
-        <GlassButton
+        <Button
           title="Share"
-          variant="secondary"
-          onPress={handleShare}
-          icon={<ShareNetwork size={18} color={colors.text.primary} />}
+          variant="primary"
+          onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+          icon={<ShareNetwork size={18} color={colors.text.inverse} />}
           style={styles.actionButton}
         />
       </Animated.View>
@@ -236,21 +198,24 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   backButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.glass.bg,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card.bg,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.glass.border,
   },
   headerTitle: {
     ...typography.headlineMedium,
     color: colors.text.primary,
   },
-  headerRight: {
-    width: 40,
+  saveButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.card.bg,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollView: {
     flex: 1,
@@ -266,33 +231,19 @@ const styles = StyleSheet.create({
   },
   sourcePreview: {
     width: '100%',
-    height: 200,
+    height: 280,
     borderRadius: radius.xl,
     overflow: 'hidden',
     marginBottom: 16,
   },
-  sourceImagePlaceholder: {
-    flex: 1,
-    backgroundColor: colors.bg.secondary,
-    justifyContent: 'center',
-    alignItems: 'center',
+  sourceImage: {
+    width: '100%',
+    height: '100%',
   },
   sourceOverlay: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  sourceInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sourceLabel: {
-    ...typography.labelSmall,
-    color: colors.text.tertiary,
+    bottom: 16,
+    left: 16,
   },
   vibesContainer: {
     flexDirection: 'row',
@@ -302,8 +253,7 @@ const styles = StyleSheet.create({
   },
   contextCard: {
     marginBottom: 24,
-    backgroundColor: 'rgba(212, 168, 67, 0.05)',
-    borderColor: 'rgba(212, 168, 67, 0.15)',
+    backgroundColor: colors.accent.muted,
   },
   contextHeader: {
     flexDirection: 'row',
@@ -313,7 +263,7 @@ const styles = StyleSheet.create({
   },
   contextLabel: {
     ...typography.labelMedium,
-    color: colors.metallic.gold,
+    color: colors.accent.primary,
   },
   contextText: {
     ...typography.bodyMedium,
@@ -321,7 +271,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   sectionTitle: {
-    ...typography.displaySmall,
+    ...typography.headlineLarge,
     color: colors.text.primary,
     marginBottom: 16,
   },
@@ -332,15 +282,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  colorSwatchContainer: {
-    marginRight: 14,
-  },
   colorSwatch: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    borderWidth: 2,
-    borderColor: colors.metallic.gold,
+    marginRight: 14,
   },
   productInfo: {
     flex: 1,
@@ -350,14 +296,9 @@ const styles = StyleSheet.create({
     ...typography.headlineMedium,
     color: colors.text.primary,
   },
-  productDetail: {
+  productBrand: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
-  },
-  productTags: {
-    flexDirection: 'row',
-    gap: 6,
-    marginTop: 6,
   },
   productAction: {
     alignItems: 'flex-end',
@@ -382,12 +323,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 16,
-    backgroundColor: 'rgba(10, 10, 15, 0.9)',
+    backgroundColor: colors.bg.primary,
     borderTopWidth: 1,
-    borderTopColor: colors.glass.border,
+    borderTopColor: colors.card.border,
     gap: 12,
   },
   actionButton: {

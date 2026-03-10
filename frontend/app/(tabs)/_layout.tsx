@@ -1,9 +1,7 @@
-// app/(tabs)/_layout.tsx - Tab navigator with glass tab bar
+// app/(tabs)/_layout.tsx - Clean tab navigator
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { View, StyleSheet, Pressable, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -11,18 +9,16 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
-  Translate,
+  House,
   Compass,
-  TShirt,
-  UserCircle,
+  CoatHanger,
+  User,
   Plus,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
-import { springs } from '../../animations/springs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useStore } from '../../store/useStore';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -31,55 +27,35 @@ function TabBarIcon({
   focused,
   color,
 }: {
-  icon: typeof Translate;
+  icon: typeof House;
   focused: boolean;
   color: string;
 }) {
-  const scale = useSharedValue(1);
-
-  React.useEffect(() => {
-    scale.value = withSpring(focused ? 1.15 : 1, springs.stiff);
-  }, [focused]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
-    <Animated.View style={animatedStyle}>
-      <Icon
-        size={24}
-        color={color}
-        weight={focused ? 'fill' : 'regular'}
-      />
-    </Animated.View>
+    <Icon
+      size={24}
+      color={color}
+      weight={focused ? 'fill' : 'regular'}
+    />
   );
 }
 
 function CenterFAB() {
   const router = useRouter();
-  const { setCurrentTranslation, setIsAnalyzing } = useStore();
   const scale = useSharedValue(1);
-  const rotation = useSharedValue(0);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: scale.value },
-      { rotate: `${rotation.value}deg` },
-    ],
+    transform: [{ scale: scale.value }],
   }));
 
   const handlePress = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    scale.value = withSpring(0.9, springs.snappy);
-    rotation.value = withSpring(45, springs.bouncy);
+    scale.value = withSpring(0.9, { damping: 15, stiffness: 200 });
     
     setTimeout(() => {
-      scale.value = withSpring(1, springs.smooth);
-      rotation.value = withSpring(0, springs.smooth);
-    }, 200);
+      scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+    }, 100);
 
-    // Open image picker
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -89,7 +65,6 @@ function CenterFAB() {
     });
 
     if (!result.canceled && result.assets[0].base64) {
-      // Navigate to analyzing screen with the image
       router.push({
         pathname: '/translate/analyzing',
         params: { imageBase64: result.assets[0].base64 },
@@ -99,12 +74,9 @@ function CenterFAB() {
 
   return (
     <AnimatedPressable onPress={handlePress} style={[styles.fabContainer, animatedStyle]}>
-      <LinearGradient
-        colors={[colors.accent.gradient1, colors.accent.gradient2]}
-        style={styles.fabGradient}
-      >
-        <Plus size={28} color="#FFF" weight="bold" />
-      </LinearGradient>
+      <View style={styles.fabInner}>
+        <Plus size={24} color={colors.text.inverse} weight="bold" />
+      </View>
     </AnimatedPressable>
   );
 }
@@ -121,17 +93,19 @@ export default function TabLayout() {
           bottom: 0,
           left: 0,
           right: 0,
-          height: 85 + insets.bottom,
-          backgroundColor: 'rgba(10, 10, 15, 0.85)',
+          height: 80 + insets.bottom,
+          backgroundColor: colors.bg.primary,
           borderTopWidth: 1,
-          borderTopColor: 'rgba(255, 255, 255, 0.06)',
+          borderTopColor: colors.card.border,
           paddingTop: 8,
+          elevation: 0,
+          shadowOpacity: 0,
         },
         tabBarActiveTintColor: colors.accent.primary,
         tabBarInactiveTintColor: colors.text.tertiary,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: '500',
           marginTop: 4,
         },
@@ -140,9 +114,9 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Translate',
+          title: 'Home',
           tabBarIcon: ({ focused, color }) => (
-            <TabBarIcon icon={Translate} focused={focused} color={color} />
+            <TabBarIcon icon={House} focused={focused} color={color} />
           ),
         }}
       />
@@ -173,7 +147,7 @@ export default function TabLayout() {
         options={{
           title: 'Wardrobe',
           tabBarIcon: ({ focused, color }) => (
-            <TabBarIcon icon={TShirt} focused={focused} color={color} />
+            <TabBarIcon icon={CoatHanger} focused={focused} color={color} />
           ),
         }}
       />
@@ -182,7 +156,7 @@ export default function TabLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: ({ focused, color }) => (
-            <TabBarIcon icon={UserCircle} focused={focused} color={color} />
+            <TabBarIcon icon={User} focused={focused} color={color} />
           ),
         }}
       />
@@ -193,22 +167,20 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   fabContainer: {
     position: 'absolute',
-    top: -20,
+    top: -24,
     alignSelf: 'center',
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
   },
-  fabGradient: {
+  fabInner: {
     width: 56,
     height: 56,
     borderRadius: 28,
+    backgroundColor: colors.accent.primary,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
   },
 });

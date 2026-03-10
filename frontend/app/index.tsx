@@ -1,13 +1,11 @@
-// app/index.tsx - Splash screen
+// app/index.tsx - Splash screen with warm design
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Text, StyleSheet, Image } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
   withDelay,
-  withSequence,
   Easing,
 } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
@@ -19,7 +17,7 @@ export default function SplashScreen() {
   const router = useRouter();
   const { hasCompletedOnboarding } = useStore();
   
-  const logoScale = useSharedValue(0.8);
+  const logoScale = useSharedValue(0.9);
   const logoOpacity = useSharedValue(0);
   const textOpacity = useSharedValue(0);
   
@@ -33,14 +31,10 @@ export default function SplashScreen() {
   }));
 
   useEffect(() => {
-    // Animate logo
     logoScale.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
     logoOpacity.value = withTiming(1, { duration: 600 });
-    
-    // Animate text with delay
     textOpacity.value = withDelay(400, withTiming(1, { duration: 400 }));
     
-    // Navigate after animation
     const timer = setTimeout(() => {
       if (hasCompletedOnboarding) {
         router.replace('/(tabs)');
@@ -54,28 +48,15 @@ export default function SplashScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Background gradient orbs */}
-      <View style={styles.orbContainer}>
-        <LinearGradient
-          colors={[colors.accent.primary, 'transparent']}
-          style={[styles.orb, styles.orb1]}
-        />
-        <LinearGradient
-          colors={[colors.metallic.gold, 'transparent']}
-          style={[styles.orb, styles.orb2]}
-        />
-      </View>
+      {/* Decorative circles */}
+      <View style={[styles.circle, styles.circle1]} />
+      <View style={[styles.circle, styles.circle2]} />
       
       {/* Logo */}
       <Animated.View style={[styles.logoContainer, logoAnimatedStyle]}>
-        <LinearGradient
-          colors={[colors.accent.gradient1, colors.accent.gradient2]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.logoGradient}
-        >
+        <View style={styles.logoInner}>
           <Text style={styles.logoText}>SB</Text>
-        </LinearGradient>
+        </View>
       </Animated.View>
       
       {/* Brand name */}
@@ -94,44 +75,45 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  orbContainer: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  orb: {
+  circle: {
     position: 'absolute',
+    borderRadius: 999,
+    backgroundColor: colors.neutral.sand,
+    opacity: 0.3,
+  },
+  circle1: {
     width: 300,
     height: 300,
-    borderRadius: 150,
-    opacity: 0.15,
+    top: -50,
+    right: -100,
   },
-  orb1: {
-    top: '20%',
-    right: -50,
-  },
-  orb2: {
-    bottom: '25%',
-    left: -100,
+  circle2: {
+    width: 200,
+    height: 200,
+    bottom: 100,
+    left: -80,
   },
   logoContainer: {
     marginBottom: 24,
   },
-  logoGradient: {
+  logoInner: {
     width: 90,
     height: 90,
     borderRadius: 24,
+    backgroundColor: colors.accent.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoText: {
     ...typography.displayLarge,
     fontSize: 36,
-    color: '#FFFFFF',
+    color: colors.text.inverse,
     fontWeight: '700',
   },
   brandName: {
-    ...typography.headlineMedium,
+    ...typography.labelMedium,
     color: colors.text.secondary,
-    letterSpacing: 6,
+    letterSpacing: 4,
     textAlign: 'center',
   },
   tagline: {

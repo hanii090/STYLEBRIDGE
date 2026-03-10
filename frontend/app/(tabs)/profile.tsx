@@ -1,4 +1,4 @@
-// app/(tabs)/profile.tsx - Profile screen
+// app/(tabs)/profile.tsx - Profile screen with warm design
 import React from 'react';
 import {
   View,
@@ -6,14 +6,14 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
-  UserCircle,
+  User,
   Sliders,
   Bell,
   Crown,
@@ -21,13 +21,13 @@ import {
   SignOut,
   CaretRight,
   Heart,
-  ImageSquare,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, DirectionTag } from '../../components/ui';
+import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
+import { demoTranslations } from '../../constants/demo-data';
 
 const settingsItems = [
   {
@@ -81,13 +81,10 @@ export default function ProfileScreen() {
     { label: 'Wardrobe', value: wardrobeItems.length || 8 },
   ];
 
+  const displaySaved = savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3);
+
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[colors.bg.gradient1, colors.bg.gradient2]}
-        style={StyleSheet.absoluteFillObject}
-      />
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -98,16 +95,11 @@ export default function ProfileScreen() {
       >
         {/* Profile Header */}
         <Animated.View entering={FadeInDown.delay(100).springify()}>
-          <GlassCard style={styles.profileCard}>
+          <Card variant="elevated" style={styles.profileCard}>
             <View style={styles.avatarContainer}>
-              <LinearGradient
-                colors={[colors.metallic.gold, colors.metallic.bronze]}
-                style={styles.avatarBorder}
-              >
-                <View style={styles.avatarInner}>
-                  <UserCircle size={48} color={colors.text.primary} weight="duotone" />
-                </View>
-              </LinearGradient>
+              <View style={styles.avatarInner}>
+                <User size={32} color={colors.text.inverse} weight="bold" />
+              </View>
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>
@@ -117,12 +109,12 @@ export default function ProfileScreen() {
                 Member since {new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
               </Text>
             </View>
-          </GlassCard>
+          </Card>
         </Animated.View>
 
         {/* Stats */}
         <Animated.View entering={FadeInDown.delay(150).springify()} style={styles.statsContainer}>
-          {stats.map((stat, index) => (
+          {stats.map((stat) => (
             <View key={stat.label} style={styles.statItem}>
               <Text style={styles.statValue}>{stat.value}</Text>
               <Text style={styles.statLabel}>{stat.label}</Text>
@@ -133,8 +125,10 @@ export default function ProfileScreen() {
         {/* Saved Looks */}
         <Animated.View entering={FadeInDown.delay(200).springify()}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Saved Looks</Text>
-            <Heart size={16} color={colors.accent.primary} weight="fill" />
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionTitle}>Saved Looks</Text>
+              <Heart size={16} color={colors.accent.primary} weight="fill" />
+            </View>
           </View>
           
           <ScrollView
@@ -142,48 +136,38 @@ export default function ProfileScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.savedScroll}
           >
-            {(savedTranslations.length > 0 ? savedTranslations : [
-              { id: 's1', title: 'Festive Fusion', direction: 'fusion' as const },
-              { id: 's2', title: 'Office Chic', direction: 'desiToWestern' as const },
-              { id: 's3', title: 'Casual Desi', direction: 'westernToDesi' as const },
-            ]).slice(0, 5).map((item, index) => (
-              <Pressable
+            {displaySaved.map((item) => (
+              <OutfitCard
                 key={item.id}
-                style={styles.savedCard}
+                id={item.id}
+                title={item.title}
+                image={item.sourceImage}
+                direction={item.direction}
                 onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   router.push(`/translate/${item.id}`);
                 }}
-              >
-                <View style={styles.savedImagePlaceholder}>
-                  <ImageSquare size={24} color={colors.text.tertiary} weight="thin" />
-                </View>
-                <View style={styles.savedOverlay}>
-                  <DirectionTag direction={item.direction} size="small" />
-                  <Text style={styles.savedTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                </View>
-              </Pressable>
+                size="small"
+              />
             ))}
           </ScrollView>
         </Animated.View>
 
         {/* Settings */}
         <Animated.View entering={FadeInDown.delay(300).springify()}>
-          <Text style={[styles.sectionTitle, styles.settingsTitle]}>Settings</Text>
+          <Text style={styles.sectionTitle}>Settings</Text>
           
-          {settingsItems.map((item, index) => (
-            <Animated.View
-              key={item.id}
-              entering={FadeInDown.delay(350 + index * 50).springify()}
-            >
+          <Card variant="elevated" style={styles.settingsCard}>
+            {settingsItems.map((item, index) => (
               <Pressable
-                style={styles.settingItem}
+                key={item.id}
+                style={[
+                  styles.settingItem,
+                  index < settingsItems.length - 1 && styles.settingItemBorder,
+                ]}
                 onPress={() => handleSettingPress(item.id)}
               >
                 <View style={styles.settingIcon}>
-                  <item.icon size={22} color={colors.metallic.gold} weight="duotone" />
+                  <item.icon size={20} color={colors.accent.primary} weight="duotone" />
                 </View>
                 <View style={styles.settingContent}>
                   <Text style={styles.settingTitle}>{item.title}</Text>
@@ -196,16 +180,14 @@ export default function ProfileScreen() {
                 )}
                 <CaretRight size={18} color={colors.text.tertiary} />
               </Pressable>
-            </Animated.View>
-          ))}
+            ))}
+          </Card>
           
           {/* Sign Out */}
-          <Animated.View entering={FadeInDown.delay(550).springify()}>
-            <Pressable style={styles.signOutButton} onPress={handleSignOut}>
-              <SignOut size={20} color={colors.semantic.error} weight="bold" />
-              <Text style={styles.signOutText}>Sign Out</Text>
-            </Pressable>
-          </Animated.View>
+          <Pressable style={styles.signOutButton} onPress={handleSignOut}>
+            <SignOut size={20} color={colors.semantic.error} weight="bold" />
+            <Text style={styles.signOutText}>Sign Out</Text>
+          </Pressable>
         </Animated.View>
       </ScrollView>
     </View>
@@ -226,21 +208,16 @@ const styles = StyleSheet.create({
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 24,
   },
   avatarContainer: {
     marginRight: 16,
   },
-  avatarBorder: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    padding: 3,
-  },
   avatarInner: {
-    flex: 1,
-    borderRadius: 33,
-    backgroundColor: colors.bg.secondary,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.accent.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -258,84 +235,67 @@ const styles = StyleSheet.create({
   },
   statsContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
     marginBottom: 32,
+    gap: 12,
   },
   statItem: {
+    flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: colors.glass.bg,
+    paddingVertical: 16,
+    backgroundColor: colors.card.bg,
     borderRadius: radius.lg,
-    minWidth: 90,
-    borderWidth: 1,
-    borderColor: colors.glass.border,
+    shadowColor: colors.card.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 2,
   },
   statValue: {
     ...typography.displaySmall,
     color: colors.text.primary,
   },
   statLabel: {
-    ...typography.labelSmall,
+    ...typography.caption,
     color: colors.text.tertiary,
     marginTop: 4,
   },
   sectionHeader: {
+    marginBottom: 16,
+  },
+  sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 16,
   },
   sectionTitle: {
-    ...typography.labelMedium,
-    color: colors.text.tertiary,
+    ...typography.headlineMedium,
+    color: colors.text.primary,
+    marginBottom: 16,
   },
   savedScroll: {
     gap: 12,
     paddingRight: 20,
     marginBottom: 32,
   },
-  savedCard: {
-    width: 140,
-    height: 180,
-    borderRadius: radius.xl,
+  settingsCard: {
+    padding: 0,
     overflow: 'hidden',
-    backgroundColor: colors.bg.tertiary,
-  },
-  savedImagePlaceholder: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.bg.secondary,
-  },
-  savedOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 10,
-    backgroundColor: 'rgba(10, 10, 15, 0.8)',
-    gap: 4,
-  },
-  savedTitle: {
-    ...typography.bodySmall,
-    color: colors.text.primary,
-  },
-  settingsTitle: {
-    marginBottom: 16,
   },
   settingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 14,
+    padding: 16,
+  },
+  settingItemBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
+    borderBottomColor: colors.card.border,
   },
   settingIcon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.glass.bg,
+    borderRadius: 12,
+    backgroundColor: colors.accent.muted,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 14,
@@ -368,8 +328,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
-    marginTop: 24,
+    paddingVertical: 20,
+    marginTop: 20,
     gap: 8,
   },
   signOutText: {

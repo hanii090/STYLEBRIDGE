@@ -1,4 +1,4 @@
-// app/(tabs)/index.tsx - Home / Translate screen
+// app/(tabs)/index.tsx - Home screen with clean design
 import React, { useState } from 'react';
 import {
   View,
@@ -9,7 +9,6 @@ import {
   Image,
   RefreshControl,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -17,15 +16,13 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
   Camera,
-  ImageSquare,
-  Sparkle,
   ArrowRight,
-  CaretRight,
+  Sparkle,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, GlassChip, DirectionTag } from '../../components/ui';
+import { Card, Chip, OutfitCard, Button } from '../../components/ui';
 import { useStore, Direction } from '../../store/useStore';
 import { demoTranslations, trendingLooks } from '../../constants/demo-data';
 
@@ -81,11 +78,6 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={[colors.bg.gradient1, colors.bg.gradient2]}
-        style={StyleSheet.absoluteFillObject}
-      />
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[
@@ -105,61 +97,66 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.delay(100).springify()}>
           <Text style={styles.greeting}>{getGreeting()}</Text>
           <Text style={styles.subtitle}>
-            What look are you translating today?
+            What outfit are you translating today?
           </Text>
         </Animated.View>
 
         {/* Upload Zone */}
         <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <GlassCard
+          <Card
+            variant="outlined"
             onPress={handleUpload}
-            dashed
             style={styles.uploadZone}
           >
             <View style={styles.uploadContent}>
               <View style={styles.uploadIconContainer}>
-                <Camera size={40} color={colors.metallic.gold} weight="duotone" />
+                <Camera size={32} color={colors.accent.primary} weight="duotone" />
               </View>
-              <Text style={styles.uploadTitle}>Tap to translate an outfit</Text>
-              <Text style={styles.uploadSubtitle}>
-                Screenshot · Photo · Camera Roll
-              </Text>
+              <View style={styles.uploadTextContainer}>
+                <Text style={styles.uploadTitle}>Upload an outfit</Text>
+                <Text style={styles.uploadSubtitle}>
+                  From your camera roll or take a photo
+                </Text>
+              </View>
+              <ArrowRight size={20} color={colors.text.tertiary} />
             </View>
-          </GlassCard>
+          </Card>
         </Animated.View>
 
         {/* Direction Selector */}
         <Animated.View
           entering={FadeInDown.delay(300).springify()}
-          style={styles.directionContainer}
+          style={styles.directionSection}
         >
-          <GlassChip
-            label="Western → Desi"
-            selected={selectedDirection === 'westernToDesi'}
-            variant="rose"
-            onPress={() => handleDirectionChange('westernToDesi')}
-          />
-          <GlassChip
-            label="Desi → Western"
-            selected={selectedDirection === 'desiToWestern'}
-            variant="teal"
-            onPress={() => handleDirectionChange('desiToWestern')}
-          />
-          <GlassChip
-            label="Fusion"
-            selected={selectedDirection === 'fusion'}
-            variant="gold"
-            onPress={() => handleDirectionChange('fusion')}
-          />
+          <Text style={styles.sectionLabel}>Translation Direction</Text>
+          <View style={styles.directionContainer}>
+            <Chip
+              label="Western → Desi"
+              selected={selectedDirection === 'westernToDesi'}
+              variant="terracotta"
+              onPress={() => handleDirectionChange('westernToDesi')}
+            />
+            <Chip
+              label="Desi → Western"
+              selected={selectedDirection === 'desiToWestern'}
+              variant="sage"
+              onPress={() => handleDirectionChange('desiToWestern')}
+            />
+            <Chip
+              label="Fusion"
+              selected={selectedDirection === 'fusion'}
+              variant="sand"
+              onPress={() => handleDirectionChange('fusion')}
+            />
+          </View>
         </Animated.View>
 
         {/* Recent Translations */}
         <Animated.View entering={FadeInDown.delay(400).springify()}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent</Text>
-            <Pressable style={styles.seeAllButton}>
+            <Text style={styles.sectionTitle}>Recent Translations</Text>
+            <Pressable>
               <Text style={styles.seeAllText}>See all</Text>
-              <CaretRight size={14} color={colors.text.tertiary} />
             </Pressable>
           </View>
 
@@ -168,28 +165,21 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recentScroll}
           >
-            {displayTranslations.slice(0, 5).map((item, index) => (
+            {displayTranslations.slice(0, 4).map((item, index) => (
               <Animated.View
                 key={item.id}
                 entering={FadeInRight.delay(450 + index * 80).springify()}
               >
-                <Pressable
-                  style={styles.recentCard}
+                <OutfitCard
+                  id={item.id}
+                  title={item.title}
+                  image={item.sourceImage}
+                  direction={item.direction}
                   onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     router.push(`/translate/${item.id}`);
                   }}
-                >
-                  <View style={styles.recentImagePlaceholder}>
-                    <ImageSquare size={40} color={colors.text.tertiary} weight="thin" />
-                  </View>
-                  <View style={styles.recentOverlay}>
-                    <DirectionTag direction={item.direction} size="small" />
-                    <Text style={styles.recentTitle} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                  </View>
-                </Pressable>
+                  size="medium"
+                />
               </Animated.View>
             ))}
           </ScrollView>
@@ -200,37 +190,31 @@ export default function HomeScreen() {
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <Text style={styles.sectionTitle}>Trending This Week</Text>
-              <Sparkle size={16} color={colors.metallic.gold} weight="fill" />
+              <Sparkle size={16} color={colors.accent.primary} weight="fill" />
             </View>
           </View>
 
-          {trendingLooks.map((item, index) => (
-            <Animated.View
-              key={item.id}
-              entering={FadeInDown.delay(650 + index * 100).springify()}
-            >
-              <GlassCard
-                style={styles.trendingCard}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }}
+          <View style={styles.trendingGrid}>
+            {trendingLooks.slice(0, 2).map((item, index) => (
+              <Animated.View
+                key={item.id}
+                entering={FadeInDown.delay(650 + index * 100).springify()}
+                style={styles.trendingItem}
               >
-                <View style={styles.trendingContent}>
-                  <View style={styles.trendingImagePlaceholder}>
-                    <ImageSquare size={32} color={colors.text.tertiary} weight="thin" />
-                  </View>
-                  <View style={styles.trendingInfo}>
-                    <Text style={styles.trendingTitle}>{item.title}</Text>
-                    <DirectionTag direction={item.direction} size="small" />
-                  </View>
-                  <View style={styles.trendingAction}>
-                    <Text style={styles.translateText}>Translate</Text>
-                    <ArrowRight size={16} color={colors.accent.primary} />
-                  </View>
-                </View>
-              </GlassCard>
-            </Animated.View>
-          ))}
+                <OutfitCard
+                  id={item.id}
+                  title={item.title}
+                  image={item.image}
+                  direction={item.direction}
+                  likes={item.likes}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  }}
+                  size="large"
+                />
+              </Animated.View>
+            ))}
+          </View>
         </Animated.View>
       </ScrollView>
     </View>
@@ -249,7 +233,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   greeting: {
-    ...typography.headlineLarge,
+    ...typography.displaySmall,
     color: colors.text.primary,
     marginBottom: 4,
   },
@@ -259,36 +243,45 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   uploadZone: {
-    marginBottom: 20,
+    marginBottom: 28,
+    borderStyle: 'dashed',
   },
   uploadContent: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 32,
   },
   uploadIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.glass.bg,
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: colors.accent.muted,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: colors.glass.border,
+    marginRight: 16,
+  },
+  uploadTextContainer: {
+    flex: 1,
   },
   uploadTitle: {
     ...typography.headlineMedium,
     color: colors.text.primary,
-    marginBottom: 8,
+    marginBottom: 2,
   },
   uploadSubtitle: {
-    ...typography.labelSmall,
+    ...typography.bodySmall,
     color: colors.text.tertiary,
+  },
+  directionSection: {
+    marginBottom: 32,
+  },
+  sectionLabel: {
+    ...typography.labelMedium,
+    color: colors.text.tertiary,
+    marginBottom: 12,
   },
   directionContainer: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 32,
     flexWrap: 'wrap',
   },
   sectionHeader: {
@@ -303,80 +296,23 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    ...typography.labelMedium,
-    color: colors.text.tertiary,
-  },
-  seeAllButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    ...typography.headlineMedium,
+    color: colors.text.primary,
   },
   seeAllText: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
+    ...typography.labelLarge,
+    color: colors.accent.primary,
   },
   recentScroll: {
     gap: 12,
     paddingRight: 20,
     marginBottom: 32,
   },
-  recentCard: {
-    width: 160,
-    height: 200,
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    backgroundColor: colors.bg.tertiary,
-  },
-  recentImagePlaceholder: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.bg.secondary,
-  },
-  recentOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 12,
-    backgroundColor: 'rgba(10, 10, 15, 0.8)',
-  },
-  recentTitle: {
-    ...typography.headlineSmall,
-    color: colors.text.primary,
-    marginTop: 6,
-  },
-  trendingCard: {
-    marginBottom: 12,
-  },
-  trendingContent: {
+  trendingGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
+    gap: 12,
   },
-  trendingImagePlaceholder: {
-    width: 60,
-    height: 60,
-    borderRadius: radius.md,
-    backgroundColor: colors.bg.secondary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  trendingInfo: {
+  trendingItem: {
     flex: 1,
-    gap: 6,
-  },
-  trendingTitle: {
-    ...typography.headlineMedium,
-    color: colors.text.primary,
-  },
-  trendingAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  translateText: {
-    ...typography.labelLarge,
-    color: colors.accent.primary,
   },
 });

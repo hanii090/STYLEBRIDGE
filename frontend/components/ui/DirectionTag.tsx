@@ -1,4 +1,4 @@
-// components/ui/DirectionTag.tsx
+// components/ui/DirectionTag.tsx - Direction indicator tag
 import React from 'react';
 import { StyleSheet, View, Text } from 'react-native';
 import { colors } from '../../theme/colors';
@@ -60,21 +60,22 @@ export const DirectionTag: React.FC<DirectionTagProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+    paddingHorizontal: spacing.sm + 2,
     borderRadius: radius.sm,
     alignSelf: 'flex-start',
   },
   small: {
-    paddingVertical: 2,
-    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
   },
   label: {
     ...typography.labelSmall,
+    fontSize: 10,
   },
   labelSmall: {
-    ...typography.mono,
     fontSize: 9,
-    textTransform: 'uppercase',
+    fontWeight: '600',
+    letterSpacing: 0.5,
   },
 });

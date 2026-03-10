@@ -1,191 +1,185 @@
-// constants/demo-data.ts - Demo data for UI development
+// constants/demo-data.ts - Demo data with real images
+
+import { outfitImages } from './images';
 
 export const demoTranslations = [
   {
     id: '1',
-    title: 'Cozy Autumn Look',
+    title: 'Cozy Autumn Vibes',
     direction: 'westernToDesi' as const,
     vibes: ['Warm', 'Layered', 'Casual'],
-    sourceImage: 'https://images.unsplash.com/photo-1551232864-3f0890e580d9?w=400',
+    sourceImage: outfitImages.western[0],
     translatedItems: [
       {
         id: 'p1',
-        name: 'Embroidered Kurta',
+        name: 'Embroidered Cotton Kurta',
         type: 'Top',
-        color: '#8B4513',
+        color: '#8B7355',
         brand: 'FabIndia',
         price: 2499,
         occasion: 'Casual',
+        image: outfitImages.desi[0],
       },
       {
         id: 'p2',
-        name: 'Churidar Pants',
+        name: 'Palazzo Pants',
         type: 'Bottom',
-        color: '#2F4F4F',
+        color: '#D8D2C2',
         brand: 'Biba',
         price: 1299,
         occasion: 'Daily Wear',
+        image: outfitImages.desi[1],
       },
     ],
-    culturalContext: 'The layered Western autumn aesthetic translates beautifully into a warm kurta-churidar combination. The earth tones and cozy fabrics are mirrored in traditional handloom cotton with subtle embroidery.',
+    culturalContext: 'The layered Western autumn aesthetic translates beautifully into a warm kurta-palazzo combination. Earth tones and cozy fabrics mirror traditional handloom cotton with subtle embroidery.',
   },
   {
     id: '2',
     title: 'Office Elegance',
     direction: 'desiToWestern' as const,
     vibes: ['Professional', 'Elegant', 'Modern'],
-    sourceImage: 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=400',
+    sourceImage: outfitImages.desi[2],
     translatedItems: [
       {
         id: 'p3',
         name: 'Tailored Blazer',
         type: 'Outerwear',
-        color: '#191970',
+        color: '#4A4947',
         brand: 'Zara',
         price: 4999,
         occasion: 'Work',
+        image: outfitImages.western[1],
       },
       {
         id: 'p4',
         name: 'Wide-Leg Trousers',
         type: 'Bottom',
-        color: '#191970',
+        color: '#4A4947',
         brand: 'Mango',
         price: 3299,
         occasion: 'Office',
+        image: outfitImages.western[2],
       },
     ],
-    culturalContext: 'The structured elegance of a traditional saree drape is reimagined as a tailored Western power suit. The fluidity of the pallu is echoed in the wide-leg silhouette.',
+    culturalContext: 'The structured elegance of a traditional saree drape is reimagined as a tailored Western power suit. The fluidity is echoed in the wide-leg silhouette.',
   },
   {
     id: '3',
     title: 'Festive Fusion',
     direction: 'fusion' as const,
     vibes: ['Glamorous', 'Festive', 'Bold'],
-    sourceImage: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=400',
+    sourceImage: outfitImages.fusion[0],
     translatedItems: [
       {
         id: 'p5',
         name: 'Embellished Crop Top',
         type: 'Top',
-        color: '#C41E3A',
+        color: '#B17457',
         brand: 'Anita Dongre',
         price: 5999,
         occasion: 'Festive',
+        image: outfitImages.desi[3],
       },
       {
         id: 'p6',
         name: 'Lehenga Skirt',
         type: 'Bottom',
-        color: '#C41E3A',
+        color: '#B17457',
         brand: 'Anita Dongre',
         price: 8999,
         occasion: 'Wedding',
+        image: outfitImages.desi[4],
       },
     ],
-    culturalContext: 'Fusion at its finest - pairing a contemporary Western crop top with intricate South Asian embellishments and a traditional lehenga skirt creates a modern festive look.',
-  },
-];
-
-export const demoProducts = [
-  {
-    id: 'wp1',
-    name: 'Anarkali Kurta Set',
-    brand: 'FabIndia',
-    price: 3499,
-    color: '#9B2335',
-    category: 'Ethnic Wear',
-    image: 'https://images.unsplash.com/photo-1610030181132-dc10eba95a85?w=400',
+    culturalContext: 'Fusion at its finest - pairing a contemporary Western crop top with intricate South Asian embellishments creates a stunning modern festive look.',
   },
   {
-    id: 'wp2',
-    name: 'Block Print Palazzo',
-    brand: 'Biba',
-    price: 1899,
-    color: '#1E4D2B',
-    category: 'Bottoms',
-    image: 'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=400',
-  },
-  {
-    id: 'wp3',
-    name: 'Silk Dupatta',
-    brand: 'FabIndia',
-    price: 2999,
-    color: '#D4A843',
-    category: 'Accessories',
-    image: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=400',
+    id: '4',
+    title: 'Street Style',
+    direction: 'westernToDesi' as const,
+    vibes: ['Casual', 'Trendy', 'Young'],
+    sourceImage: outfitImages.western[2],
+    translatedItems: [
+      {
+        id: 'p7',
+        name: 'Printed Kurti',
+        type: 'Top',
+        color: '#6B9080',
+        brand: 'W',
+        price: 1899,
+        occasion: 'Casual',
+        image: outfitImages.desi[1],
+      },
+    ],
+    culturalContext: 'Urban street style gets a desi makeover with contemporary prints and relaxed silhouettes.',
   },
 ];
 
 export const trendingLooks = [
   {
     id: 't1',
-    title: 'Street × Desi',
-    direction: 'fusion' as const,
-    image: 'https://images.unsplash.com/photo-1558171813-4c088753af8f?w=400',
+    title: 'Minimal Saree Drape',
+    direction: 'desiToWestern' as const,
+    image: outfitImages.desi[0],
     likes: 1243,
   },
   {
     id: 't2',
-    title: 'Minimal Saree',
-    direction: 'desiToWestern' as const,
-    image: 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?w=400',
+    title: 'Boho to Bohemia',
+    direction: 'westernToDesi' as const,
+    image: outfitImages.western[4],
     likes: 892,
   },
   {
     id: 't3',
-    title: 'Boho to Bohemia',
-    direction: 'westernToDesi' as const,
-    image: 'https://images.unsplash.com/photo-1551232864-3f0890e580d9?w=400',
+    title: 'Contemporary Lehenga',
+    direction: 'fusion' as const,
+    image: outfitImages.fusion[1],
     likes: 756,
   },
-];
-
-export const wardrobeItems = [
-  { id: 'w1', name: 'Blue Kurta', category: 'Tops', color: '#2563EB' },
-  { id: 'w2', name: 'White Churidar', category: 'Bottoms', color: '#F5F5F5' },
-  { id: 'w3', name: 'Gold Dupatta', category: 'Accessories', color: '#D4A843' },
-  { id: 'w4', name: 'Black Blazer', category: 'Outerwear', color: '#1A1A1A' },
-  { id: 'w5', name: 'Maroon Saree', category: 'Ethnic', color: '#800000' },
-  { id: 'w6', name: 'Cream Palazzo', category: 'Bottoms', color: '#FFFDD0' },
+  {
+    id: 't4',
+    title: 'Power Suit Saree',
+    direction: 'desiToWestern' as const,
+    image: outfitImages.desi[2],
+    likes: 634,
+  },
 ];
 
 export const filterCategories = [
   'All',
-  'Wedding Season',
-  'Eid Looks',
-  'Casual Fusion',
-  'Work Wear',
-  'Street × Desi',
+  'Wedding',
+  'Casual',
+  'Office',
+  'Festive',
+  'Street',
   'Evening',
-  'Bridal',
 ];
 
 export const wardrobeCategories = [
   'All',
   'Tops',
   'Bottoms',
-  'Outerwear',
+  'Dresses',
   'Ethnic',
   'Accessories',
-  'Footwear',
+];
+
+export const wardrobeItems = [
+  { id: 'w1', name: 'Navy Kurta', category: 'Ethnic', color: '#2E4057', image: outfitImages.desi[1] },
+  { id: 'w2', name: 'White Pants', category: 'Bottoms', color: '#F5F1E8', image: outfitImages.western[3] },
+  { id: 'w3', name: 'Beige Dupatta', category: 'Accessories', color: '#D8D2C2', image: outfitImages.desi[4] },
+  { id: 'w4', name: 'Blazer', category: 'Tops', color: '#4A4947', image: outfitImages.western[1] },
+  { id: 'w5', name: 'Silk Saree', category: 'Ethnic', color: '#B17457', image: outfitImages.desi[0] },
+  { id: 'w6', name: 'Linen Dress', category: 'Dresses', color: '#E5DFD0', image: outfitImages.western[4] },
 ];
 
 export const stylePreferences = [
   'Wedding season prep',
-  'Eid / festive styling',
-  'Everyday fusion looks',
+  'Festive styling',
+  'Everyday fusion',
   'Exploring South Asian fashion',
   'Recreating social media looks',
 ];
 
 export const sizes = ['XS', 'S', 'M', 'L', 'XL'];
-
-export const brands = [
-  { id: 'b1', name: 'FabIndia', logo: '🏪' },
-  { id: 'b2', name: 'Biba', logo: '👗' },
-  { id: 'b3', name: 'Anita Dongre', logo: '✨' },
-  { id: 'b4', name: 'Zara', logo: '🏷️' },
-  { id: 'b5', name: 'Mango', logo: '🥭' },
-  { id: 'b6', name: 'H&M', logo: '🛍️' },
-];
