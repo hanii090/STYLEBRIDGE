@@ -1,24 +1,14 @@
-// services/storage.ts — typed MMKV storage wrapper
-// Keys are centralised here so nothing is hard-coded across the app.
+// services/storage.ts — typed key-value storage wrapper
+// react-native-mmkv v4 uses NitroModules which is incompatible with Expo Go.
+// Using an in-memory Map here (works in Expo Go + web).
+// For EAS native builds, swap _store for an MMKV instance.
 
-let _mmkv: any = null;
-
-function getMMKV() {
-  if (_mmkv) return _mmkv;
-  try {
-    const { MMKV } = require('react-native-mmkv');
-    _mmkv = new MMKV({ id: 'stylebridge-storage' });
-  } catch {
-    // Fallback for Expo Go / web
-    const map = new Map<string, string>();
-    _mmkv = {
-      getString: (k: string) => map.get(k) ?? undefined,
-      set: (k: string, v: string) => map.set(k, v),
-      delete: (k: string) => map.delete(k),
-    };
-  }
-  return _mmkv;
-}
+const _map = new Map<string, string>();
+const _store = {
+  getString: (k: string): string | undefined => _map.get(k),
+  set: (k: string, v: string): void => { _map.set(k, v); },
+  delete: (k: string): void => { _map.delete(k); },
+};
 
 // ── Typed keys ───────────────────────────────────────────────────────────────
 
@@ -32,15 +22,15 @@ export const STORAGE_KEYS = {
 // ── Generic helpers ───────────────────────────────────────────────────────────
 
 export function storageGet(key: string): string | null {
-  return getMMKV().getString(key) ?? null;
+  return _store.getString(key) ?? null;
 }
 
 export function storageSet(key: string, value: string): void {
-  getMMKV().set(key, value);
+  _store.set(key, value);
 }
 
 export function storageDelete(key: string): void {
-  getMMKV().delete(key);
+  _store.delete(key);
 }
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -66,6 +56,7 @@ export interface OnboardingQuiz {
   occasions: string[];
   aesthetics: string[];
   budget: string;
+  gender?: string;
 }
 
 export const getOnboardingQuiz = (): OnboardingQuiz | null => {

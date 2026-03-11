@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -82,18 +82,18 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Brand logo */}
-        <Animated.View entering={FadeInDown.delay(50).springify()} style={styles.logoContainer}>
+        <Animated.View entering={FadeInDown.delay(50).duration(380).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
           <StyleBridgeLogo size={64} color={colors.accent.primary} />
           <Text style={styles.brandName}>STYLEBRIDGE</Text>
           <Text style={styles.tagline}>Your AI fashion translator</Text>
         </Animated.View>
 
         {/* Form card */}
-        <Animated.View entering={FadeInDown.delay(160).springify()} style={styles.form}>
+        <Animated.View entering={FadeInDown.delay(160).duration(380).easing(Easing.out(Easing.cubic))} style={styles.form}>
           <Text style={styles.formTitle}>Welcome back</Text>
 
           {serverError && (
-            <Animated.View entering={FadeIn.springify()} style={styles.serverError}>
+            <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
@@ -152,7 +152,7 @@ export default function LoginScreen() {
         </Animated.View>
 
         {/* Register link */}
-        <Animated.View entering={FadeInUp.delay(300).springify()} style={styles.footer}>
+        <Animated.View entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))} style={styles.footer}>
           <Text style={styles.footerText}>Don't have an account?</Text>
           <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/auth/register'); }}
@@ -161,7 +161,7 @@ export default function LoginScreen() {
           </Pressable>
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(400).springify()} style={styles.skipContainer}>
+        <Animated.View entering={FadeInUp.delay(400).duration(320).easing(Easing.out(Easing.cubic))} style={styles.skipContainer}>
           <Pressable
             onPress={() => { setHasCompletedOnboarding(true); router.replace('/(tabs)'); }}
           >

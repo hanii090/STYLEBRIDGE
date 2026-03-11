@@ -21,11 +21,14 @@ const COMPRESS_QUALITY = 0.72;
 const MAX_SIZE_MB = 4;
 
 async function requestPermission(type: 'camera' | 'library'): Promise<boolean> {
+  console.log('[imageUtils] requesting permission for:', type);
   if (type === 'camera') {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    console.log('[imageUtils] camera permission status:', status);
     return status === 'granted';
   }
   const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  console.log('[imageUtils] library permission status:', status);
   return status === 'granted';
 }
 
@@ -52,18 +55,21 @@ async function compressAndConvert(uri: string): Promise<ImagePickResult> {
 }
 
 export async function pickFromGallery(): Promise<ImagePickResult | ImagePickError> {
+  console.log('[imageUtils] pickFromGallery called');
   const hasPermission = await requestPermission('library');
   if (!hasPermission) {
+    console.warn('[imageUtils] gallery permission denied');
     return { code: 'PERMISSION_DENIED', message: 'Gallery access denied. Enable in Settings.' };
   }
-
+  console.log('[imageUtils] launching image library...');
   const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ImagePicker.MediaTypeOptions.Images,
+    mediaTypes: 'images',
     allowsEditing: true,
     aspect: [3, 4],
     quality: 1,
   });
 
+  console.log('[imageUtils] gallery result canceled:', result.canceled);
   if (result.canceled) {
     return { code: 'CANCELLED', message: 'Cancelled' };
   }
@@ -74,25 +80,30 @@ export async function pickFromGallery(): Promise<ImagePickResult | ImagePickErro
     if (processed.sizeBytes > MAX_SIZE_MB * 1024 * 1024) {
       return { code: 'TOO_LARGE', message: `Image too large. Max ${MAX_SIZE_MB}MB after compression.` };
     }
+    console.log('[imageUtils] gallery image processed, size:', processed.sizeBytes);
     return processed;
-  } catch {
+  } catch (err) {
+    console.error('[imageUtils] gallery compress failed:', err);
     return { code: 'COMPRESS_FAILED', message: 'Failed to process image.' };
   }
 }
 
 export async function pickFromCamera(): Promise<ImagePickResult | ImagePickError> {
+  console.log('[imageUtils] pickFromCamera called');
   const hasPermission = await requestPermission('camera');
   if (!hasPermission) {
+    console.warn('[imageUtils] camera permission denied');
     return { code: 'PERMISSION_DENIED', message: 'Camera access denied. Enable in Settings.' };
   }
-
+  console.log('[imageUtils] launching camera...');
   const result = await ImagePicker.launchCameraAsync({
-    mediaTypes: ImagePicker.MediaTypeOptions.Images,
+    mediaTypes: 'images',
     allowsEditing: true,
     aspect: [3, 4],
     quality: 1,
   });
 
+  console.log('[imageUtils] camera result canceled:', result.canceled);
   if (result.canceled) {
     return { code: 'CANCELLED', message: 'Cancelled' };
   }
@@ -100,8 +111,10 @@ export async function pickFromCamera(): Promise<ImagePickResult | ImagePickError
   const asset = result.assets[0];
   try {
     const processed = await compressAndConvert(asset.uri);
+    console.log('[imageUtils] camera image processed, size:', processed.sizeBytes);
     return processed;
-  } catch {
+  } catch (err) {
+    console.error('[imageUtils] camera compress failed:', err);
     return { code: 'COMPRESS_FAILED', message: 'Failed to process image.' };
   }
 }

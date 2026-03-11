@@ -7,9 +7,8 @@ import {
   ScrollView,
   Pressable,
   Image,
-  Linking,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -27,26 +26,32 @@ import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
 import { Card, Button, Chip, DirectionTag } from '../../components/ui';
 import { useStore, Translation, ProductMatch } from '../../store/useStore';
-import { saveTranslation as saveTranslationAPI } from '../../services/api';
+import { saveTranslation as saveTranslationAPI, openShopUrl } from '../../services/api';
 import { ProductCard } from '../../components/translate/ProductCard';
 
 export default function TranslationResultScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { currentTranslation, savedTranslations, saveTranslation, unsaveTranslation, setTryOnOutfit } = useStore();
+  const { currentTranslation, savedTranslations, recentTranslations, saveTranslation, unsaveTranslation, setTryOnOutfit } = useStore();
   const [isSaved, setIsSaved] = useState(false);
   const [productMatches, setProductMatches] = useState<ProductMatch[]>([]);
 
-  const translation = currentTranslation?.id === id ? currentTranslation : null;
+  const translation: Translation | null =
+    currentTranslation?.id === id
+      ? (currentTranslation as Translation)
+      : (savedTranslations.find((t) => t.id === id) as Translation | undefined) ??
+        (recentTranslations.find((t) => t.id === id) as Translation | undefined) ??
+        null;
 
   useEffect(() => {
     // Pull product_matches that were stored alongside the translation
-    const stored = (currentTranslation as any)?.product_matches as ProductMatch[] | undefined;
+    const src = translation as any;
+    const stored = src?.product_matches as ProductMatch[] | undefined;
     if (stored && stored.length > 0) {
       setProductMatches(stored);
     }
-  }, [currentTranslation]);
+  }, [translation]);
 
   useEffect(() => {
     setIsSaved(savedTranslations.some((t) => t.id === translation?.id));
@@ -110,7 +115,7 @@ export default function TranslationResultScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Source Preview */}
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
+        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
           <View style={styles.sourcePreview}>
             <Image
               source={{ uri: translation.sourceImage }}
@@ -125,7 +130,7 @@ export default function TranslationResultScreen() {
 
         {/* Vibes */}
         <Animated.View
-          entering={FadeInDown.delay(150).springify()}
+          entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}
           style={styles.vibesContainer}
         >
           {translation.vibes.map((vibe) => (
@@ -134,7 +139,7 @@ export default function TranslationResultScreen() {
         </Animated.View>
 
         {/* Cultural Context */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
           <Card variant="elevated" style={styles.contextCard}>
             <View style={styles.contextHeader}>
               <Lamp size={20} color={colors.accent.primary} weight="duotone" />
@@ -145,7 +150,7 @@ export default function TranslationResultScreen() {
         </Animated.View>
 
         {/* Products Section */}
-        <Animated.View entering={FadeInDown.delay(250).springify()}>
+        <Animated.View entering={FadeInDown.delay(250).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Your Translated Look</Text>
         </Animated.View>
 
@@ -154,12 +159,20 @@ export default function TranslationResultScreen() {
           productMatches.map((match, index) => (
             <Animated.View
               key={match.id}
-              entering={FadeInUp.delay(280 + index * 70).springify()}
+              entering={FadeInUp.delay(280 + index * 70).duration(320).easing(Easing.out(Easing.cubic))}
             >
               <ProductCard
                 product={match}
                 index={index}
-                onTryOn={() => { router.push('/tryon/setup'); }}
+                onTryOn={(product) => {
+                  router.push({
+                    pathname: '/tryon',
+                    params: {
+                      outfitImageUrl: product.imageUrl || '',
+                      outfitTitle: product.name,
+                    },
+                  } as any);
+                }}
               />
             </Animated.View>
           ))
@@ -168,7 +181,7 @@ export default function TranslationResultScreen() {
           translation.translatedItems.map((item: any, index: number) => (
             <Animated.View
               key={item.id}
-              entering={FadeInUp.delay(300 + index * 80).springify()}
+              entering={FadeInUp.delay(300 + index * 80).duration(320).easing(Easing.out(Easing.cubic))}
             >
               <Card variant="elevated" style={styles.productCard}>
                 <View style={styles.productContent}>
@@ -185,7 +198,7 @@ export default function TranslationResultScreen() {
                         : `Rs. ${Math.round(typeof item.price === 'number' ? item.price : parseFloat(String(item.price || 0))).toLocaleString()}`}
                     </Text>
                     {item.shopUrl ? (
-                      <Pressable style={styles.shopLink} onPress={() => Linking.openURL(item.shopUrl)}>
+                      <Pressable style={styles.shopLink} onPress={() => openShopUrl(item.shopUrl)}>
                         <Text style={styles.shopText}>Shop</Text>
                         <ArrowRight size={14} color={colors.accent.primary} />
                       </Pressable>
@@ -200,7 +213,7 @@ export default function TranslationResultScreen() {
 
       {/* Action Bar */}
       <Animated.View
-        entering={FadeInUp.delay(500).springify()}
+        entering={FadeInUp.delay(500).duration(320).easing(Easing.out(Easing.cubic))}
         style={[styles.actionBar, { paddingBottom: insets.bottom + 16 }]}
       >
         <Button

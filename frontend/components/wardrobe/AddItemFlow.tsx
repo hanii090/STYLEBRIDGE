@@ -9,7 +9,9 @@ import {
   ScrollView,
   Modal,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -18,6 +20,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  Easing,
 } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
@@ -61,6 +64,7 @@ const FABRICS = ['Cotton', 'Denim', 'Silk', 'Wool', 'Linen', 'Chiffon', 'Synthet
 const FORMALITY_LABELS = ['', 'Very Casual', 'Casual', 'Smart Casual', 'Formal', 'Very Formal'];
 
 export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSave }) => {
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<'pick' | 'analyzing' | 'confirm'>('pick');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
@@ -84,30 +88,58 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
   }));
 
   const pickFromCamera = async () => {
+    console.log('[AddItemFlow] Camera button pressed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: 'images',
-      quality: 0.8,
-      base64: true,
-      allowsEditing: true,
-      aspect: [3, 4],
-    });
-    if (!result.canceled && result.assets[0]) {
-      handleImageSelected(result.assets[0].uri, result.assets[0].base64 || null);
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    console.log('[AddItemFlow] Camera permission status:', status);
+    if (status !== 'granted') {
+      Alert.alert('Camera Access Needed', 'Please allow camera access in Settings to take photos.', [{ text: 'OK' }]);
+      return;
+    }
+    console.log('[AddItemFlow] Launching camera...');
+    try {
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: 'images',
+        quality: 0.8,
+        base64: true,
+        allowsEditing: true,
+        aspect: [3, 4],
+      });
+      console.log('[AddItemFlow] Camera result canceled:', result.canceled);
+      if (!result.canceled && result.assets[0]) {
+        handleImageSelected(result.assets[0].uri, result.assets[0].base64 || null);
+      }
+    } catch (err) {
+      console.error('[AddItemFlow] Camera error:', err);
+      Alert.alert('Camera Error', 'Could not open camera. Please try again.');
     }
   };
 
   const pickFromLibrary = async () => {
+    console.log('[AddItemFlow] Gallery button pressed');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      quality: 0.8,
-      base64: true,
-      allowsEditing: true,
-      aspect: [3, 4],
-    });
-    if (!result.canceled && result.assets[0]) {
-      handleImageSelected(result.assets[0].uri, result.assets[0].base64 || null);
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    console.log('[AddItemFlow] Gallery permission status:', status);
+    if (status !== 'granted') {
+      Alert.alert('Photo Library Access Needed', 'Please allow photo library access in Settings.', [{ text: 'OK' }]);
+      return;
+    }
+    console.log('[AddItemFlow] Launching image library...');
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: 'images',
+        quality: 0.8,
+        base64: true,
+        allowsEditing: true,
+        aspect: [3, 4],
+      });
+      console.log('[AddItemFlow] Gallery result canceled:', result.canceled);
+      if (!result.canceled && result.assets[0]) {
+        handleImageSelected(result.assets[0].uri, result.assets[0].base64 || null);
+      }
+    } catch (err) {
+      console.error('[AddItemFlow] Gallery error:', err);
+      Alert.alert('Gallery Error', 'Could not open photo library. Please try again.');
     }
   };
 
@@ -173,7 +205,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={handleClose} />
 
-        <Animated.View entering={SlideInDown.springify()} style={styles.sheet}>
+        <Animated.View entering={SlideInDown.duration(320).easing(Easing.out(Easing.cubic))} style={styles.sheet}>
           {/* Handle */}
           <View style={styles.handle} />
 
@@ -231,7 +263,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
                 contentContainerStyle={styles.confirmContent}
               >
                 {/* Image preview */}
-                <Animated.View entering={FadeInDown.delay(50).springify()} style={styles.previewRow}>
+                <Animated.View entering={FadeInDown.delay(50).duration(320).easing(Easing.out(Easing.cubic))} style={styles.previewRow}>
                   {imageUri && (
                     <Image source={{ uri: imageUri }} style={styles.confirmImage} resizeMode="cover" />
                   )}
@@ -245,7 +277,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
                 </Animated.View>
 
                 {/* Category chips */}
-                <Animated.View entering={FadeInDown.delay(100).springify()}>
+                <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
                   <Text style={styles.fieldLabel}>Category</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                     {CATEGORIES.map((cat) => (
@@ -261,7 +293,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
                 </Animated.View>
 
                 {/* Pattern chips */}
-                <Animated.View entering={FadeInDown.delay(150).springify()}>
+                <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}>
                   <Text style={styles.fieldLabel}>Pattern</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                     {PATTERNS.map((p) => (
@@ -277,7 +309,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
                 </Animated.View>
 
                 {/* Fabric chips */}
-                <Animated.View entering={FadeInDown.delay(200).springify()}>
+                <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
                   <Text style={styles.fieldLabel}>Fabric</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                     {FABRICS.map((f) => (
@@ -293,7 +325,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
                 </Animated.View>
 
                 {/* Formality */}
-                <Animated.View entering={FadeInDown.delay(250).springify()}>
+                <Animated.View entering={FadeInDown.delay(250).duration(320).easing(Easing.out(Easing.cubic))}>
                   <Text style={styles.fieldLabel}>Formality — {FORMALITY_LABELS[metadata.formality]}</Text>
                   <View style={styles.formalityRow}>
                     {[1, 2, 3, 4, 5].map((level) => (
@@ -313,7 +345,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
                 </Animated.View>
 
                 {/* Wishlist toggle */}
-                <Animated.View entering={FadeInDown.delay(300).springify()}>
+                <Animated.View entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))}>
                   <GlassChip
                     label={isWishlist ? 'On Wishlist (will buy)' : 'Add to Wishlist'}
                     icon={<Tag size={14} color={isWishlist ? colors.metallic.gold : colors.text.tertiary} />}
@@ -329,7 +361,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
               </ScrollView>
 
               {/* Save button */}
-              <Animated.View entering={FadeInUp.delay(200).springify()} style={styles.saveBar}>
+              <Animated.View entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))} style={[styles.saveBar, { paddingBottom: insets.bottom + 12 }]}>
                 <GlassButton
                   title="Save to Closet"
                   onPress={handleSave}

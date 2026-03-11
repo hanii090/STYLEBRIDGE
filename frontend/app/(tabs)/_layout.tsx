@@ -34,7 +34,7 @@ function UploadModal({ visible, onClose }: { visible: boolean; onClose: () => vo
 
   const pickImage = async (source: 'gallery' | 'camera') => {
     onClose();
-    await new Promise(r => setTimeout(r, 200));
+    await new Promise(r => setTimeout(r, 500));
     const result = source === 'gallery' ? await pickFromGallery() : await pickFromCamera();
     if (isImageError(result)) {
       if (result.code !== 'CANCELLED') Alert.alert('Upload failed', result.message);

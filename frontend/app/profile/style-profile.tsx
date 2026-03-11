@@ -7,7 +7,7 @@ import {
   ScrollView,
   Pressable,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -82,7 +82,7 @@ export default function StyleProfileScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <Animated.View entering={FadeInDown.springify()} style={styles.header}>
+      <Animated.View entering={FadeInDown.duration(320).easing(Easing.out(Easing.cubic))} style={styles.header}>
         <Pressable style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
           <ArrowLeft size={22} color={colors.text.primary} />
         </Pressable>
@@ -95,7 +95,7 @@ export default function StyleProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Archetypes */}
-        <Animated.View entering={FadeInDown.delay(80).springify()}>
+        <Animated.View entering={FadeInDown.delay(80).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Your Style Archetypes</Text>
           <Text style={styles.sectionSub}>Select all that resonate (pick up to 3)</Text>
           <View style={styles.archetypeGrid}>
@@ -122,7 +122,7 @@ export default function StyleProfileScreen() {
         </Animated.View>
 
         {/* Occasions */}
-        <Animated.View entering={FadeInDown.delay(120).springify()}>
+        <Animated.View entering={FadeInDown.delay(120).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Occasions You Dress For</Text>
           <View style={styles.chipRow}>
             {OCCASIONS.map((o) => (
@@ -137,7 +137,7 @@ export default function StyleProfileScreen() {
         </Animated.View>
 
         {/* Budget */}
-        <Animated.View entering={FadeInDown.delay(160).springify()}>
+        <Animated.View entering={FadeInDown.delay(160).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Budget Per Item</Text>
           <View style={styles.chipRow}>
             {BUDGETS.map((b) => (
@@ -153,7 +153,7 @@ export default function StyleProfileScreen() {
         </Animated.View>
 
         {/* Preferred Brands */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Preferred Brands</Text>
           <View style={styles.chipRow}>
             {BRANDS_PREFER.map((b) => (
@@ -170,7 +170,7 @@ export default function StyleProfileScreen() {
 
         {/* Preview card */}
         {selectedArchetypes.length > 0 && (
-          <Animated.View entering={FadeInUp.delay(100).springify()}>
+          <Animated.View entering={FadeInUp.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
             <GlassCard style={styles.previewCard}>
               <Sparkle size={18} color={colors.accent.primary} weight="fill" />
               <View style={styles.previewContent}>
@@ -189,7 +189,7 @@ export default function StyleProfileScreen() {
 
       {/* Save CTA */}
       <Animated.View
-        entering={FadeInUp.delay(300).springify()}
+        entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))}
         style={[styles.cta, { paddingBottom: insets.bottom + 16 }]}
       >
         <GlassButton

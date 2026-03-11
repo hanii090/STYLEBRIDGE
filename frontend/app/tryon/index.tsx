@@ -9,9 +9,9 @@ import {
   Image,
   Alert,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import {
@@ -52,11 +52,13 @@ const bodyTypes = ['Slim', 'Regular', 'Athletic', 'Plus'];
 export default function TryOnScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ outfitImageUrl?: string; outfitTitle?: string }>();
   const { userPhoto, setUserPhoto, tryOnOutfit, setTryOnResult, setTryOnAssessment } = useStore();
-  const [mode, setMode] = useState<TryOnMode>('translation');
+  const [mode, setMode] = useState<TryOnMode>(params.outfitImageUrl ? 'photo' : 'translation');
   const [selectedBodyType, setSelectedBodyType] = useState('Regular');
   const [isGenerating, setIsGenerating] = useState(false);
   const [outfitRefPhoto, setOutfitRefPhoto] = useState<string | null>(null);
+  const [outfitRefUrl, setOutfitRefUrl] = useState<string | null>(params.outfitImageUrl || null);
   const [userPhotoLocal, setUserPhotoLocal] = useState<string | null>(null);
 
   const handleBack = () => {
@@ -78,7 +80,27 @@ export default function TryOnScreen() {
   const handleSelectOutfitPhoto = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const b64 = await pickImageWithPermission(useCamera);
-    if (b64) setOutfitRefPhoto(b64);
+    if (b64) {
+      setOutfitRefPhoto(b64);
+      setOutfitRefUrl(null);
+    }
+  };
+
+  const fetchUrlAsBase64 = async (url: string): Promise<string | null> => {
+    try {
+      const resp = await fetch(url);
+      const blob = await resp.blob();
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result as string;
+          resolve(result.split(',')[1] || null);
+        };
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return null;
+    }
   };
 
   const handleGenerate = async () => {
@@ -98,10 +120,14 @@ export default function TryOnScreen() {
         setTryOnResult(response.generated_image_base64 || null);
         setTryOnAssessment(response.match_assessment || null);
       } else {
-        if (!userPhotoLocal || !outfitRefPhoto) return;
+        let outfitB64 = outfitRefPhoto;
+        if (!outfitB64 && outfitRefUrl) {
+          outfitB64 = await fetchUrlAsBase64(outfitRefUrl);
+        }
+        if (!userPhotoLocal || !outfitB64) return;
         const response = await generateTryOnFromImage({
           user_photo_base64: userPhotoLocal,
-          outfit_image_base64: outfitRefPhoto,
+          outfit_image_base64: outfitB64,
         });
         setTryOnResult(response.generated_image_base64 || null);
         setTryOnAssessment(response.match_assessment || null);
@@ -119,7 +145,7 @@ export default function TryOnScreen() {
 
   const canGenerate = mode === 'translation'
     ? !!(userPhoto && tryOnOutfit)
-    : !!(userPhotoLocal && outfitRefPhoto);
+    : !!(userPhotoLocal && (outfitRefPhoto || outfitRefUrl));
 
   const activeUserPhoto = mode === 'translation' ? userPhoto : userPhotoLocal;
 
@@ -157,7 +183,7 @@ export default function TryOnScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.delay(80).springify()}>
+        <Animated.View entering={FadeInDown.delay(80).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.description}>
             {mode === 'translation'
               ? 'Upload your photo to try on the translated outfit'
@@ -166,7 +192,7 @@ export default function TryOnScreen() {
         </Animated.View>
 
         {/* Photo cards */}
-        <Animated.View entering={FadeInDown.delay(130).springify()} style={styles.cardsContainer}>
+        <Animated.View entering={FadeInDown.delay(130).duration(320).easing(Easing.out(Easing.cubic))} style={styles.cardsContainer}>
           {/* User photo card */}
           <View style={styles.uploadCardWrapper}>
             <Text style={styles.cardLabel}>Your Photo</Text>
@@ -221,12 +247,17 @@ export default function TryOnScreen() {
               </View>
             ) : (
               <Pressable
-                style={[styles.uploadCard, outfitRefPhoto && styles.uploadCardActive]}
+                style={[styles.uploadCard, (outfitRefPhoto || outfitRefUrl) && styles.uploadCardActive]}
                 onPress={() => handleSelectOutfitPhoto(false)}
               >
                 {outfitRefPhoto ? (
                   <View style={styles.selectedPhotoContainer}>
                     <Image source={{ uri: `data:image/jpeg;base64,${outfitRefPhoto}` }} style={styles.selectedPhoto} resizeMode="cover" />
+                    <View style={styles.checkBadge}><Check size={14} color="#FFF" weight="bold" /></View>
+                  </View>
+                ) : outfitRefUrl ? (
+                  <View style={styles.selectedPhotoContainer}>
+                    <Image source={{ uri: outfitRefUrl }} style={styles.selectedPhoto} resizeMode="cover" />
                     <View style={styles.checkBadge}><Check size={14} color="#FFF" weight="bold" /></View>
                   </View>
                 ) : (
@@ -247,7 +278,7 @@ export default function TryOnScreen() {
         </Animated.View>
 
         {/* Body type */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionLabel}>Body Type (optional)</Text>
           <View style={styles.bodyTypeContainer}>
             {bodyTypes.map((type) => (
@@ -261,7 +292,7 @@ export default function TryOnScreen() {
 
         {/* Outfit items list (translation mode) */}
         {mode === 'translation' && tryOnOutfit && (
-          <Animated.View entering={FadeInUp.delay(250).springify()}>
+          <Animated.View entering={FadeInUp.delay(250).duration(320).easing(Easing.out(Easing.cubic))}>
             <Text style={styles.sectionLabel}>Outfit Items</Text>
             <Card variant="elevated" style={styles.outfitItemsContainer}>
               {tryOnOutfit.translatedItems.map((item) => (
@@ -278,7 +309,7 @@ export default function TryOnScreen() {
 
       {/* Generate button */}
       <Animated.View
-        entering={FadeInUp.delay(300).springify()}
+        entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))}
         style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}
       >
         <Button

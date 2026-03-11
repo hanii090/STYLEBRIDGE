@@ -20,6 +20,7 @@ interface WardrobeItemCardProps {
   onPress: (id: string) => void;
   onLongPress?: (id: string) => void;
   onWishlistToggle?: (id: string) => void;
+  cardWidth?: number;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -30,6 +31,7 @@ export const WardrobeItemCard: React.FC<WardrobeItemCardProps> = ({
   onPress,
   onLongPress,
   onWishlistToggle,
+  cardWidth,
 }) => {
   const scale = useSharedValue(1);
 
@@ -66,6 +68,7 @@ export const WardrobeItemCard: React.FC<WardrobeItemCardProps> = ({
     <AnimatedPressable
       style={[
         styles.container,
+        cardWidth ? { width: cardWidth } : undefined,
         selected && styles.containerSelected,
         item.is_wishlist && styles.containerWishlist,
         animatedStyle,
@@ -125,7 +128,7 @@ export const WardrobeItemCard: React.FC<WardrobeItemCardProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    width: 108,
+    width: 140,
     borderRadius: radius.lg,
     backgroundColor: colors.card.bg,
     overflow: 'hidden',
@@ -146,7 +149,7 @@ const styles = StyleSheet.create({
   },
   image: {
     width: '100%',
-    height: 108,
+    height: 160,
   },
   imagePlaceholder: {
     justifyContent: 'center',

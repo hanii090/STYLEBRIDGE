@@ -7,7 +7,7 @@ import {
   ScrollView,
   Pressable,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -47,10 +47,6 @@ export default function SubscriptionScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Decorative circles */}
-      <View style={[styles.circle, styles.circle1]} />
-      <View style={[styles.circle, styles.circle2]} />
-
       {/* Close button */}
       <Pressable
         style={[styles.closeButton, { top: insets.top + 16 }]}
@@ -79,12 +75,12 @@ export default function SubscriptionScreen() {
         </Animated.View>
 
         {/* Features */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(360).easing(Easing.out(Easing.cubic))}>
           <Card variant="elevated" style={styles.featuresCard}>
             {features.map((feature, index) => (
               <Animated.View
                 key={feature}
-                entering={FadeInDown.delay(250 + index * 50).springify()}
+                entering={FadeInDown.delay(250 + index * 50).duration(300).easing(Easing.out(Easing.cubic))}
                 style={styles.featureRow}
               >
                 <View style={styles.checkIcon}>
@@ -97,7 +93,7 @@ export default function SubscriptionScreen() {
         </Animated.View>
 
         {/* Pricing toggle */}
-        <Animated.View entering={FadeInUp.delay(400).springify()} style={styles.pricingContainer}>
+        <Animated.View entering={FadeInUp.delay(400).duration(340).easing(Easing.out(Easing.cubic))} style={styles.pricingContainer}>
           <View style={styles.toggleContainer}>
             <Pressable
               style={[
@@ -153,7 +149,7 @@ export default function SubscriptionScreen() {
         </Animated.View>
 
         {/* CTA */}
-        <Animated.View entering={FadeInUp.delay(500).springify()} style={styles.ctaContainer}>
+        <Animated.View entering={FadeInUp.delay(500).duration(320).easing(Easing.out(Easing.cubic))} style={styles.ctaContainer}>
           <Button
             title="Start Free Trial"
             onPress={handleSubscribe}
@@ -176,24 +172,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.primary,
-  },
-  circle: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: colors.neutral.sand,
-    opacity: 0.4,
-  },
-  circle1: {
-    width: 300,
-    height: 300,
-    top: -50,
-    right: -100,
-  },
-  circle2: {
-    width: 200,
-    height: 200,
-    bottom: 200,
-    left: -80,
   },
   closeButton: {
     position: 'absolute',

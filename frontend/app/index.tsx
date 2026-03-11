@@ -68,10 +68,6 @@ export default function SplashScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Decorative circles */}
-      <View style={[styles.circle, styles.circle1]} />
-      <View style={[styles.circle, styles.circle2]} />
-      
       {/* Logo */}
       <Animated.View style={[styles.logoContainer, logoAnimatedStyle]}>
         <View style={styles.logoInner}>
@@ -94,24 +90,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg.primary,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  circle: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: colors.neutral.sand,
-    opacity: 0.3,
-  },
-  circle1: {
-    width: 300,
-    height: 300,
-    top: -50,
-    right: -100,
-  },
-  circle2: {
-    width: 200,
-    height: 200,
-    bottom: 100,
-    left: -80,
   },
   logoContainer: {
     marginBottom: 24,

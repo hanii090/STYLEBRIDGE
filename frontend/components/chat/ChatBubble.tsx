@@ -1,7 +1,7 @@
 // components/chat/ChatBubble.tsx
 import React from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInUp, Easing } from 'react-native-reanimated';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';
@@ -19,7 +19,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ message, index }) => {
 
   return (
     <Animated.View
-      entering={FadeInUp.delay(index * 40).springify()}
+      entering={FadeInUp.delay(index * 40).duration(320).easing(Easing.out(Easing.cubic))}
       style={[styles.container, isUser ? styles.containerUser : styles.containerAI]}
     >
       {!isUser && (

@@ -7,18 +7,23 @@ import {
   ScrollView,
   RefreshControl,
   Dimensions,
+  Modal,
+  Pressable,
+  Image,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { SearchIcon as MagnifyingGlass } from '../../icons';
+import { SearchIcon as MagnifyingGlass, ShoppingBag, UserFocus } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
+import { radius } from '../../theme/spacing';
 import { Input, Chip, OutfitCard, OutfitCardSkeleton } from '../../components/ui';
 import { filterCategories } from '../../constants/demo-data';
-import { getExploreTranslations, searchProducts } from '../../services/api';
-import * as WebBrowser from 'expo-web-browser';
+import { getExploreTranslations, searchProducts, openShopUrl } from '../../services/api';
+import { getOnboardingQuiz } from '../../services/storage';
+import { useStore } from '../../store/useStore';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_GAP = 12;
@@ -34,35 +39,76 @@ type ExploreItem = {
   shopUrl?: string;
 };
 
+type ProductActionSheet = {
+  item: ExploreItem;
+} | null;
+
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { setCurrentTranslation } = useStore();
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [allItems, setAllItems] = useState<ExploreItem[]>([]);
+  const [rawTranslations, setRawTranslations] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
+  const [actionSheet, setActionSheet] = useState<ProductActionSheet>(null);
+  const handleCardPress = (item: ExploreItem) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (item.isProduct) {
+      setActionSheet({ item });
+    } else {
+      const raw = rawTranslations[item.id];
+      if (raw) {
+        setCurrentTranslation(raw);
+      }
+      router.push(`/translate/${item.id}`);
+    }
+  };
+
+  const handleShopLook = (url: string) => {
+    setActionSheet(null);
+    setTimeout(() => openShopUrl(url), 350);
+  };
+
+  const handleTryOn = (item: ExploreItem) => {
+    setActionSheet(null);
+    router.push({
+      pathname: '/tryon',
+      params: { outfitImageUrl: item.sourceImage || '', outfitTitle: item.title },
+    } as any);
+  };
 
   const fetchData = useCallback(async () => {
     try {
+      const quiz = getOnboardingQuiz();
+      const gender = quiz?.gender && quiz.gender !== 'All' ? quiz.gender : undefined;
+
       const [translationsRes, productsRes] = await Promise.allSettled([
         getExploreTranslations(),
-        searchProducts({ limit: 30 }),
+        searchProducts({ limit: 30, gender }),
       ]);
 
+      const rawMap: Record<string, any> = {};
       const translations: ExploreItem[] =
         translationsRes.status === 'fulfilled'
-          ? (translationsRes.value.translations || []).map((t: any) => ({
-              id: t.id,
-              title: t.title,
-              direction: t.direction,
-              sourceImage: t.sourceImage,
-              vibes: t.vibes || [],
-              likes: t.likes,
-            }))
+          ? (translationsRes.value.translations || []).map((t: any) => {
+              rawMap[t.id] = t;
+              return {
+                id: t.id,
+                title: t.title,
+                direction: t.direction,
+                sourceImage: t.sourceImage,
+                vibes: t.vibes || [],
+                likes: t.likes,
+              };
+            })
           : [];
 
-      const products: ExploreItem[] =
+      setRawTranslations(rawMap);
+
+      let products: ExploreItem[] =
         productsRes.status === 'fulfilled'
           ? (productsRes.value.products || [])
               .filter((p: any) => p.images && p.images[0])
@@ -77,7 +123,13 @@ export default function ExploreScreen() {
               }))
           : [];
 
-      // Interleave: translations first, then products fill the rest
+      if (gender) {
+        const gLower = gender.toLowerCase();
+        products = products.filter((p) =>
+          !p.vibes || p.vibes.some((v) => v.toLowerCase().includes(gLower)) || true
+        );
+      }
+
       setAllItems([...translations, ...products]);
     } catch {
       setAllItems([]);
@@ -123,7 +175,7 @@ export default function ExploreScreen() {
         style={styles.scrollView}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: 120 },
+          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -135,12 +187,12 @@ export default function ExploreScreen() {
         }
       >
         {/* Header */}
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
+        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.title}>Explore</Text>
         </Animated.View>
 
         {/* Search */}
-        <Animated.View entering={FadeInDown.delay(150).springify()}>
+        <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}>
           <Input
             placeholder="Search styles, occasions..."
             value={searchQuery}
@@ -151,7 +203,7 @@ export default function ExploreScreen() {
         </Animated.View>
 
         {/* Filter chips */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -183,7 +235,7 @@ export default function ExploreScreen() {
 
         {/* Empty state */}
         {!loading && filteredItems.length === 0 && (
-          <Animated.View entering={FadeInUp.springify()} style={styles.emptyState}>
+          <Animated.View entering={FadeInUp.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
             <Text style={styles.emptyTitle}>
               {searchQuery ? 'No results found' : 'No looks yet'}
             </Text>
@@ -202,7 +254,7 @@ export default function ExploreScreen() {
               {leftCol.map((item, index) => (
                 <Animated.View
                   key={item.id}
-                  entering={FadeInUp.delay(250 + index * 50).springify()}
+                  entering={FadeInUp.delay(250 + index * 50).duration(320).easing(Easing.out(Easing.cubic))}
                 >
                   <OutfitCard
                     id={item.id}
@@ -210,13 +262,7 @@ export default function ExploreScreen() {
                     image={item.sourceImage || ''}
                     direction={item.direction as any}
                     likes={item.likes}
-                    onPress={() => {
-                      if (item.isProduct && item.shopUrl) {
-                        WebBrowser.openBrowserAsync(item.shopUrl);
-                      } else if (!item.isProduct) {
-                        router.push(`/translate/${item.id}`);
-                      }
-                    }}
+                    onPress={() => handleCardPress(item)}
                     size={index % 2 === 0 ? 'large' : 'medium'}
                   />
                 </Animated.View>
@@ -226,7 +272,7 @@ export default function ExploreScreen() {
               {rightCol.map((item, index) => (
                 <Animated.View
                   key={item.id}
-                  entering={FadeInUp.delay(280 + index * 50).springify()}
+                  entering={FadeInUp.delay(280 + index * 50).duration(320).easing(Easing.out(Easing.cubic))}
                 >
                   <OutfitCard
                     id={item.id}
@@ -234,13 +280,7 @@ export default function ExploreScreen() {
                     image={item.sourceImage || ''}
                     direction={item.direction as any}
                     likes={item.likes}
-                    onPress={() => {
-                      if (item.isProduct && item.shopUrl) {
-                        WebBrowser.openBrowserAsync(item.shopUrl);
-                      } else if (!item.isProduct) {
-                        router.push(`/translate/${item.id}`);
-                      }
-                    }}
+                    onPress={() => handleCardPress(item)}
                     size={index % 2 === 0 ? 'medium' : 'large'}
                   />
                 </Animated.View>
@@ -249,6 +289,47 @@ export default function ExploreScreen() {
           </View>
         )}
       </ScrollView>
+
+      {/* Product Action Sheet */}
+      <Modal
+        visible={!!actionSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActionSheet(null)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setActionSheet(null)}>
+          <View style={[styles.sheetCard, { paddingBottom: insets.bottom + 16 }]}>
+            {actionSheet?.item.sourceImage ? (
+              <Image
+                source={{ uri: actionSheet.item.sourceImage }}
+                style={styles.sheetImage}
+                resizeMode="cover"
+              />
+            ) : null}
+            <Text style={styles.sheetTitle} numberOfLines={2}>{actionSheet?.item.title}</Text>
+            {(actionSheet?.item.vibes || []).length > 0 && (
+              <Text style={styles.sheetVibes}>{actionSheet?.item.vibes?.slice(0, 3).join(' · ')}</Text>
+            )}
+            <Pressable
+              style={styles.sheetBtn}
+              onPress={() => handleTryOn(actionSheet!.item)}
+            >
+              <UserFocus size={20} color="#FFF" weight="fill" />
+              <Text style={styles.sheetBtnText}>Try On Yourself</Text>
+            </Pressable>
+            <Pressable
+              style={styles.sheetBtnOutline}
+              onPress={() => handleShopLook(actionSheet?.item.shopUrl || '')}
+            >
+              <ShoppingBag size={20} color={colors.accent.primary} />
+              <Text style={styles.sheetBtnOutlineText}>Shop This Look</Text>
+            </Pressable>
+            <Pressable style={styles.sheetCancel} onPress={() => setActionSheet(null)}>
+              <Text style={styles.sheetCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -299,5 +380,68 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     textAlign: 'center',
     paddingHorizontal: 24,
+  },
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(30,25,20,0.6)',
+    justifyContent: 'flex-end',
+  },
+  sheetCard: {
+    backgroundColor: colors.bg.primary,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 20,
+    gap: 10,
+  },
+  sheetImage: {
+    width: '100%',
+    height: 160,
+    borderRadius: radius.xl,
+    marginBottom: 4,
+  },
+  sheetTitle: {
+    ...typography.headlineLarge,
+    color: colors.text.primary,
+  },
+  sheetVibes: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+    marginBottom: 4,
+  },
+  sheetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.accent.primary,
+    borderRadius: radius.lg,
+    paddingVertical: 16,
+    marginTop: 4,
+  },
+  sheetBtnText: {
+    ...typography.headlineSmall,
+    color: '#FFF',
+  },
+  sheetBtnOutline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderWidth: 1.5,
+    borderColor: colors.accent.primary,
+    borderRadius: radius.lg,
+    paddingVertical: 14,
+  },
+  sheetBtnOutlineText: {
+    ...typography.headlineSmall,
+    color: colors.accent.primary,
+  },
+  sheetCancel: {
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  sheetCancelText: {
+    ...typography.bodyMedium,
+    color: colors.text.tertiary,
   },
 });

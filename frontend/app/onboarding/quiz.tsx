@@ -1,4 +1,4 @@
-// app/onboarding/quiz.tsx — 3-step style quiz
+// app/onboarding/quiz.tsx — 4-step style quiz
 import React, { useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView,
@@ -37,13 +37,21 @@ const BUDGETS = [
   { label: 'Premium', sub: 'Rs. 20,000+', color: '#C9A96E' },
 ];
 
-const STEPS = ['Occasions', 'Your Aesthetic', 'Budget'];
+const GENDERS = [
+  { label: 'Women', emoji: '👩' },
+  { label: 'Men', emoji: '👨' },
+  { label: 'Kids', emoji: '🧒' },
+  { label: 'All', emoji: '✨' },
+];
+
+const STEPS = ['Your Style', 'Occasions', 'Aesthetic', 'Budget'];
 
 export default function QuizScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { setUserProfile } = useStore();
   const [step, setStep] = useState(0);
+  const [gender, setGender] = useState('');
   const [occasions, setOccasions] = useState<string[]>([]);
   const [aesthetics, setAesthetics] = useState<string[]>([]);
   const [budget, setBudget] = useState('');
@@ -55,14 +63,15 @@ export default function QuizScreen() {
   };
 
   const canAdvance = () => {
-    if (step === 0) return occasions.length > 0;
-    if (step === 1) return aesthetics.length > 0;
+    if (step === 0) return gender !== '';
+    if (step === 1) return occasions.length > 0;
+    if (step === 2) return aesthetics.length > 0;
     return budget !== '';
   };
 
   const handleNext = () => {
-    if (step < 2) { setStep(step + 1); return; }
-    const quiz = { occasions, aesthetics, budget };
+    if (step < 3) { setStep(step + 1); return; }
+    const quiz = { occasions, aesthetics, budget, gender };
     setOnboardingQuiz(quiz);
     setUserProfile({
       name: 'Style Explorer',
@@ -99,12 +108,30 @@ export default function QuizScreen() {
         <Animated.View key={step} entering={FadeInRight.duration(250)}>
           <Text style={styles.stepTitle}>{STEPS[step]}</Text>
           <Text style={styles.stepSub}>
-            {step === 0 && 'Where will you mostly wear your outfits?'}
-            {step === 1 && 'Which styles speak to you? Pick all that apply.'}
-            {step === 2 && 'What\'s your typical outfit budget?'}
+            {step === 0 && 'Who are you shopping for?'}
+            {step === 1 && 'Where will you mostly wear your outfits?'}
+            {step === 2 && 'Which styles speak to you? Pick all that apply.'}
+            {step === 3 && 'What\'s your typical outfit budget?'}
           </Text>
 
           {step === 0 && (
+            <View style={styles.genderGrid}>
+              {GENDERS.map(g => (
+                <Pressable
+                  key={g.label}
+                  style={[styles.genderCard, gender === g.label && styles.genderCardActive]}
+                  onPress={() => setGender(g.label)}
+                >
+                  <Text style={styles.genderEmoji}>{g.emoji}</Text>
+                  <Text style={[styles.genderLabel, gender === g.label && styles.genderLabelActive]}>
+                    {g.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {step === 1 && (
             <View style={styles.grid}>
               {OCCASIONS.map(o => (
                 <Pressable
@@ -121,7 +148,7 @@ export default function QuizScreen() {
             </View>
           )}
 
-          {step === 1 && (
+          {step === 2 && (
             <View style={styles.grid}>
               {AESTHETICS.map(a => (
                 <Pressable
@@ -138,7 +165,7 @@ export default function QuizScreen() {
             </View>
           )}
 
-          {step === 2 && (
+          {step === 3 && (
             <View style={styles.budgetList}>
               {BUDGETS.map(b => (
                 <Pressable
@@ -182,7 +209,7 @@ export default function QuizScreen() {
             end={{ x: 1, y: 0 }}
           >
             <Text style={styles.nextText}>
-              {step < 2 ? 'Continue' : 'See My Style'}
+              {step < 3 ? 'Continue' : 'See My Style'}
             </Text>
           </LinearGradient>
         </Pressable>
@@ -215,6 +242,34 @@ const styles = StyleSheet.create({
   },
   progressActive: { backgroundColor: colors.accent.primary },
   stepLabel: { ...typography.labelSmall, color: colors.text.tertiary },
+  genderGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  genderCard: {
+    width: '44%',
+    paddingVertical: 24,
+    paddingHorizontal: 16,
+    borderRadius: radius.xl,
+    borderWidth: 1.5,
+    borderColor: colors.neutral.sand,
+    backgroundColor: colors.bg.secondary,
+    alignItems: 'center',
+    gap: 10,
+  },
+  genderCardActive: {
+    borderColor: colors.accent.primary,
+    backgroundColor: colors.accent.muted,
+  },
+  genderEmoji: { fontSize: 36 },
+  genderLabel: {
+    ...typography.headlineSmall,
+    color: colors.text.secondary,
+  },
+  genderLabelActive: { color: colors.accent.primary },
   content: { paddingHorizontal: 20, paddingBottom: 24 },
   stepTitle: {
     ...typography.displaySmall,

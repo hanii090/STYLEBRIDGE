@@ -23,6 +23,14 @@ function getStrokeWidth(weight: IconProps['weight'], base = 1.5): number {
   }
 }
 
+function withAlpha(color: string, alpha: string): string {
+  if (/^#[0-9a-fA-F]{3}$/.test(color)) {
+    const r = color[1], g = color[2], b = color[3];
+    return `#${r}${r}${g}${g}${b}${b}${alpha}`;
+  }
+  return color + alpha;
+}
+
 // ─── Navigation ─────────────────────────────────────────────────────────────
 
 export function HomeIcon({ size = 24, color = '#4A4947', weight = 'regular', style }: IconProps) {
@@ -83,7 +91,7 @@ export function WardrobeIcon({ size = 24, color = '#4A4947', weight = 'regular',
       <Path
         d="M9.5 8L4 10.5v10.5h16V10.5L14.5 8"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={filled ? color + '33' : 'none'}
+        fill={filled ? withAlpha(color, '33') : 'none'}
       />
       <Path d="M12 8v4" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
@@ -99,7 +107,7 @@ export function ProfileIcon({ size = 24, color = '#4A4947', weight = 'regular', 
       <Path
         d="M4 20c0-4 3.58-7 8-7s8 3 8 7"
         stroke={color} strokeWidth={sw} strokeLinecap="round"
-        fill={filled ? color + '44' : 'none'}
+        fill={filled ? withAlpha(color, '44') : 'none'}
       />
     </Svg>
   );
@@ -114,7 +122,7 @@ export function CameraIcon({ size = 24, color = '#4A4947', weight = 'regular', s
       <Path
         d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '22' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'}
       />
       <Circle cx="12" cy="13" r="4" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? color : 'none'} />
     </Svg>
@@ -126,7 +134,7 @@ export function GalleryIcon({ size = 24, color = '#4A4947', weight = 'regular', 
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
       <Rect x="3" y="3" width="18" height="18" rx="2" stroke={color} strokeWidth={sw}
-        fill={weight === 'fill' ? color + '22' : 'none'} />
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
       <Circle cx="8.5" cy="8.5" r="1.5" fill={color} />
       <Path d="M21 15l-5-5L5 21" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
@@ -186,7 +194,7 @@ export function SendIcon({ size = 24, color = '#4A4947', weight = 'regular', sty
       <Path
         d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '22' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'}
       />
     </Svg>
   );
@@ -233,10 +241,11 @@ export function HangerIcon({ size = 24, color = '#4A4947', weight = 'regular', s
         stroke={color} strokeWidth={sw} strokeLinecap="round"
       />
       <Path
-        d="M12 8v2L3 18a1 1 0 000 2h18a1 1 0 000-2l-9-8z"
+        d="M9.5 8L4 10.5v10.5h16V10.5L14.5 8"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '33' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '33') : 'none'}
       />
+      <Path d="M12 8v4" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -248,7 +257,7 @@ export function PaletteIcon({ size = 24, color = '#4A4947', weight = 'regular', 
       <Path
         d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z"
         stroke={color} strokeWidth={sw}
-        fill={weight === 'fill' ? color + '22' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'}
       />
       <Circle cx="6.5" cy="11.5" r="1.5" fill={color} />
       <Circle cx="9.5" cy="7.5" r="1.5" fill={color} />
@@ -265,7 +274,7 @@ export function TShirtIcon({ size = 24, color = '#4A4947', weight = 'regular', s
       <Path
         d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.57a1 1 0 001 .84H6v10a1 1 0 001 1h10a1 1 0 001-1V10h2.15a1 1 0 001-.84l.58-3.57a2 2 0 00-1.35-2.13z"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '33' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '33') : 'none'}
       />
     </Svg>
   );
@@ -298,7 +307,7 @@ export function EnvelopeIcon({ size = 24, color = '#4A4947', weight = 'regular',
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
       <Path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
-        stroke={color} strokeWidth={sw} fill={weight === 'fill' ? color + '22' : 'none'} />
+        stroke={color} strokeWidth={sw} fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
       <Path d="M22 6l-10 7L2 6" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
   );
@@ -309,7 +318,7 @@ export function LockIcon({ size = 24, color = '#4A4947', weight = 'regular', sty
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
       <Rect x="3" y="11" width="18" height="11" rx="2" stroke={color} strokeWidth={sw}
-        fill={weight === 'fill' ? color + '22' : 'none'} />
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
       <Path d="M7 11V7a5 5 0 0110 0v4" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
       <Circle cx="12" cy="16" r="1" fill={color} />
     </Svg>
@@ -321,7 +330,7 @@ export function UserIcon({ size = 24, color = '#4A4947', weight = 'regular', sty
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
       <Path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" stroke={color} strokeWidth={sw} strokeLinecap="round" />
-      <Circle cx="12" cy="7" r="4" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? color + '33' : 'none'} />
+      <Circle cx="12" cy="7" r="4" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? withAlpha(color, '33') : 'none'} />
     </Svg>
   );
 }
@@ -332,7 +341,7 @@ export function BellIcon({ size = 24, color = '#4A4947', weight = 'regular', sty
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
       <Path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '22' : 'none'} />
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
     </Svg>
   );
 }
@@ -341,7 +350,7 @@ export function InfoIcon({ size = 24, color = '#4A4947', weight = 'regular', sty
   const sw = getStrokeWidth(weight);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? color + '22' : 'none'} />
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
       <Path d="M12 16v-4M12 8h.01" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
   );
@@ -468,7 +477,7 @@ export function CrownIcon({ size = 24, color = '#4A4947', weight = 'regular', st
       <Path
         d="M2 20h20M4 20L2 8l5 4 5-8 5 8 5-4-2 12H4z"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '33' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '33') : 'none'}
       />
     </Svg>
   );
@@ -512,7 +521,7 @@ export function ShoppingBagIcon({ size = 24, color = '#4A4947', weight = 'regula
       <Path
         d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"
         stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' ? color + '22' : 'none'}
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'}
       />
       <Path d="M3 6h18M16 10a4 4 0 01-8 0" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
@@ -523,8 +532,8 @@ export function LampIcon({ size = 24, color = '#4A4947', weight = 'regular', sty
   const sw = getStrokeWidth(weight);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
-      <Path d="M8 2h8l3 9H5L8 2z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
-        fill={weight === 'fill' || weight === 'duotone' ? color + '33' : 'none'} />
+      <Path d="M8 2h20l-6 14H8z" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
+        fill={weight === 'fill' || weight === 'duotone' ? withAlpha(color, '33') : 'none'} />
       <Path d="M9 11v1a3 3 0 006 0v-1M12 15v7M9 22h6" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
   );
@@ -534,8 +543,8 @@ export function AvatarIcon({ size = 24, color = '#4A4947', weight = 'regular', s
   const sw = getStrokeWidth(weight);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
-      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? color + '11' : 'none'} />
-      <Circle cx="12" cy="9" r="3" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? color + '44' : 'none'} />
+      <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? withAlpha(color, '11') : 'none'} />
+      <Circle cx="12" cy="9" r="3" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? withAlpha(color, '44') : 'none'} />
       <Path d="M6.5 19.5c.5-3.5 2.5-5 5.5-5s5 1.5 5.5 5" stroke={color} strokeWidth={sw} strokeLinecap="round" />
     </Svg>
   );
@@ -651,5 +660,15 @@ export const LockOpen = ({ size = 24, color = '#4A4947', weight = 'regular', sty
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
     <Rect x="3" y="11" width="18" height="11" rx="2" stroke={color} strokeWidth={getStrokeWidth(weight)} fill="none" />
     <Path d="M7 11V7a5 5 0 0110 0" stroke={color} strokeWidth={getStrokeWidth(weight)} strokeLinecap="round" />
+  </Svg>
+);
+export const Warning = ({ size = 24, color = '#4A4947', weight = 'regular', style }: IconProps) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+      stroke={color} strokeWidth={getStrokeWidth(weight)} strokeLinecap="round" strokeLinejoin="round"
+      fill={weight === 'fill' ? color + '33' : 'none'}
+    />
+    <Path d="M12 9v4M12 17h.01" stroke={color} strokeWidth={getStrokeWidth(weight)} strokeLinecap="round" />
   </Svg>
 );

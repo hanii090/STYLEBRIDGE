@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -83,22 +83,22 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.delay(40).springify()} style={styles.header}>
+        <Animated.View entering={FadeInDown.delay(40).duration(320).easing(Easing.out(Easing.cubic))} style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <ArrowLeft size={20} color={colors.accent.primary} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.logoContainer}>
+        <Animated.View entering={FadeInDown.delay(100).duration(380).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
           <StyleBridgeLogo size={52} color={colors.accent.primary} />
           <Text style={styles.brandName}>Create your account</Text>
           <Text style={styles.tagline}>Join thousands of style explorers</Text>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(160).springify()} style={styles.form}>
+        <Animated.View entering={FadeInDown.delay(160).duration(380).easing(Easing.out(Easing.cubic))} style={styles.form}>
           {serverError && (
-            <Animated.View entering={FadeIn.springify()} style={styles.serverError}>
+            <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
@@ -168,7 +168,7 @@ export default function RegisterScreen() {
           />
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(300).springify()} style={styles.footer}>
+        <Animated.View entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))} style={styles.footer}>
           <Text style={styles.footerText}>Already have an account?</Text>
           <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.replace('/auth/login'); }}

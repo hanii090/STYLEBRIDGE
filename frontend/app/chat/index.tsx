@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, Easing } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -146,7 +146,7 @@ export default function ChatScreen() {
     >
       {/* Header */}
       <Animated.View
-        entering={FadeInDown.springify()}
+        entering={FadeInDown.duration(320).easing(Easing.out(Easing.cubic))}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
         <Pressable
@@ -167,7 +167,7 @@ export default function ChatScreen() {
 
       {/* Messages */}
       {isEmpty ? (
-        <Animated.View entering={FadeIn.delay(200).springify()} style={styles.emptyState}>
+        <Animated.View entering={FadeIn.delay(200).duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
           <View style={styles.aiOrb}>
             <Sparkle size={32} color={colors.accent.primary} weight="fill" />
           </View>

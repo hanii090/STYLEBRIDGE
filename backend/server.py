@@ -83,6 +83,31 @@ async def _sb(fn):
     """Run a synchronous Supabase call in a thread pool."""
     return await asyncio.to_thread(fn)
 
+async def upload_image_to_storage(image_base64: str, path: str) -> str:
+    """
+    Upload a base64 JPEG to Supabase Storage bucket 'outfit-images'.
+    Returns the public URL, or falls back to data URI on error.
+    """
+    try:
+        sb = get_supabase()
+        img_bytes = base64.b64decode(image_base64)
+        bucket = 'outfit-images'
+        # Create bucket if it doesn't exist (idempotent)
+        try:
+            await _sb(lambda: sb.storage.create_bucket(bucket, options={'public': True}))
+        except Exception:
+            pass  # bucket already exists
+        await _sb(lambda: sb.storage.from_(bucket).upload(
+            path,
+            img_bytes,
+            {'content-type': 'image/jpeg', 'upsert': 'true'},
+        ))
+        public_url = await _sb(lambda: sb.storage.from_(bucket).get_public_url(path))
+        return public_url
+    except Exception as e:
+        logger.warning(f"Image upload to storage failed ({e}), using data URI")
+        return f"data:image/jpeg;base64,{image_base64}"
+
 # Get Gemini API key
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
@@ -519,12 +544,16 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
         if not translated_items:
             raise ValueError("AI returned no items — using demo fallback")
 
+        t_id = str(uuid.uuid4())
+        image_path = f"translations/{t_id}.jpg"
+        image_url = await upload_image_to_storage(image_base64, image_path)
+
         translation = Translation(
-            id=str(uuid.uuid4()),
+            id=t_id,
             title=data.get('title', 'Translated Look'),
             direction=direction,
             vibes=data.get('vibes', ['Stylish']),
-            sourceImage=f"data:image/jpeg;base64,{image_base64}",
+            sourceImage=image_url,
             translatedItems=translated_items,
             culturalContext=data.get('culturalContext', 'A beautiful cross-cultural translation.'),
             createdAt=datetime.utcnow().isoformat()
@@ -534,12 +563,15 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
     except Exception as e:
         logger.error(f"AI analysis error: {str(e)}")
         desi = direction == 'westernToDesi'
+        fallback_id = str(uuid.uuid4())
+        fallback_image_path = f"translations/{fallback_id}.jpg"
+        fallback_image_url = await upload_image_to_storage(image_base64, fallback_image_path)
         return Translation(
-            id=str(uuid.uuid4()),
+            id=fallback_id,
             title="Classic Style Translation",
             direction=direction,
             vibes=["Elegant", "Timeless", "Versatile"],
-            sourceImage=f"data:image/jpeg;base64,{image_base64}",
+            sourceImage=fallback_image_url,
             translatedItems=[
                 TranslatedItem(
                     id=str(uuid.uuid4()),
@@ -561,7 +593,7 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
                 ),
             ],
             culturalContext="This translation captures the essence of cross-cultural fashion.",
-            createdAt=datetime.utcnow().isoformat()
+            createdAt=datetime.utcnow().isoformat(),
         )
 
 async def _gemini_image_edit(
@@ -661,8 +693,8 @@ async def health_check():
 async def register(request: RegisterRequest):
     """Register a new user with email + password"""
     sb = get_supabase()
-    existing = await _sb(lambda: sb.table('users').select('id').eq('email', request.email.lower()).maybe_single().execute())
-    if existing.data:
+    existing = await _sb(lambda: sb.table('users').select('id').eq('email', request.email.lower()).limit(1).execute())
+    if existing and existing.data and len(existing.data) > 0:
         raise HTTPException(status_code=400, detail="Email already registered")
     user_id = str(uuid.uuid4())
     now = datetime.utcnow().isoformat()
@@ -685,8 +717,8 @@ async def register(request: RegisterRequest):
 async def login(request: LoginRequest):
     """Login with email + password, returns JWT"""
     sb = get_supabase()
-    res = await _sb(lambda: sb.table('users').select('*').eq('email', request.email.lower()).maybe_single().execute())
-    user = res.data
+    res = await _sb(lambda: sb.table('users').select('*').eq('email', request.email.lower()).limit(1).execute())
+    user = res.data[0] if res and res.data and len(res.data) > 0 else None
     if not user or not verify_password(request.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = create_token(user["id"], user["email"])
@@ -740,12 +772,22 @@ async def analyze_outfit(
                 all_matches.append(matches["closest"])
             all_matches.extend(matches.get("alternatives", []))
 
-        # Save to database with user scoping
-        doc = translation.dict()
-        doc["user_id"] = current_user["id"] if current_user else None
-        doc["product_matches"] = all_matches
+        # Save to database — map camelCase model fields → snake_case column names
+        t = translation.dict()
+        db_doc = {
+            "id":               t["id"],
+            "user_id":          current_user["id"] if current_user else None,
+            "title":            t["title"],
+            "direction":        t["direction"],
+            "vibes":            t["vibes"],
+            "source_image":     t["sourceImage"],
+            "translated_items": [i for i in t["translatedItems"]],
+            "cultural_context": t["culturalContext"],
+            "created_at":       t["createdAt"],
+            "product_matches":  all_matches,
+        }
         sb = get_supabase()
-        await _sb(lambda: sb.table('translations').insert(doc).execute())
+        await _sb(lambda: sb.table('translations').insert(db_doc).execute())
 
         return {
             "success": True,
@@ -1228,12 +1270,19 @@ async def analyze_color_profile(request: ColorAnalysisRequest):
 
 # ==================== Product Catalogue Routes ====================
 
+GENDER_KEYWORDS = {
+    "women": ["women", "woman", "ladies", "female", "girl", "girls"],
+    "men":   ["men", "man", "male", "boy", "boys", "gents"],
+    "kids":  ["kids", "child", "children", "toddler", "baby", "junior"],
+}
+
 @api_router.get("/products/search")
 async def search_products(
     q: Optional[str] = None,
     category: Optional[str] = None,
     brand_id: Optional[str] = None,
     occasion: Optional[str] = None,
+    gender: Optional[str] = None,
     min_price: Optional[float] = None,
     max_price: Optional[float] = None,
     color_hex: Optional[str] = None,
@@ -1262,6 +1311,19 @@ async def search_products(
             occ = occasion.lower()
             filtered = [p for p in items if occ in (p.get('occasion_tags') or [])]
             items = filtered if filtered else items
+        # Gender filter — match against name, tags, or category fields
+        if gender and gender.lower() != 'all':
+            keywords = GENDER_KEYWORDS.get(gender.lower(), [gender.lower()])
+            def _matches_gender(p: dict) -> bool:
+                haystack = ' '.join([
+                    (p.get('name') or ''),
+                    ' '.join(p.get('occasion_tags') or []),
+                    (p.get('category') or ''),
+                    (p.get('subcategory') or ''),
+                ]).lower()
+                return any(kw in haystack for kw in keywords)
+            filtered_g = [p for p in items if _matches_gender(p)]
+            items = filtered_g if filtered_g else items  # fall back to unfiltered if nothing matches
         return items[:limit]
 
     products = await _sb(_search)

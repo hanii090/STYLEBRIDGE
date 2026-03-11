@@ -9,7 +9,7 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
@@ -100,7 +100,7 @@ export default function ColorAnalysisScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <Animated.View entering={FadeInDown.springify()} style={styles.header}>
+      <Animated.View entering={FadeInDown.duration(320).easing(Easing.out(Easing.cubic))} style={styles.header}>
         <Pressable style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
           <ArrowLeft size={22} color={colors.text.primary} />
         </Pressable>
@@ -114,7 +114,7 @@ export default function ColorAnalysisScreen() {
       >
         {/* Intro card */}
         {!result && (
-          <Animated.View entering={FadeInDown.delay(80).springify()}>
+          <Animated.View entering={FadeInDown.delay(80).duration(320).easing(Easing.out(Easing.cubic))}>
             <GlassCard style={styles.introCard}>
               <Sparkle size={32} color={colors.accent.primary} weight="fill" />
               <Text style={styles.introTitle}>Discover Your Colour Season</Text>
@@ -133,7 +133,7 @@ export default function ColorAnalysisScreen() {
 
         {/* Photo preview */}
         {photoUri && (
-          <Animated.View entering={FadeInUp.delay(50).springify()} style={styles.photoRow}>
+          <Animated.View entering={FadeInUp.delay(50).duration(320).easing(Easing.out(Easing.cubic))} style={styles.photoRow}>
             <Image source={{ uri: photoUri }} style={styles.selfie} resizeMode="cover" />
             {isAnalyzing && (
               <View style={styles.analyzingOverlay}>
@@ -146,7 +146,7 @@ export default function ColorAnalysisScreen() {
 
         {/* Loading shimmer */}
         {isAnalyzing && (
-          <Animated.View entering={FadeInUp.springify()} style={styles.shimmerGroup}>
+          <Animated.View entering={FadeInUp.duration(320).easing(Easing.out(Easing.cubic))} style={styles.shimmerGroup}>
             <ShimmerLoader height={100} style={{ borderRadius: radius.xl, marginBottom: 12 }} />
             <ShimmerLoader height={60} style={{ borderRadius: radius.xl }} />
           </Animated.View>
@@ -154,7 +154,7 @@ export default function ColorAnalysisScreen() {
 
         {/* Results */}
         {result && !isAnalyzing && (
-          <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.results}>
+          <Animated.View entering={FadeInUp.delay(100).duration(320).easing(Easing.out(Easing.cubic))} style={styles.results}>
             {/* Season card */}
             <GlassCard style={[styles.seasonCard, { borderColor: seasonCfg?.gradient + '60' }]}>
               <View style={[styles.seasonOrb, { backgroundColor: seasonCfg?.gradient + '30' }]}>

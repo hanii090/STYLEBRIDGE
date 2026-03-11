@@ -1,5 +1,5 @@
 // app/(tabs)/wardrobe.tsx - Digital Closet with smart organisation
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,18 +33,18 @@ import {
 } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, radius } from '../../theme/spacing';
-import { GlassCard, GlassChip, GlassButton, Card, Button } from '../../components/ui';
+import { radius } from '../../theme/spacing';
+import { GlassCard, GlassChip, GlassButton } from '../../components/ui';
 import { WardrobeItemCard } from '../../components/wardrobe/WardrobeItemCard';
 import { AddItemFlow } from '../../components/wardrobe/AddItemFlow';
 import { useStore, WardrobeItem } from '../../store/useStore';
-import { wardrobeItems as demoWardrobeItems } from '../../constants/demo-data';
 import { getMixMatchSuggestion } from '../../services/api';
 import { springs } from '../../animations/springs';
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories', 'Wishlist'];
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TAB_WIDTH = (SCREEN_WIDTH - 40) / CATEGORIES.length;
+const CARD_WIDTH = (SCREEN_WIDTH - 44) / 2;
 
 export default function WardrobeScreen() {
   const insets = useSafeAreaInsets();
@@ -70,7 +71,7 @@ export default function WardrobeScreen() {
     transform: [{ translateX: tabIndicatorX.value }],
   }));
 
-  const allItems: WardrobeItem[] = wardrobeItems.length > 0 ? wardrobeItems : demoWardrobeItems as WardrobeItem[];
+  const allItems: WardrobeItem[] = wardrobeItems;
 
   const filteredItems = allItems.filter((item) => {
     if (selectedCategory === 'Wishlist') return !!item.is_wishlist;
@@ -129,6 +130,7 @@ export default function WardrobeScreen() {
       onPress={toggleWardrobeSelection}
       onLongPress={handleItemLongPress}
       onWishlistToggle={toggleWishlist}
+      cardWidth={CARD_WIDTH}
     />
   ), [selectedWardrobeItems]);
 
@@ -136,7 +138,7 @@ export default function WardrobeScreen() {
     <View style={styles.container}>
       {/* Header */}
       <Animated.View
-        entering={FadeInDown.delay(50).springify()}
+        entering={FadeInDown.delay(50).duration(320).easing(Easing.out(Easing.cubic))}
         style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
         <View>
@@ -168,7 +170,7 @@ export default function WardrobeScreen() {
       </Animated.View>
 
       {/* Category tabs with animated underline */}
-      <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.tabsWrapper}>
+      <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))} style={styles.tabsWrapper}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsScroll}>
           {CATEGORIES.map((cat, i) => (
             <Pressable key={cat} style={styles.tab} onPress={() => handleCategoryPress(cat, i)}>
@@ -185,7 +187,7 @@ export default function WardrobeScreen() {
 
       {/* Own-items-only notice */}
       {ownItemsOnly && (
-        <Animated.View entering={FadeInDown.springify()} style={styles.ownItemsBanner}>
+        <Animated.View entering={FadeInDown.duration(320).easing(Easing.out(Easing.cubic))} style={styles.ownItemsBanner}>
           <Lock size={12} color={colors.accent.primary} />
           <Text style={styles.ownItemsText}>Showing owned items only — wishlist hidden</Text>
         </Animated.View>
@@ -193,28 +195,34 @@ export default function WardrobeScreen() {
 
       {/* Grid */}
       {filteredItems.length === 0 ? (
-        <Animated.View entering={FadeInUp.delay(200).springify()} style={styles.emptyState}>
+        <Animated.View entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
           <Heart size={48} color={colors.neutral.sand} weight="thin" />
           <Text style={styles.emptyTitle}>{selectedCategory === 'Wishlist' ? 'No wishlist items yet' : 'Your closet is empty'}</Text>
-          <Text style={styles.emptySubtitle}>Tap + to add your first item</Text>
-          <GlassButton
-            title="Add First Item"
-            onPress={() => setShowAddFlow(true)}
-            variant="primary"
-            style={styles.emptyBtn}
-            icon={<Plus size={16} color="#FFF" />}
-          />
+          <Text style={styles.emptySubtitle}>
+            {selectedCategory === 'Wishlist'
+              ? 'Save items you love to your wishlist'
+              : 'Add your first piece to get started'}
+          </Text>
+          {selectedCategory !== 'Wishlist' && (
+            <GlassButton
+              title="Add First Item"
+              onPress={() => setShowAddFlow(true)}
+              variant="primary"
+              style={styles.emptyBtn}
+              icon={<Plus size={16} color="#FFF" />}
+            />
+          )}
         </Animated.View>
       ) : (
         <FlashList
           data={filteredItems}
           renderItem={renderItem}
           keyExtractor={(item) => (item as WardrobeItem).id}
-          numColumns={3}
-          // @ts-ignore - estimatedItemSize is a valid FlashList prop at runtime
-          estimatedItemSize={130}
+          numColumns={2}
+          // @ts-ignore
+          estimatedItemSize={220}
           contentContainerStyle={{
-            paddingHorizontal: 12,
+            paddingHorizontal: 10,
             paddingBottom: selectedWardrobeItems.length > 0 ? 280 : insets.bottom + 100,
           }}
           refreshControl={
@@ -226,15 +234,15 @@ export default function WardrobeScreen() {
               <Text style={styles.addItemText}>Add item</Text>
             </Pressable>
           }
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         />
       )}
 
       {/* Mix & Match Panel */}
       {selectedWardrobeItems.length >= 2 && (
         <Animated.View
-          entering={SlideInDown.springify()}
-          style={[styles.mixMatchPanel, { paddingBottom: insets.bottom + 80 }]}
+          entering={SlideInDown.duration(320).easing(Easing.out(Easing.cubic))}
+          style={[styles.mixMatchPanel, { paddingBottom: insets.bottom + 80, zIndex: 100 }]}
         >
           <View style={styles.mixMatchHeader}>
             <Text style={styles.mixMatchTitle}>{selectedWardrobeItems.length} items selected</Text>
@@ -383,8 +391,8 @@ const styles = StyleSheet.create({
     minWidth: 160,
   },
   addItemCard: {
-    width: 108,
-    height: 130,
+    width: CARD_WIDTH,
+    height: 180,
     margin: 5,
     borderRadius: radius.lg,
     backgroundColor: colors.bg.tertiary,

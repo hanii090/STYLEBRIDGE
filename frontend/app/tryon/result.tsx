@@ -1,5 +1,5 @@
 // app/tryon/result.tsx - Try-on result modal with warm design
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,18 +7,21 @@ import {
   ScrollView,
   Pressable,
   Image,
+  Alert,
+  Share,
 } from 'react-native';
-import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { openShopUrl } from '../../services/api';
 import {
   X,
   ShoppingBag,
   Heart,
   ArrowsClockwise,
   Check,
-  ImageSquare,
+  Warning,
 } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -30,6 +33,9 @@ export default function TryOnResultScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { tryOnResult, tryOnOutfit, setTryOnResult, setUserPhoto, tryOnAssessment } = useStore();
+  const [isSaving, setIsSaving] = useState(false);
+
+  const hasResult = !!(tryOnResult && tryOnResult.length > 0);
 
   const handleClose = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -40,12 +46,25 @@ export default function TryOnResultScreen() {
 
   const handleShopLook = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    // In a real app, navigate to shopping
+    const shopUrl = tryOnOutfit?.translatedItems?.[0]?.shopUrl;
+    openShopUrl(shopUrl);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (!hasResult) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // In a real app, save to gallery
+    setIsSaving(true);
+    try {
+      await Share.share({
+        message: 'Check out my virtual try-on from StyleBridge!',
+        url: `data:image/jpeg;base64,${tryOnResult}`,
+      });
+    } catch (err) {
+      console.error('[result] share error:', err);
+      Alert.alert('Could not share image. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleTryAnother = () => {
@@ -73,41 +92,45 @@ export default function TryOnResultScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Result image */}
-        <Animated.View entering={FadeIn.delay(100).springify()} style={styles.imageContainer}>
-          {tryOnResult ? (
+        <Animated.View entering={FadeIn.delay(100).duration(320).easing(Easing.out(Easing.cubic))} style={styles.imageContainer}>
+          {hasResult ? (
             <Image
-              source={{ uri: `data:image/png;base64,${tryOnResult}` }}
+              source={{ uri: `data:image/jpeg;base64,${tryOnResult}` }}
               style={styles.resultImage}
               resizeMode="cover"
             />
           ) : (
             <View style={[styles.resultImage, styles.placeholderImage]}>
-              <ImageSquare size={64} color={colors.text.tertiary} weight="thin" />
-              <Text style={styles.placeholderText}>Virtual try-on preview</Text>
+              <Warning size={48} color={colors.text.tertiary} weight="thin" />
+              <Text style={styles.placeholderText}>Try-on generation failed</Text>
+              <Text style={styles.placeholderSub}>AI image generation may be unavailable.</Text>
+              <Text style={styles.placeholderSub}>Try again with a clearer full-body photo.</Text>
             </View>
           )}
-          <View style={styles.imageBorder} />
+          {hasResult && <View style={styles.imageBorder} />}
         </Animated.View>
 
-        {/* Match assessment */}
-        <Animated.View entering={FadeInUp.delay(200).springify()}>
-          <Card variant="elevated" style={styles.assessmentCard}>
-            <View style={styles.assessmentHeader}>
-              <View style={styles.matchBadge}>
-                <Check size={16} color="#FFF" weight="bold" />
+        {/* Match assessment — only shown when we have a real result */}
+        {hasResult && (
+          <Animated.View entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
+            <Card variant="elevated" style={styles.assessmentCard}>
+              <View style={styles.assessmentHeader}>
+                <View style={styles.matchBadge}>
+                  <Check size={16} color="#FFF" weight="bold" />
+                </View>
+                <Text style={styles.assessmentTitle}>Great match!</Text>
               </View>
-              <Text style={styles.assessmentTitle}>Great match!</Text>
-            </View>
-            <Text style={styles.assessmentText}>
-              {(tryOnAssessment as string | undefined) ||
-                'This outfit complements your style beautifully. The colors and silhouette work well with your look.'}
-            </Text>
-          </Card>
-        </Animated.View>
+              <Text style={styles.assessmentText}>
+                {(tryOnAssessment as string | undefined) ||
+                  'This outfit complements your style beautifully. The colors and silhouette work well with your look.'}
+              </Text>
+            </Card>
+          </Animated.View>
+        )}
 
         {/* Outfit items */}
         {tryOnOutfit && (
-          <Animated.View entering={FadeInUp.delay(300).springify()}>
+          <Animated.View entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))}>
             <Text style={styles.sectionTitle}>In This Look</Text>
             <ScrollView
               horizontal
@@ -142,27 +165,32 @@ export default function TryOnResultScreen() {
         )}
 
         {/* Action buttons */}
-        <Animated.View entering={FadeInUp.delay(400).springify()} style={styles.actions}>
-          <Button
-            title="Shop This Look"
-            onPress={handleShopLook}
-            icon={<ShoppingBag size={18} color={colors.text.inverse} />}
-            fullWidth
-          />
-          <View style={styles.secondaryActions}>
+        <Animated.View entering={FadeInUp.delay(400).duration(320).easing(Easing.out(Easing.cubic))} style={styles.actions}>
+          {hasResult && (
             <Button
-              title="Save"
-              variant="outline"
-              onPress={handleSave}
-              icon={<Heart size={18} color={colors.accent.primary} />}
-              style={styles.secondaryButton}
+              title="Shop This Look"
+              onPress={handleShopLook}
+              icon={<ShoppingBag size={18} color={colors.text.inverse} />}
+              fullWidth
             />
+          )}
+          <View style={styles.secondaryActions}>
+            {hasResult && (
+              <Button
+                title={isSaving ? 'Saving...' : 'Save'}
+                variant="outline"
+                onPress={handleSave}
+                disabled={isSaving}
+                icon={<Heart size={18} color={colors.accent.primary} />}
+                style={styles.secondaryButton}
+              />
+            )}
             <Button
               title="Try Another"
               variant="outline"
               onPress={handleTryAnother}
               icon={<ArrowsClockwise size={18} color={colors.accent.primary} />}
-              style={styles.secondaryButton}
+              style={hasResult ? styles.secondaryButton : styles.fullButton}
             />
           </View>
         </Animated.View>
@@ -213,6 +241,13 @@ const styles = StyleSheet.create({
   placeholderText: {
     ...typography.bodyMedium,
     color: colors.text.tertiary,
+    textAlign: 'center',
+  },
+  placeholderSub: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+    opacity: 0.7,
   },
   imageBorder: {
     position: 'absolute',
@@ -303,6 +338,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   secondaryButton: {
+    flex: 1,
+  },
+  fullButton: {
     flex: 1,
   },
 });

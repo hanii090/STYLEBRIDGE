@@ -11,7 +11,7 @@ import {
   Modal,
   Alert,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInRight, FadeIn } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight, FadeIn, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -19,7 +19,6 @@ import {
   Camera,
   GalleryIcon,
   ArrowRight,
-  Shuffle,
 } from '../../icons';
 import { pickFromGallery, pickFromCamera, isImageError } from '../../services/imageUtils';
 import { colors } from '../../theme/colors';
@@ -111,7 +110,7 @@ export default function HomeScreen() {
         style={styles.scrollView}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: 120 },
+          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -123,7 +122,7 @@ export default function HomeScreen() {
         }
       >
         {/* Header */}
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
+        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.greeting}>
             {getGreeting()}{greetingName ? `, ${greetingName}` : ''}
           </Text>
@@ -133,7 +132,7 @@ export default function HomeScreen() {
         </Animated.View>
 
         {/* Upload Zone */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
           <Pressable
             onPress={handleUpload}
             style={({ pressed }) => [styles.uploadZone, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
@@ -165,7 +164,7 @@ export default function HomeScreen() {
           onRequestClose={() => setShowUploadModal(false)}
         >
           <Pressable style={styles.modalBackdrop} onPress={() => setShowUploadModal(false)}>
-            <Animated.View entering={FadeIn.springify()} style={styles.modalCard}>
+            <Animated.View entering={FadeIn.duration(320).easing(Easing.out(Easing.cubic))} style={styles.modalCard}>
               <Text style={styles.modalTitle}>Add an outfit photo</Text>
               <Pressable
                 style={styles.modalOption}
@@ -198,29 +197,9 @@ export default function HomeScreen() {
           </Pressable>
         </Modal>
 
-        {/* Daily Suggestion Banner */}
-        <Animated.View entering={FadeInDown.delay(260).springify()} style={styles.dailyBanner}>
-          <View style={styles.dailyBannerContent}>
-            <View style={styles.dailyBannerLeft}>
-              <Shuffle size={20} color={colors.metallic.gold} weight="duotone" />
-              <View>
-                <Text style={styles.dailyBannerTitle}>Today's Outfit Idea</Text>
-                <Text style={styles.dailyBannerSub}>Let AI style you for the day</Text>
-              </View>
-            </View>
-            <Pressable
-              style={styles.dailyBannerBtn}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/outfits/generate'); }}
-            >
-              <Text style={styles.dailyBannerBtnText}>Generate</Text>
-              <ArrowRight size={14} color={colors.accent.primary} />
-            </Pressable>
-          </View>
-        </Animated.View>
-
         {/* Direction Selector */}
         <Animated.View
-          entering={FadeInDown.delay(300).springify()}
+          entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))}
           style={styles.directionSection}
         >
           <Text style={styles.sectionLabel}>Translation Direction</Text>
@@ -247,7 +226,7 @@ export default function HomeScreen() {
         </Animated.View>
 
         {/* Recent Translations */}
-        <Animated.View entering={FadeInDown.delay(400).springify()}>
+        <Animated.View entering={FadeInDown.delay(400).duration(320).easing(Easing.out(Easing.cubic))}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Translations</Text>
             <Pressable>
@@ -262,12 +241,12 @@ export default function HomeScreen() {
           >
             {loadingRecent ? (
               [1, 2, 3].map((i) => (
-                <Animated.View key={i} entering={FadeInRight.delay(450 + i * 80).springify()}>
+                <Animated.View key={i} entering={FadeInRight.delay(450 + i * 80).duration(320).easing(Easing.out(Easing.cubic))}>
                   <OutfitCardSkeleton />
                 </Animated.View>
               ))
             ) : displayTranslations.length === 0 ? (
-              <Animated.View entering={FadeInRight.springify()} style={styles.emptyRecent}>
+              <Animated.View entering={FadeInRight.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyRecent}>
                 <Text style={styles.emptyRecentText}>No translations yet.</Text>
                 <Text style={styles.emptyRecentSub}>Upload an outfit photo to get started!</Text>
               </Animated.View>
@@ -275,7 +254,7 @@ export default function HomeScreen() {
               displayTranslations.slice(0, 4).map((item: any, index: number) => (
                 <Animated.View
                   key={item.id}
-                  entering={FadeInRight.delay(450 + index * 80).springify()}
+                  entering={FadeInRight.delay(450 + index * 80).duration(320).easing(Easing.out(Easing.cubic))}
                 >
                   <OutfitCard
                     id={item.id}
@@ -458,47 +437,5 @@ const styles = StyleSheet.create({
   emptyRecentSub: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
-  },
-  dailyBanner: {
-    backgroundColor: colors.metallic.gold + '18',
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.metallic.gold + '40',
-    padding: 14,
-    marginBottom: 28,
-  },
-  dailyBannerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dailyBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  dailyBannerTitle: {
-    ...typography.headlineSmall,
-    color: colors.text.primary,
-  },
-  dailyBannerSub: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-  },
-  dailyBannerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.accent.primary + '50',
-  },
-  dailyBannerBtnText: {
-    ...typography.labelLarge,
-    color: colors.accent.primary,
-    fontSize: 13,
   },
 });

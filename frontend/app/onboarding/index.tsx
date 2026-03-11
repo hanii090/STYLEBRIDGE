@@ -1,6 +1,6 @@
-// app/onboarding/index.tsx — Cinematic welcome screen
+// app/onboarding/index.tsx — Cinematic welcome screen with Unsplash hero
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -14,100 +14,120 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
-const { width: W } = Dimensions.get('window');
+
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80';
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const logoScale  = useSharedValue(0.7);
+  const heroOpacity = useSharedValue(0);
   const logoOpacity = useSharedValue(0);
-  const ring1 = useSharedValue(0.6);
-  const ring2 = useSharedValue(0.6);
+  const logoScale   = useSharedValue(0.85);
+  const pillOpacity = useSharedValue(0);
   const textOpacity = useSharedValue(0);
   const tagOpacity  = useSharedValue(0);
   const btnOpacity  = useSharedValue(0);
 
   useEffect(() => {
-    logoScale.value  = withSpring(1, { damping: 14, stiffness: 120 });
-    logoOpacity.value = withTiming(1, { duration: 700 });
-    ring1.value = withDelay(300, withSpring(1, { damping: 12, stiffness: 80 }));
-    ring2.value = withDelay(500, withSpring(1, { damping: 12, stiffness: 80 }));
-    textOpacity.value = withDelay(600, withTiming(1, { duration: 500 }));
-    tagOpacity.value  = withDelay(900, withTiming(1, { duration: 500 }));
-    btnOpacity.value  = withDelay(1200, withTiming(1, { duration: 400 }));
+    heroOpacity.value = withTiming(1, { duration: 1000 });
+    logoScale.value   = withDelay(300, withSpring(1, { damping: 14, stiffness: 120 }));
+    logoOpacity.value = withDelay(300, withTiming(1, { duration: 600 }));
+    pillOpacity.value = withDelay(600, withTiming(1, { duration: 400 }));
+    textOpacity.value = withDelay(750, withTiming(1, { duration: 500 }));
+    tagOpacity.value  = withDelay(1000, withTiming(1, { duration: 500 }));
+    btnOpacity.value  = withDelay(1250, withTiming(1, { duration: 400 }));
   }, []);
 
+  const heroStyle = useAnimatedStyle(() => ({ opacity: heroOpacity.value }));
   const logoStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: logoScale.value }],
     opacity: logoOpacity.value,
+    transform: [{ scale: logoScale.value }],
   }));
-  const ring1Style = useAnimatedStyle(() => ({
-    transform: [{ scale: ring1.value }],
-    opacity: ring1.value * 0.15,
-  }));
-  const ring2Style = useAnimatedStyle(() => ({
-    transform: [{ scale: ring2.value }],
-    opacity: ring2.value * 0.08,
-  }));
-  const textStyle  = useAnimatedStyle(() => ({ opacity: textOpacity.value }));
-  const tagStyle   = useAnimatedStyle(() => ({ opacity: tagOpacity.value }));
-  const btnStyle   = useAnimatedStyle(() => ({ opacity: btnOpacity.value }));
+  const pillStyle = useAnimatedStyle(() => ({ opacity: pillOpacity.value }));
+  const textStyle = useAnimatedStyle(() => ({ opacity: textOpacity.value }));
+  const tagStyle  = useAnimatedStyle(() => ({ opacity: tagOpacity.value }));
+  const btnStyle  = useAnimatedStyle(() => ({ opacity: btnOpacity.value }));
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      {/* Decorative rings */}
-      <Animated.View style={[styles.ring, styles.ring2, ring2Style]} />
-      <Animated.View style={[styles.ring, styles.ring1, ring1Style]} />
+    <View style={styles.container}>
+      {/* Full-bleed hero image */}
+      <Animated.View style={[StyleSheet.absoluteFillObject, heroStyle]}>
+        <Image
+          source={{ uri: HERO_IMAGE }}
+          style={StyleSheet.absoluteFillObject}
+          resizeMode="cover"
+        />
+      </Animated.View>
 
-      {/* Logo mark */}
-      <Animated.View style={[styles.logoWrap, logoStyle]}>
+      {/* Gradient overlay — light at top, heavy at bottom */}
+      <LinearGradient
+        colors={[
+          'rgba(10,8,6,0.45)',
+          'rgba(10,8,6,0.05)',
+          'rgba(10,8,6,0.7)',
+          'rgba(10,8,6,0.97)',
+        ]}
+        locations={[0, 0.28, 0.62, 1]}
+        style={StyleSheet.absoluteFillObject}
+      />
+
+      {/* Top bar: logo + brand name */}
+      <Animated.View style={[styles.topBar, { paddingTop: insets.top + 20 }, logoStyle]}>
         <LinearGradient
           colors={[colors.accent.gradient1, colors.accent.gradient2]}
-          style={styles.logoGrad}
+          style={styles.logoMark}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
           <Text style={styles.logoLetters}>SB</Text>
         </LinearGradient>
+        <Text style={styles.brandLabel}>STYLEBRIDGE</Text>
       </Animated.View>
 
-      {/* Brand name */}
-      <Animated.View style={[styles.textBlock, textStyle]}>
-        <Text style={styles.brandName}>STYLE BRIDGE</Text>
-      </Animated.View>
+      {/* Bottom content area */}
+      <View style={[styles.bottomContent, { paddingBottom: insets.bottom + 36 }]}>
+        {/* Category pill */}
+        <Animated.View style={[styles.categoryPill, pillStyle]}>
+          <Text style={styles.categoryText}>FASHION · CULTURE · AI</Text>
+        </Animated.View>
 
-      {/* Tagline */}
-      <Animated.View style={tagStyle}>
-        <Text style={styles.tagline}>Where cultures meet,{`\n`}style translates.</Text>
-      </Animated.View>
+        {/* Headline */}
+        <Animated.View style={textStyle}>
+          <Text style={styles.headline}>Where cultures{'\n'}meet, style{'\n'}translates.</Text>
+        </Animated.View>
 
-      {/* Decorative divider */}
-      <View style={styles.divider} />
+        {/* Subtext */}
+        <Animated.View style={tagStyle}>
+          <Text style={styles.subtext}>
+            Discover Pakistani fashion, translate outfits between cultures, and try on looks — virtually.
+          </Text>
+        </Animated.View>
 
-      {/* CTA */}
-      <Animated.View style={[styles.btnWrap, btnStyle]}>
-        <Pressable
-          style={styles.ctaBtn}
-          onPress={() => router.push('/onboarding/slides')}
-        >
-          <LinearGradient
-            colors={[colors.accent.gradient1, colors.accent.gradient2]}
-            style={styles.ctaGrad}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
+        {/* CTAs */}
+        <Animated.View style={[styles.btnWrap, btnStyle]}>
+          <Pressable
+            style={styles.ctaBtn}
+            onPress={() => router.push('/onboarding/slides')}
           >
-            <Text style={styles.ctaText}>Discover Your Style</Text>
-          </LinearGradient>
-        </Pressable>
+            <LinearGradient
+              colors={[colors.accent.gradient1, colors.accent.gradient2]}
+              style={styles.ctaGrad}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            >
+              <Text style={styles.ctaText}>Discover Your Style</Text>
+            </LinearGradient>
+          </Pressable>
 
-        <Pressable
-          style={styles.skipBtn}
-          onPress={() => router.push('/onboarding/auth-choice')}
-        >
-          <Text style={styles.skipText}>I already have an account</Text>
-        </Pressable>
-      </Animated.View>
+          <Pressable
+            style={styles.skipBtn}
+            onPress={() => router.push('/onboarding/auth-choice')}
+          >
+            <Text style={styles.skipText}>I already have an account</Text>
+          </Pressable>
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -115,66 +135,82 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
+    backgroundColor: '#0A0806',
   },
-  ring: {
+  topBar: {
     position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: colors.accent.primary,
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 24,
+    zIndex: 10,
   },
-  ring1: { width: W * 1.1, height: W * 1.1 },
-  ring2: { width: W * 1.6, height: W * 1.6 },
-  logoWrap: { marginBottom: 8 },
-  logoGrad: {
-    width: 96,
-    height: 96,
-    borderRadius: 28,
+  logoMark: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 8,
   },
   logoLetters: {
-    fontSize: 40,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: '#FFF',
-    letterSpacing: 1,
+    letterSpacing: 0.5,
   },
-  textBlock: { alignItems: 'center' },
-  brandName: {
-    ...typography.labelMedium,
-    fontSize: 13,
-    letterSpacing: 6,
-    color: colors.text.secondary,
+  brandLabel: {
+    ...typography.labelSmall,
+    fontSize: 11,
+    letterSpacing: 4,
+    color: 'rgba(255,255,255,0.65)',
     textTransform: 'uppercase',
   },
-  tagline: {
-    ...typography.displaySmall,
-    color: colors.text.primary,
-    textAlign: 'center',
-    lineHeight: 36,
-    paddingHorizontal: 32,
+  bottomContent: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 28,
+    gap: 16,
   },
-  divider: {
-    width: 40,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: colors.accent.primary,
-    opacity: 0.4,
-    marginVertical: 8,
+  categoryPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  categoryText: {
+    ...typography.labelSmall,
+    fontSize: 9,
+    letterSpacing: 2.5,
+    color: 'rgba(255,255,255,0.8)',
+  },
+  headline: {
+    fontSize: 40,
+    fontWeight: '700',
+    color: '#FAF7F0',
+    lineHeight: 46,
+    letterSpacing: -0.5,
+  },
+  subtext: {
+    ...typography.bodyMedium,
+    color: 'rgba(250,247,240,0.6)',
+    lineHeight: 22,
   },
   btnWrap: {
-    alignItems: 'center',
-    gap: 16,
-    width: '100%',
-    paddingHorizontal: 24,
-    marginTop: 8,
+    gap: 14,
+    marginTop: 4,
   },
   ctaBtn: { width: '100%', borderRadius: 16, overflow: 'hidden' },
   ctaGrad: {
@@ -188,9 +224,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     letterSpacing: 0.3,
   },
-  skipBtn: { paddingVertical: 8 },
+  skipBtn: { alignItems: 'center', paddingVertical: 8 },
   skipText: {
     ...typography.bodyMedium,
-    color: colors.text.secondary,
+    color: 'rgba(250,247,240,0.5)',
   },
 });

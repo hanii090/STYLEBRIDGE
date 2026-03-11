@@ -18,8 +18,8 @@ import Animated, {
   withRepeat,
   withTiming,
   withSpring,
-  interpolate,
   Easing,
+  interpolate,
 } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -85,7 +85,7 @@ function StepRow({
 
   return (
     <Animated.View
-      entering={FadeInLeft.delay(index * 120).springify()}
+      entering={FadeInLeft.delay(index * 120).duration(320).easing(Easing.out(Easing.cubic))}
       style={styles.stepRow}
     >
       <Animated.View style={[
@@ -114,7 +114,9 @@ export default function AnalyzingScreen() {
   const [currentStep, setCurrentStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isDone, setIsDone] = useState(false);
+  const [showNudge, setShowNudge] = useState(false);
   const analysisStarted = useRef(false);
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const progressAnim = useSharedValue(0);
   const pulseAnim = useSharedValue(1);
@@ -142,6 +144,8 @@ export default function AnalyzingScreen() {
       setCurrentStep((p) => Math.min(p + 1, STEPS.length - 1));
     }, 2200);
 
+    nudgeTimer.current = setTimeout(() => setShowNudge(true), 15000);
+
     const analyzeAndNavigate = async () => {
       try {
         if (!imageBase64) throw new Error('No image provided');
@@ -154,6 +158,8 @@ export default function AnalyzingScreen() {
         });
 
         clearInterval(stepTimer);
+        if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+        setShowNudge(false);
         setCurrentStep(STEPS.length);
         progressAnim.value = withTiming(100, { duration: 400 });
         setIsDone(true);
@@ -174,6 +180,7 @@ export default function AnalyzingScreen() {
         }
       } catch (err: any) {
         clearInterval(stepTimer);
+        if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
         progressAnim.value = withTiming(0, { duration: 300 });
         setError(err?.message?.includes('Network') ? 'Network error — check your connection and try again.' : 'Analysis failed. Please try again with a clearer photo.');
       }
@@ -181,7 +188,10 @@ export default function AnalyzingScreen() {
 
     analyzeAndNavigate();
 
-    return () => { clearInterval(stepTimer); };
+    return () => {
+      clearInterval(stepTimer);
+      if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+    };
   }, [imageBase64, selectedDirection]);
 
   return (
@@ -218,11 +228,11 @@ export default function AnalyzingScreen() {
       </Animated.View>
 
       {/* Bottom panel */}
-      <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.panel}>
+      <Animated.View entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))} style={styles.panel}>
         <BlurView intensity={40} tint="dark" style={styles.panelBlur}>
           {error ? (
             /* Error state */
-            <Animated.View entering={FadeIn.springify()} style={styles.errorContainer}>
+            <Animated.View entering={FadeIn.duration(320).easing(Easing.out(Easing.cubic))} style={styles.errorContainer}>
               <Text style={styles.errorTitle}>Analysis Failed</Text>
               <Text style={styles.errorMessage}>{error}</Text>
               <Pressable
@@ -262,6 +272,15 @@ export default function AnalyzingScreen() {
                   />
                 ))}
               </View>
+
+              {showNudge && (
+                <Animated.Text
+                  entering={FadeIn.duration(500)}
+                  style={styles.nudgeText}
+                >
+                  Still working — AI is crafting your look ✨
+                </Animated.Text>
+              )}
 
               <Text style={styles.hintText}>
                 Powered by Gemini Vision AI
@@ -343,6 +362,13 @@ const styles = StyleSheet.create({
   stepText: {
     ...typography.bodyMedium,
     color: '#FFF',
+  },
+  nudgeText: {
+    ...typography.bodySmall,
+    color: 'rgba(255,255,255,0.7)',
+    textAlign: 'center',
+    marginTop: 8,
+    fontStyle: 'italic',
   },
   hintText: {
     ...typography.caption,

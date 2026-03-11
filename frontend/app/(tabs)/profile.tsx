@@ -8,7 +8,7 @@ import {
   Pressable,
   Image,
 } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -35,6 +35,7 @@ import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
 import { logout as apiLogout } from '../../services/api';
+import { getOnboardingQuiz } from '../../services/storage';
 
 const settingsItems = [
   {
@@ -71,6 +72,7 @@ export default function ProfileScreen() {
     currentUser, userProfile, savedTranslations, recentTranslations,
     wardrobeItems, setHasCompletedOnboarding, logoutUser,
   } = useStore();
+  const quiz = getOnboardingQuiz();
 
   const handleSettingPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -108,12 +110,12 @@ export default function ProfileScreen() {
         style={styles.scrollView}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: 120 },
+          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Profile Header */}
-        <Animated.View entering={FadeInDown.delay(100).springify()}>
+        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
           <Card variant="elevated" style={styles.profileCard}>
             <View style={styles.avatarContainer}>
               <LinearGradient
@@ -135,7 +137,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Stats */}
-        <Animated.View entering={FadeInDown.delay(150).springify()} style={styles.statsContainer}>
+        <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))} style={styles.statsContainer}>
           {stats.map((stat) => (
             <View key={stat.label} style={styles.statItem}>
               <Text style={styles.statValue}>{stat.value}</Text>
@@ -144,8 +146,57 @@ export default function ProfileScreen() {
           ))}
         </Animated.View>
 
+        {/* Style Preferences */}
+        {quiz && (
+          <Animated.View entering={FadeInDown.delay(175).duration(320).easing(Easing.out(Easing.cubic))} style={styles.styleCard}>
+            <View style={styles.styleCardHeader}>
+              <Star size={16} color={colors.accent.primary} weight="fill" />
+              <Text style={styles.styleCardTitle}>My Style Profile</Text>
+              <Pressable onPress={() => router.push('/onboarding/quiz' as any)} style={styles.editBtn}>
+                <Text style={styles.editBtnText}>Edit</Text>
+              </Pressable>
+            </View>
+            {quiz.aesthetics.length > 0 && (
+              <View style={styles.prefRow}>
+                <Text style={styles.prefLabel}>Aesthetics</Text>
+                <View style={styles.prefChips}>
+                  {quiz.aesthetics.map(a => (
+                    <View key={a} style={styles.prefChip}><Text style={styles.prefChipText}>{a}</Text></View>
+                  ))}
+                </View>
+              </View>
+            )}
+            {quiz.occasions.length > 0 && (
+              <View style={styles.prefRow}>
+                <Text style={styles.prefLabel}>Occasions</Text>
+                <View style={styles.prefChips}>
+                  {quiz.occasions.slice(0, 3).map(o => (
+                    <View key={o} style={styles.prefChip}><Text style={styles.prefChipText}>{o}</Text></View>
+                  ))}
+                </View>
+              </View>
+            )}
+            {quiz.gender && (
+              <View style={styles.prefRow}>
+                <Text style={styles.prefLabel}>Shopping For</Text>
+                <View style={[styles.prefChip, { backgroundColor: colors.accent.muted }]}>
+                  <Text style={[styles.prefChipText, { color: colors.accent.primary }]}>{quiz.gender}</Text>
+                </View>
+              </View>
+            )}
+            {quiz.budget && (
+              <View style={styles.prefRow}>
+                <Text style={styles.prefLabel}>Budget</Text>
+                <View style={[styles.prefChip, { backgroundColor: colors.accent.muted }]}>
+                  <Text style={[styles.prefChipText, { color: colors.accent.primary }]}>{quiz.budget}</Text>
+                </View>
+              </View>
+            )}
+          </Animated.View>
+        )}
+
         {/* Saved Looks */}
-        <Animated.View entering={FadeInDown.delay(200).springify()}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <Text style={styles.sectionTitle}>Saved Looks</Text>
@@ -175,7 +226,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* AI Features */}
-        <Animated.View entering={FadeInDown.delay(260).springify()} style={styles.aiSection}>
+        <Animated.View entering={FadeInDown.delay(260).duration(320).easing(Easing.out(Easing.cubic))} style={styles.aiSection}>
           <Text style={styles.sectionTitle}>AI Features</Text>
           <View style={styles.aiGrid}>
             <Pressable
@@ -200,7 +251,7 @@ export default function ProfileScreen() {
             </Pressable>
             <Pressable
               style={styles.aiCard}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/tryon/setup'); }}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/tryon'); }}
             >
               <View style={[styles.aiIcon, { backgroundColor: colors.semantic.success + '20' }]}>
                 <TShirt size={24} color={colors.semantic.success} weight="duotone" />
@@ -232,7 +283,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Settings */}
-        <Animated.View entering={FadeInDown.delay(300).springify()}>
+        <Animated.View entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Settings</Text>
           
           <Card variant="elevated" style={styles.settingsCard}>
@@ -454,5 +505,49 @@ const styles = StyleSheet.create({
   aiCardSubtitle: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
+  },
+  styleCard: {
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    padding: 16,
+    marginBottom: 24,
+    gap: 12,
+  },
+  styleCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  styleCardTitle: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  editBtn: { paddingVertical: 4, paddingHorizontal: 10 },
+  editBtnText: {
+    ...typography.labelMedium,
+    color: colors.accent.primary,
+    textTransform: 'none' as any,
+  },
+  prefRow: { gap: 6 },
+  prefLabel: {
+    ...typography.labelSmall,
+    color: colors.text.tertiary,
+    textTransform: 'uppercase' as any,
+  },
+  prefChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  prefChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.bg.secondary,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+  },
+  prefChipText: {
+    ...typography.bodySmall,
+    color: colors.text.secondary,
   },
 });

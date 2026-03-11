@@ -8,7 +8,7 @@ import {
   Pressable,
   ActivityIndicator,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -90,7 +90,7 @@ export default function GenerateOutfitScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
-      <Animated.View entering={FadeInDown.springify()} style={styles.header}>
+      <Animated.View entering={FadeInDown.duration(320).easing(Easing.out(Easing.cubic))} style={styles.header}>
         <Pressable style={styles.backBtn} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.back(); }}>
           <ArrowLeft size={22} color={colors.text.primary} />
         </Pressable>
@@ -103,7 +103,7 @@ export default function GenerateOutfitScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Occasion */}
-        <Animated.View entering={FadeInDown.delay(80).springify()}>
+        <Animated.View entering={FadeInDown.delay(80).duration(300).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionLabel}>Occasion</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {OCCASIONS.map((o) => (
@@ -119,7 +119,7 @@ export default function GenerateOutfitScreen() {
         </Animated.View>
 
         {/* Mood */}
-        <Animated.View entering={FadeInDown.delay(120).springify()}>
+        <Animated.View entering={FadeInDown.delay(120).duration(300).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionLabel}>Mood</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {MOODS.map((m) => (
@@ -134,7 +134,7 @@ export default function GenerateOutfitScreen() {
         </Animated.View>
 
         {/* Generate button */}
-        <Animated.View entering={FadeInDown.delay(160).springify()} style={styles.generateRow}>
+        <Animated.View entering={FadeInDown.delay(160).duration(300).easing(Easing.out(Easing.cubic))} style={styles.generateRow}>
           <GlassButton
             title={isGenerating ? 'Creating your look...' : 'Generate Outfit'}
             onPress={handleGenerate}
@@ -156,7 +156,7 @@ export default function GenerateOutfitScreen() {
 
         {/* Loading shimmer */}
         {isGenerating && (
-          <Animated.View entering={FadeInUp.springify()} style={styles.shimmerGroup}>
+          <Animated.View entering={FadeInUp.duration(260)} style={styles.shimmerGroup}>
             <ShimmerLoader height={120} style={{ borderRadius: radius.xl, marginBottom: 12 }} />
             <ShimmerLoader height={120} style={{ borderRadius: radius.xl, marginBottom: 12 }} />
             <ShimmerLoader height={60} style={{ borderRadius: radius.lg }} />
@@ -165,7 +165,7 @@ export default function GenerateOutfitScreen() {
 
         {/* Result */}
         {outfit && !isGenerating && (
-          <Animated.View entering={FadeInUp.delay(100).springify()} style={styles.resultSection}>
+          <Animated.View entering={FadeInUp.delay(100).duration(320).easing(Easing.out(Easing.cubic))} style={styles.resultSection}>
             {/* Score + notes */}
             <GlassCard style={styles.scoreCard}>
               <OutfitScoreRing score={outfit.score} size={72} />
@@ -184,7 +184,7 @@ export default function GenerateOutfitScreen() {
         )}
 
         {error && (
-          <Animated.View entering={FadeInUp.springify()} style={styles.errorBox}>
+          <Animated.View entering={FadeInUp.duration(260)} style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
             <GlassButton title="Try Again" onPress={handleGenerate} variant="ghost" />
           </Animated.View>

@@ -1,18 +1,17 @@
-// app/onboarding/slides.tsx — Full-bleed feature slides
+// app/onboarding/slides.tsx — Full-bleed feature slides with Unsplash photos
 import React, { useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Dimensions, Pressable, Image, ScrollView,
+  View, Text, StyleSheet, Dimensions, Pressable, ScrollView, Image,
 } from 'react-native';
 import Animated, {
-  useAnimatedStyle, useSharedValue, withSpring, interpolate, Extrapolation,
   useAnimatedScrollHandler,
+  useSharedValue,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { radius } from '../../theme/spacing';
 
 const { width: W, height: H } = Dimensions.get('window');
 
@@ -21,40 +20,40 @@ const SLIDES = [
     id: 1,
     title: 'Screenshot Any Look',
     subtitle: 'Spot an outfit on Instagram, TikTok or Pinterest? Screenshot it — StyleBridge does the rest.',
-    image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800',
-    accent: '#B17457',
+    photo: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80',
+    accent: '#C9864A',
     tag: 'DISCOVER',
   },
   {
     id: 2,
     title: 'AI Translates Your Style',
     subtitle: 'Western to South Asian. Desi to Western. Or beautiful fusion — your choice.',
-    image: 'https://images.unsplash.com/photo-1610030181132-dc10eba95a85?w=800',
-    accent: '#6B9080',
+    photo: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=800&q=80',
+    accent: '#5B9E8A',
     tag: 'TRANSLATE',
   },
   {
     id: 3,
-    title: 'Shop Real Pakistani Brands',
-    subtitle: 'Khaadi, Limelight, Alkaram & more — prices in PKR, direct shop links.',
-    image: 'https://images.unsplash.com/photo-1509631179647-0177331693ae?w=800',
+    title: 'Shop Pakistani Brands',
+    subtitle: 'Khaadi, Limelight, Alkaram & more — all prices in PKR, with direct shop links.',
+    photo: 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=800&q=80',
     accent: '#C9A96E',
-    tag: 'SHOP',
+    tag: 'SHOP PKR',
   },
   {
     id: 4,
     title: 'Virtual Try-On',
-    subtitle: 'Upload your photo and see how any outfit looks on you before buying.',
-    image: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800',
-    accent: '#8B7355',
+    subtitle: 'Upload your photo and see exactly how any outfit looks on you before buying.',
+    photo: 'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?w=800&q=80',
+    accent: '#C47AB0',
     tag: 'TRY ON',
   },
   {
     id: 5,
     title: 'Your Digital Wardrobe',
-    subtitle: 'Build your closet, generate daily outfits and track what you wear.',
-    image: 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=800',
-    accent: '#B17457',
+    subtitle: 'Build your closet, generate daily outfits and track every look you own.',
+    photo: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=800&q=80',
+    accent: '#6A9EC5',
     tag: 'WARDROBE',
   },
 ];
@@ -95,19 +94,24 @@ export default function SlidesScreen() {
         scrollEventThrottle={16}
         style={StyleSheet.absoluteFillObject}
       >
-        {SLIDES.map((slide, i) => {
-          return (
-            <View key={slide.id} style={{ width: W, height: H }}>
-              <Image source={{ uri: slide.image }} style={styles.bgImage} resizeMode="cover" />
-              <LinearGradient
-                colors={['transparent', 'rgba(30,22,15,0.55)', 'rgba(30,22,15,0.92)']}
-                style={StyleSheet.absoluteFillObject}
-                start={{ x: 0, y: 0.3 }}
-                end={{ x: 0, y: 1 }}
-              />
-            </View>
-          );
-        })}
+        {SLIDES.map((slide) => (
+          <View key={slide.id} style={{ width: W, height: H }}>
+            {/* Fallback dark background */}
+            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#0A0806' }]} />
+            {/* Unsplash photo */}
+            <Image
+              source={{ uri: slide.photo }}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="cover"
+            />
+            {/* Gradient overlay */}
+            <LinearGradient
+              colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.9)']}
+              locations={[0, 0.3, 0.65, 1]}
+              style={StyleSheet.absoluteFillObject}
+            />
+          </View>
+        ))}
       </Animated.ScrollView>
 
       {/* Tag pill */}
@@ -158,7 +162,6 @@ export default function SlidesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#1E160F' },
-  bgImage: { width: W, height: H },
   tagPill: {
     position: 'absolute',
     left: 24,

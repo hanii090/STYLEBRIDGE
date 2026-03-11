@@ -1,5 +1,7 @@
 // services/api.ts - API service with JWT auth interceptor
 import axios, { AxiosInstance } from 'axios';
+import * as WebBrowser from 'expo-web-browser';
+import { Alert, Linking } from 'react-native';
 import { Direction, Translation, WardrobeItem, ProductMatch } from '../store/useStore';
 import {
   getAuthToken,
@@ -185,6 +187,7 @@ export interface ProductSearchParams {
   category?: string;
   brand_id?: string;
   occasion?: string;
+  gender?: string;
   min_price?: number;
   max_price?: number;
   color_hex?: string;
@@ -230,6 +233,34 @@ export const sendChatMessage = async (data: {
 export const analyzeColorProfile = async (image_base64: string) => {
   const res = await api.post('/profile/color-analysis', { image_base64 });
   return res.data;
+};
+
+// ── Shop URL helper ───────────────────────────────────────────────────────────
+export const openShopUrl = async (url?: string | null): Promise<void> => {
+  if (!url || url.trim() === '') {
+    Alert.alert('No shop link', 'This product does not have a shop link yet.');
+    return;
+  }
+  try {
+    const encoded = encodeURI(url.trim());
+    const result = await WebBrowser.openBrowserAsync(encoded, {
+      dismissButtonStyle: 'close',
+      presentationStyle: WebBrowser.WebBrowserPresentationStyle.AUTOMATIC,
+    });
+    if (result.type === 'cancel' || result.type === 'dismiss') return;
+  } catch {
+    // Fall back to Linking if WebBrowser fails
+    try {
+      const canOpen = await Linking.canOpenURL(url);
+      if (canOpen) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert('Cannot open link', 'The shop link could not be opened on this device.');
+      }
+    } catch {
+      Alert.alert('Cannot open link', 'The shop link could not be opened on this device.');
+    }
+  }
 };
 
 export default api;

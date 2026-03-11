@@ -132,6 +132,61 @@ BRANDS: List[Dict] = [
         "currency": "PKR",
         "default_occasions": ["casual", "work", "festive"],
     },
+    # Tier 3 — Additional Pakistani Shopify brands
+    {
+        "brand_id": "zellbury",
+        "brand_name": "Zellbury",
+        "brand_tier": 3,
+        "shopify_domain": "zellbury.com",
+        "shop_base": "https://zellbury.com",
+        "currency": "PKR",
+        "default_occasions": ["casual", "daily", "work"],
+    },
+    {
+        "brand_id": "gul_ahmed",
+        "brand_name": "Gul Ahmed",
+        "brand_tier": 2,
+        "shopify_domain": "gulahmedtextile.com",
+        "shop_base": "https://gulahmedtextile.com",
+        "currency": "PKR",
+        "default_occasions": ["casual", "festive", "daily"],
+    },
+    {
+        "brand_id": "rang_rasiya",
+        "brand_name": "Rang Rasiya",
+        "brand_tier": 2,
+        "shopify_domain": "rangrasiya.com",
+        "shop_base": "https://rangrasiya.com",
+        "currency": "PKR",
+        "default_occasions": ["festive", "wedding", "casual"],
+    },
+    {
+        "brand_id": "edenrobe",
+        "brand_name": "Edenrobe",
+        "brand_tier": 2,
+        "shopify_domain": "edenrobe.com",
+        "shop_base": "https://edenrobe.com",
+        "currency": "PKR",
+        "default_occasions": ["casual", "daily", "work"],
+    },
+    {
+        "brand_id": "cross_stitch",
+        "brand_name": "Cross Stitch",
+        "brand_tier": 2,
+        "shopify_domain": "cs-couture.com",
+        "shop_base": "https://cs-couture.com",
+        "currency": "PKR",
+        "default_occasions": ["festive", "casual", "wedding"],
+    },
+    {
+        "brand_id": "charizma",
+        "brand_name": "Charizma",
+        "brand_tier": 3,
+        "shopify_domain": "charizmaonline.com",
+        "shop_base": "https://charizmaonline.com",
+        "currency": "PKR",
+        "default_occasions": ["festive", "casual", "daily"],
+    },
 ]
 
 # GBP → PKR approximate rate (1 GBP ≈ 357 PKR)
@@ -310,7 +365,7 @@ FALLBACK_PRODUCTS: List[Dict] = [
         "occasion_tags": ["festive", "wedding"],
         "price_gbp": 23205.0, "price_raw": "Rs. 23,205",
         "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/burooj-embroidered-suit.jpg"],
-        "shop_url": "https://burooj.co.uk/collections/festive", "in_stock": True,
+        "shop_url": "https://burooj.co.uk/products/embroidered-chiffon-suit", "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
     {
@@ -321,7 +376,7 @@ FALLBACK_PRODUCTS: List[Dict] = [
         "occasion_tags": ["casual", "daily"],
         "price_gbp": 9996.0, "price_raw": "Rs. 9,996",
         "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/janan-lawn-kurta.jpg"],
-        "shop_url": "https://janan.com/collections/lawn", "in_stock": True,
+        "shop_url": "https://janan.com/products/lawn-printed-kurta", "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
     {
@@ -332,7 +387,7 @@ FALLBACK_PRODUCTS: List[Dict] = [
         "occasion_tags": ["casual", "work"],
         "price_gbp": 7854.0, "price_raw": "Rs. 7,854",
         "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/burooj-shalwar.jpg"],
-        "shop_url": "https://burooj.co.uk/collections/bottoms", "in_stock": True,
+        "shop_url": "https://burooj.co.uk/products/straight-shalwar-trousers", "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
     {
@@ -343,7 +398,7 @@ FALLBACK_PRODUCTS: List[Dict] = [
         "occasion_tags": ["festive", "wedding"],
         "price_gbp": 6426.0, "price_raw": "Rs. 6,426",
         "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/janan-dupatta.jpg"],
-        "shop_url": "https://janan.com/collections/dupattas", "in_stock": True,
+        "shop_url": "https://janan.com/products/embroidered-dupatta", "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
 ]

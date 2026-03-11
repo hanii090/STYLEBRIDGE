@@ -1,12 +1,13 @@
 // components/translate/ProductCard.tsx - Three-tier product matching card
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import { openShopUrl } from '../../services/api';
 import Animated, {
   FadeInUp,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  Easing,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
@@ -70,9 +71,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0, on
 
   const handleShop = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    if (product.shopUrl) {
-      WebBrowser.openBrowserAsync(product.shopUrl).catch(() => {});
-    }
+    openShopUrl(product.shopUrl);
   };
 
   const handleTryOn = () => {
@@ -81,7 +80,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0, on
   };
 
   return (
-    <Animated.View entering={FadeInUp.delay(index * 80).springify()}>
+    <Animated.View entering={FadeInUp.delay(index * 80).duration(320).easing(Easing.out(Easing.cubic))}>
       <AnimatedPressable
         style={[styles.card, { borderColor: config.borderColor }, animatedStyle]}
         onPress={handleShop}
@@ -164,7 +163,7 @@ export const ProductCardCompact: React.FC<{ product: ProductMatch; onPress?: () 
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
-        if (product.shopUrl) WebBrowser.openBrowserAsync(product.shopUrl).catch(() => {});
+        openShopUrl(product.shopUrl);
       }}
     >
       {product.imageUrl ? (
