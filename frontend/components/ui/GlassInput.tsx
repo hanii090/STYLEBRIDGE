@@ -22,6 +22,8 @@ import { timings } from '../../animations/timings';
 interface GlassInputProps extends TextInputProps {
   containerStyle?: StyleProp<ViewStyle>;
   icon?: React.ReactNode;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 const AnimatedView = Animated.createAnimatedComponent(View);
@@ -29,6 +31,8 @@ const AnimatedView = Animated.createAnimatedComponent(View);
 export const GlassInput: React.FC<GlassInputProps> = ({
   containerStyle,
   icon,
+  leftIcon,
+  rightIcon,
   ...props
 }) => {
   const [isFocused, setIsFocused] = useState(false);
@@ -55,7 +59,9 @@ export const GlassInput: React.FC<GlassInputProps> = ({
       style={[styles.container, animatedBorderStyle, containerStyle]}
     >
       <BlurView intensity={20} tint="dark" style={styles.blur}>
-        {icon && <View style={styles.iconContainer}>{icon}</View>}
+        {(leftIcon ?? icon) && (
+          <View style={styles.iconContainer}>{leftIcon ?? icon}</View>
+        )}
         <TextInput
           style={styles.input}
           placeholderTextColor={colors.text.tertiary}
@@ -63,6 +69,7 @@ export const GlassInput: React.FC<GlassInputProps> = ({
           onBlur={handleBlur}
           {...props}
         />
+        {rightIcon && <View style={styles.iconContainer}>{rightIcon}</View>}
       </BlurView>
     </AnimatedView>
   );

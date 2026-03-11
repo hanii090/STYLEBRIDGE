@@ -1,5 +1,5 @@
 // app/(tabs)/index.tsx - Home screen with clean design
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -18,6 +18,7 @@ import {
   Camera,
   ArrowRight,
   Sparkle,
+  Shuffle,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -25,6 +26,7 @@ import { spacing, radius } from '../../theme/spacing';
 import { Card, Chip, OutfitCard, Button } from '../../components/ui';
 import { useStore, Direction } from '../../store/useStore';
 import { demoTranslations, trendingLooks } from '../../constants/demo-data';
+import { getRecentTranslations } from '../../services/api';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -33,8 +35,25 @@ export default function HomeScreen() {
     selectedDirection,
     setSelectedDirection,
     recentTranslations,
+    addRecentTranslation,
+    currentUser,
   } = useStore();
   const [refreshing, setRefreshing] = useState(false);
+  const [apiTranslations, setApiTranslations] = useState<any[]>([]);
+
+  const fetchRecent = async () => {
+    try {
+      const res = await getRecentTranslations(6);
+      if (res.translations && res.translations.length > 0) {
+        setApiTranslations(res.translations);
+        res.translations.forEach((t: any) => addRecentTranslation(t));
+      }
+    } catch {
+      // fall back to local store
+    }
+  };
+
+  useEffect(() => { fetchRecent(); }, []);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -47,7 +66,7 @@ export default function HomeScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: 'images',
       allowsEditing: true,
       aspect: [3, 4],
       quality: 0.8,
@@ -69,12 +88,16 @@ export default function HomeScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
+    fetchRecent().then(() => setRefreshing(false)).catch(() => setRefreshing(false));
   };
 
-  const displayTranslations = recentTranslations.length > 0 
-    ? recentTranslations 
+  const displayTranslations = apiTranslations.length > 0
+    ? apiTranslations
+    : recentTranslations.length > 0
+    ? recentTranslations
     : demoTranslations;
+
+  const greetingName = currentUser?.name?.split(' ')[0] || '';
 
   return (
     <View style={styles.container}>
@@ -95,7 +118,9 @@ export default function HomeScreen() {
       >
         {/* Header */}
         <Animated.View entering={FadeInDown.delay(100).springify()}>
-          <Text style={styles.greeting}>{getGreeting()}</Text>
+          <Text style={styles.greeting}>
+            {getGreeting()}{greetingName ? `, ${greetingName}` : ''}
+          </Text>
           <Text style={styles.subtitle}>
             What outfit are you translating today?
           </Text>
@@ -121,6 +146,26 @@ export default function HomeScreen() {
               <ArrowRight size={20} color={colors.text.tertiary} />
             </View>
           </Card>
+        </Animated.View>
+
+        {/* Daily Suggestion Banner */}
+        <Animated.View entering={FadeInDown.delay(260).springify()} style={styles.dailyBanner}>
+          <View style={styles.dailyBannerContent}>
+            <View style={styles.dailyBannerLeft}>
+              <Shuffle size={20} color={colors.metallic.gold} weight="duotone" />
+              <View>
+                <Text style={styles.dailyBannerTitle}>Today's Outfit Idea</Text>
+                <Text style={styles.dailyBannerSub}>Let AI style you for the day</Text>
+              </View>
+            </View>
+            <Pressable
+              style={styles.dailyBannerBtn}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/outfits/generate'); }}
+            >
+              <Text style={styles.dailyBannerBtnText}>Generate</Text>
+              <ArrowRight size={14} color={colors.accent.primary} />
+            </Pressable>
+          </View>
         </Animated.View>
 
         {/* Direction Selector */}
@@ -314,5 +359,47 @@ const styles = StyleSheet.create({
   },
   trendingItem: {
     flex: 1,
+  },
+  dailyBanner: {
+    backgroundColor: colors.metallic.gold + '18',
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.metallic.gold + '40',
+    padding: 14,
+    marginBottom: 28,
+  },
+  dailyBannerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  dailyBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  dailyBannerTitle: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+  },
+  dailyBannerSub: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+  },
+  dailyBannerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '50',
+  },
+  dailyBannerBtnText: {
+    ...typography.labelLarge,
+    color: colors.accent.primary,
+    fontSize: 13,
   },
 });

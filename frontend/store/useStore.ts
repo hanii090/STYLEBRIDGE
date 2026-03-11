@@ -2,6 +2,9 @@
 import { create } from 'zustand';
 
 export type Direction = 'westernToDesi' | 'desiToWestern' | 'fusion';
+export type WardrobeCategory = 'All' | 'Tops' | 'Bottoms' | 'Outerwear' | 'Shoes' | 'Accessories' | 'Wishlist';
+export type StyleSeason = 'Spring' | 'Summer' | 'Autumn' | 'Winter';
+export type Occasion = 'date_night' | 'work' | 'casual' | 'travel' | 'wedding' | 'festive' | 'custom';
 
 export interface TranslatedItem {
   id: string;
@@ -11,6 +14,8 @@ export interface TranslatedItem {
   brand: string;
   price: number;
   occasion: string;
+  image?: string;
+  shopUrl?: string;
 }
 
 export interface Translation {
@@ -21,6 +26,7 @@ export interface Translation {
   sourceImage: string;
   translatedItems: TranslatedItem[];
   culturalContext: string;
+  colourPalette?: string[];
   createdAt: string;
 }
 
@@ -28,8 +34,86 @@ export interface WardrobeItem {
   id: string;
   name: string;
   category: string;
+  subcategory?: string;
   color: string;
+  primary_color?: string;
+  secondary_color?: string;
+  color_name?: string;
+  pattern?: string;
+  fabric?: string;
+  formality?: number;
+  brand?: string;
+  tags?: string[];
+  is_wishlist?: boolean;
+  wear_count?: number;
+  last_worn_at?: string;
   image?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  text?: string;
+  imageUri?: string;
+  products?: ProductMatch[];
+  createdAt: string;
+}
+
+export interface ProductMatch {
+  id: string;
+  name: string;
+  brand: string;
+  price: string;
+  color: string;
+  imageUrl?: string;
+  shopUrl: string;
+  matchTier: 'exact' | 'closest' | 'alternative';
+  matchReason?: string;
+  inCloset?: boolean;
+}
+
+export interface GeneratedOutfit {
+  id: string;
+  occasion?: string;
+  mood?: string;
+  items: Array<{
+    source: 'wardrobe' | 'marketplace';
+    item_id?: string;
+    name: string;
+    brand?: string;
+    price?: string;
+    color: string;
+    imageUrl?: string;
+    shopUrl?: string;
+  }>;
+  products: ProductMatch[];
+  score: number;
+  style_notes?: string;
+  scores?: {
+    color_fit: number;
+    style_match: number;
+    wardrobe_compatibility: number;
+    overall: number;
+  };
+  occasion_tag?: string;
+  missing_pieces?: Array<{ name: string; search_query: string; estimated_price: string }>;
+  generated_at: string;
+}
+
+export interface ColorProfile {
+  undertone: 'warm' | 'cool' | 'neutral';
+  season: StyleSeason;
+  best_colors: Array<{ hex: string; name: string }>;
+  avoid_colors: Array<{ hex: string; name: string }>;
+}
+
+export interface StyleProfile {
+  primary_style?: string;
+  style_tags?: Array<{ tag: string; percentage: number }>;
+  style_archetypes?: string[];
+  occasions?: string[];
+  budget_range?: string;
+  preferred_brands?: string[];
 }
 
 export interface UserProfile {
@@ -38,14 +122,42 @@ export interface UserProfile {
   stylePreferences: string[];
   size?: string;
   savedTranslations: string[];
+  colorProfile?: ColorProfile;
+  styleProfile?: StyleProfile;
+}
+
+export interface UserAvatar {
+  imageUrl: string;
+  bodyShape?: string;
+  heightRange?: string;
+  skinTone?: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  style_preferences?: string[];
+  size?: string;
+  member_since: string;
+  color_profile?: object;
+  style_profile?: object;
 }
 
 interface AppState {
+  // Auth
+  currentUser: AuthUser | null;
+  isAuthenticated: boolean;
+  setCurrentUser: (user: AuthUser | null) => void;
+  logoutUser: () => void;
+
   // User
   hasCompletedOnboarding: boolean;
   userProfile: UserProfile | null;
+  userAvatar: UserAvatar | null;
   setHasCompletedOnboarding: (value: boolean) => void;
   setUserProfile: (profile: UserProfile) => void;
+  setUserAvatar: (avatar: UserAvatar | null) => void;
 
   // Translation
   selectedDirection: Direction;
@@ -61,10 +173,14 @@ interface AppState {
   // Wardrobe
   wardrobeItems: WardrobeItem[];
   selectedWardrobeItems: string[];
+  ownItemsOnly: boolean;
   addWardrobeItem: (item: WardrobeItem) => void;
   removeWardrobeItem: (id: string) => void;
+  updateWardrobeItem: (id: string, updates: Partial<WardrobeItem>) => void;
   toggleWardrobeSelection: (id: string) => void;
   clearWardrobeSelection: () => void;
+  toggleWishlist: (id: string) => void;
+  setOwnItemsOnly: (value: boolean) => void;
 
   // Analysis state
   isAnalyzing: boolean;
@@ -79,14 +195,57 @@ interface AppState {
   setUserPhoto: (photo: string | null) => void;
   setTryOnOutfit: (outfit: Translation | null) => void;
   setTryOnResult: (result: string | null) => void;
+
+  // Chat
+  chatMessages: ChatMessage[];
+  addChatMessage: (msg: ChatMessage) => void;
+  clearChat: () => void;
+
+  // Outfit generation
+  generatedOutfits: GeneratedOutfit[];
+  dailySuggestion: GeneratedOutfit | null;
+  selectedOccasion: Occasion | null;
+  addGeneratedOutfit: (outfit: GeneratedOutfit) => void;
+  setGeneratedOutfits: (outfits: GeneratedOutfit[]) => void;
+  setDailySuggestion: (outfit: GeneratedOutfit | null) => void;
+  setSelectedOccasion: (occasion: Occasion | null) => void;
+
+  // Color & style analysis
+  colorProfile: ColorProfile | null;
+  styleProfile: StyleProfile | null;
+  setColorProfile: (profile: ColorProfile | null) => void;
+  setStyleProfile: (profile: StyleProfile | null) => void;
+
+  // Chat session tracking (for FAB pulse)
+  chatSessionCount: number;
+  incrementChatSessionCount: () => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
+  // Auth
+  currentUser: null,
+  isAuthenticated: false,
+  setCurrentUser: (user) => set({ currentUser: user, isAuthenticated: !!user }),
+  logoutUser: () => set({
+    currentUser: null,
+    isAuthenticated: false,
+    hasCompletedOnboarding: false,
+    recentTranslations: [],
+    savedTranslations: [],
+    wardrobeItems: [],
+    chatMessages: [],
+    generatedOutfits: [],
+    colorProfile: null,
+    styleProfile: null,
+  }),
+
   // User
   hasCompletedOnboarding: false,
   userProfile: null,
+  userAvatar: null,
   setHasCompletedOnboarding: (value) => set({ hasCompletedOnboarding: value }),
   setUserProfile: (profile) => set({ userProfile: profile }),
+  setUserAvatar: (avatar) => set({ userAvatar: avatar }),
 
   // Translation
   selectedDirection: 'westernToDesi',
@@ -111,6 +270,7 @@ export const useStore = create<AppState>((set, get) => ({
   // Wardrobe
   wardrobeItems: [],
   selectedWardrobeItems: [],
+  ownItemsOnly: false,
   addWardrobeItem: (item) =>
     set((state) => ({
       wardrobeItems: [...state.wardrobeItems, item],
@@ -119,6 +279,12 @@ export const useStore = create<AppState>((set, get) => ({
     set((state) => ({
       wardrobeItems: state.wardrobeItems.filter((item) => item.id !== id),
     })),
+  updateWardrobeItem: (id, updates) =>
+    set((state) => ({
+      wardrobeItems: state.wardrobeItems.map((item) =>
+        item.id === id ? { ...item, ...updates } : item
+      ),
+    })),
   toggleWardrobeSelection: (id) =>
     set((state) => ({
       selectedWardrobeItems: state.selectedWardrobeItems.includes(id)
@@ -126,6 +292,13 @@ export const useStore = create<AppState>((set, get) => ({
         : [...state.selectedWardrobeItems, id],
     })),
   clearWardrobeSelection: () => set({ selectedWardrobeItems: [] }),
+  toggleWishlist: (id) =>
+    set((state) => ({
+      wardrobeItems: state.wardrobeItems.map((item) =>
+        item.id === id ? { ...item, is_wishlist: !item.is_wishlist } : item
+      ),
+    })),
+  setOwnItemsOnly: (value) => set({ ownItemsOnly: value }),
 
   // Analysis state
   isAnalyzing: false,
@@ -140,4 +313,31 @@ export const useStore = create<AppState>((set, get) => ({
   setUserPhoto: (photo) => set({ userPhoto: photo }),
   setTryOnOutfit: (outfit) => set({ tryOnOutfit: outfit }),
   setTryOnResult: (result) => set({ tryOnResult: result }),
+
+  // Chat
+  chatMessages: [],
+  addChatMessage: (msg) =>
+    set((state) => ({ chatMessages: [...state.chatMessages, msg] })),
+  clearChat: () => set({ chatMessages: [] }),
+
+  // Outfit generation
+  generatedOutfits: [],
+  dailySuggestion: null,
+  selectedOccasion: null,
+  addGeneratedOutfit: (outfit) =>
+    set((state) => ({ generatedOutfits: [outfit, ...state.generatedOutfits.slice(0, 49)] })),
+  setGeneratedOutfits: (outfits) => set({ generatedOutfits: outfits }),
+  setDailySuggestion: (outfit) => set({ dailySuggestion: outfit }),
+  setSelectedOccasion: (occasion) => set({ selectedOccasion: occasion }),
+
+  // Color & style analysis
+  colorProfile: null,
+  styleProfile: null,
+  setColorProfile: (profile) => set({ colorProfile: profile }),
+  setStyleProfile: (profile) => set({ styleProfile: profile }),
+
+  // Chat session tracking
+  chatSessionCount: 0,
+  incrementChatSessionCount: () =>
+    set((state) => ({ chatSessionCount: state.chatSessionCount + 1 })),
 }));

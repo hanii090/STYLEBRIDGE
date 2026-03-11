@@ -21,13 +21,19 @@ import {
   SignOut,
   CaretRight,
   Heart,
+  Palette,
+  TShirt,
+  Sparkle,
+  ChatCircleDots,
+  Star,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, radius } from '../../theme/spacing';
+import { radius } from '../../theme/spacing';
 import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
+import { logout as apiLogout } from '../../services/api';
 
 const settingsItems = [
   {
@@ -60,25 +66,37 @@ const settingsItems = [
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { userProfile, savedTranslations, recentTranslations, wardrobeItems, setHasCompletedOnboarding } = useStore();
+  const {
+    currentUser, userProfile, savedTranslations, recentTranslations,
+    wardrobeItems, setHasCompletedOnboarding, logoutUser,
+  } = useStore();
 
   const handleSettingPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (id === 'subscription') {
       router.push('/subscription');
+    } else if (id === 'preferences') {
+      router.push('/profile/style-profile');
     }
   };
 
   const handleSignOut = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setHasCompletedOnboarding(false);
-    router.replace('/');
+    apiLogout();
+    logoutUser();
+    router.replace('/auth/login');
   };
 
+  const displayName = currentUser?.name || userProfile?.name || 'Style Explorer';
+  const memberSince = currentUser?.member_since || userProfile?.memberSince;
+  const memberLabel = memberSince
+    ? new Date(memberSince).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+    : new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
   const stats = [
-    { label: 'Translations', value: recentTranslations.length || 23 },
-    { label: 'Saved', value: savedTranslations.length || 12 },
-    { label: 'Wardrobe', value: wardrobeItems.length || 8 },
+    { label: 'Translations', value: recentTranslations.length || 0 },
+    { label: 'Saved', value: savedTranslations.length || 0 },
+    { label: 'Wardrobe', value: wardrobeItems.length || 0 },
   ];
 
   const displaySaved = savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3);
@@ -102,12 +120,8 @@ export default function ProfileScreen() {
               </View>
             </View>
             <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>
-                {userProfile?.name || 'Style Explorer'}
-              </Text>
-              <Text style={styles.memberSince}>
-                Member since {new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-              </Text>
+              <Text style={styles.profileName}>{displayName}</Text>
+              <Text style={styles.memberSince}>Member since {memberLabel}</Text>
             </View>
           </Card>
         </Animated.View>
@@ -150,6 +164,63 @@ export default function ProfileScreen() {
               />
             ))}
           </ScrollView>
+        </Animated.View>
+
+        {/* AI Features */}
+        <Animated.View entering={FadeInDown.delay(260).springify()} style={styles.aiSection}>
+          <Text style={styles.sectionTitle}>AI Features</Text>
+          <View style={styles.aiGrid}>
+            <Pressable
+              style={styles.aiCard}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/profile/color-analysis'); }}
+            >
+              <View style={[styles.aiIcon, { backgroundColor: colors.metallic.gold + '20' }]}>
+                <Palette size={24} color={colors.metallic.gold} weight="duotone" />
+              </View>
+              <Text style={styles.aiCardTitle}>Colour Analysis</Text>
+              <Text style={styles.aiCardSubtitle}>Discover your season</Text>
+            </Pressable>
+            <Pressable
+              style={styles.aiCard}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/outfits/generate'); }}
+            >
+              <View style={[styles.aiIcon, { backgroundColor: colors.accent.muted }]}>
+                <Sparkle size={24} color={colors.accent.primary} weight="duotone" />
+              </View>
+              <Text style={styles.aiCardTitle}>Outfit Generator</Text>
+              <Text style={styles.aiCardSubtitle}>AI styled looks</Text>
+            </Pressable>
+            <Pressable
+              style={styles.aiCard}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/tryon/setup'); }}
+            >
+              <View style={[styles.aiIcon, { backgroundColor: colors.semantic.success + '20' }]}>
+                <TShirt size={24} color={colors.semantic.success} weight="duotone" />
+              </View>
+              <Text style={styles.aiCardTitle}>Virtual Try-On</Text>
+              <Text style={styles.aiCardSubtitle}>See before you buy</Text>
+            </Pressable>
+            <Pressable
+              style={styles.aiCard}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/chat'); }}
+            >
+              <View style={[styles.aiIcon, { backgroundColor: colors.glass.bg }]}>
+                <ChatCircleDots size={24} color={colors.text.secondary} weight="duotone" />
+              </View>
+              <Text style={styles.aiCardTitle}>Style Chat</Text>
+              <Text style={styles.aiCardSubtitle}>Ask the AI anything</Text>
+            </Pressable>
+            <Pressable
+              style={styles.aiCard}
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/profile/style-profile'); }}
+            >
+              <View style={[styles.aiIcon, { backgroundColor: colors.accent.muted }]}>
+                <Star size={24} color={colors.accent.primary} weight="duotone" />
+              </View>
+              <Text style={styles.aiCardTitle}>Style Profile</Text>
+              <Text style={styles.aiCardSubtitle}>Define your aesthetic</Text>
+            </Pressable>
+          </View>
         </Animated.View>
 
         {/* Settings */}
@@ -335,5 +406,40 @@ const styles = StyleSheet.create({
   signOutText: {
     ...typography.labelLarge,
     color: colors.semantic.error,
+  },
+  aiSection: {
+    marginBottom: 32,
+  },
+  aiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  aiCard: {
+    width: '47%',
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    padding: 16,
+    gap: 8,
+    shadowColor: colors.card.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  aiIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  aiCardTitle: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+  },
+  aiCardSubtitle: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
   },
 });

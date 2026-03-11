@@ -34,15 +34,15 @@ export default function SplashScreen() {
     logoScale.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
     logoOpacity.value = withTiming(1, { duration: 600 });
     textOpacity.value = withDelay(400, withTiming(1, { duration: 400 }));
-    
+
     const timer = setTimeout(() => {
       if (hasCompletedOnboarding) {
         router.replace('/(tabs)');
       } else {
-        router.replace('/onboarding');
+        router.replace('/auth/login');
       }
     }, 2000);
-    
+
     return () => clearTimeout(timer);
   }, [hasCompletedOnboarding]);
 

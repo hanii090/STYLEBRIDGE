@@ -7,6 +7,7 @@ import {
   ScrollView,
   Pressable,
   Image,
+  Linking,
 } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,8 +26,9 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
 import { Card, Button, Chip, DirectionTag } from '../../components/ui';
-import { useStore, Translation } from '../../store/useStore';
+import { useStore, Translation, ProductMatch } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
+import { ProductCard } from '../../components/translate/ProductCard';
 
 export default function TranslationResultScreen() {
   const insets = useSafeAreaInsets();
@@ -34,10 +36,19 @@ export default function TranslationResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { currentTranslation, savedTranslations, saveTranslation, unsaveTranslation, setTryOnOutfit } = useStore();
   const [isSaved, setIsSaved] = useState(false);
+  const [productMatches, setProductMatches] = useState<ProductMatch[]>([]);
 
   const translation = currentTranslation?.id === id
     ? currentTranslation
-    : (demoTranslations.find((t) => t.id === id) as Translation | undefined) || demoTranslations[0];
+    : (demoTranslations.find((t: any) => t.id === id) as Translation | undefined) || demoTranslations[0];
+
+  useEffect(() => {
+    // Pull product_matches that were stored alongside the translation
+    const stored = (currentTranslation as any)?.product_matches as ProductMatch[] | undefined;
+    if (stored && stored.length > 0) {
+      setProductMatches(stored);
+    }
+  }, [currentTranslation]);
 
   useEffect(() => {
     setIsSaved(savedTranslations.some((t) => t.id === translation?.id));
@@ -134,31 +145,53 @@ export default function TranslationResultScreen() {
           <Text style={styles.sectionTitle}>Your Translated Look</Text>
         </Animated.View>
 
-        {/* Product Cards */}
-        {translation.translatedItems.map((item, index) => (
-          <Animated.View
-            key={item.id}
-            entering={FadeInUp.delay(300 + index * 80).springify()}
-          >
-            <Card variant="elevated" style={styles.productCard}>
-              <View style={styles.productContent}>
-                <View style={[styles.colorSwatch, { backgroundColor: item.color }]} />
-                <View style={styles.productInfo}>
-                  <Text style={styles.productName}>{item.name}</Text>
-                  <Text style={styles.productBrand}>{item.brand}</Text>
-                  <Chip label={item.occasion} size="small" />
+        {/* 3-Tier Product Matches (from real catalogue) */}
+        {productMatches.length > 0 ? (
+          productMatches.map((match, index) => (
+            <Animated.View
+              key={match.id}
+              entering={FadeInUp.delay(280 + index * 70).springify()}
+            >
+              <ProductCard
+                product={match}
+                index={index}
+                onTryOn={() => { router.push('/tryon/setup'); }}
+              />
+            </Animated.View>
+          ))
+        ) : (
+          /* Fallback: simple translated items list */
+          translation.translatedItems.map((item: any, index: number) => (
+            <Animated.View
+              key={item.id}
+              entering={FadeInUp.delay(300 + index * 80).springify()}
+            >
+              <Card variant="elevated" style={styles.productCard}>
+                <View style={styles.productContent}>
+                  <View style={[styles.colorSwatch, { backgroundColor: item.color }]} />
+                  <View style={styles.productInfo}>
+                    <Text style={styles.productName}>{item.name}</Text>
+                    <Text style={styles.productBrand}>{item.brand}</Text>
+                    <Chip label={item.occasion} size="small" />
+                  </View>
+                  <View style={styles.productAction}>
+                    <Text style={styles.productPrice}>
+                      {typeof item.price === 'number' && item.price < 1000
+                        ? `£${item.price}`
+                        : `£${Math.round((item.price || 0) * 0.0028)}`}
+                    </Text>
+                    {item.shopUrl ? (
+                      <Pressable style={styles.shopLink} onPress={() => Linking.openURL(item.shopUrl)}>
+                        <Text style={styles.shopText}>Shop</Text>
+                        <ArrowRight size={14} color={colors.accent.primary} />
+                      </Pressable>
+                    ) : null}
+                  </View>
                 </View>
-                <View style={styles.productAction}>
-                  <Text style={styles.productPrice}>₹{item.price.toLocaleString()}</Text>
-                  <Pressable style={styles.shopLink}>
-                    <Text style={styles.shopText}>Shop</Text>
-                    <ArrowRight size={14} color={colors.accent.primary} />
-                  </Pressable>
-                </View>
-              </View>
-            </Card>
-          </Animated.View>
-        ))}
+              </Card>
+            </Animated.View>
+          ))
+        )}
       </ScrollView>
 
       {/* Action Bar */}

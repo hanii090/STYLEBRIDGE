@@ -45,7 +45,7 @@ export default function TryOnScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: 'images',
       allowsEditing: true,
       aspect: [3, 4],
       quality: 0.8,
@@ -102,7 +102,12 @@ export default function TryOnScreen() {
           <CaretLeft size={24} color={colors.text.primary} weight="bold" />
         </Pressable>
         <Text style={styles.headerTitle}>Virtual Try-On</Text>
-        <View style={styles.headerRight} />
+        <Pressable
+          style={styles.setupBtn}
+          onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/tryon/setup'); }}
+        >
+          <Sparkle size={18} color={colors.accent.primary} weight="duotone" />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -277,6 +282,14 @@ const styles = StyleSheet.create({
   },
   headerRight: {
     width: 44,
+  },
+  setupBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.accent.muted,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollView: {
     flex: 1,

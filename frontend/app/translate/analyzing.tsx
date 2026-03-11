@@ -121,18 +121,23 @@ export default function AnalyzingScreen() {
             image_base64: imageBase64,
             direction: selectedDirection,
           });
-          
+
           if (response.success && response.translation) {
-            setCurrentTranslation(response.translation);
+            // Attach product_matches to the translation object for the result screen
+            const translationWithMatches = {
+              ...response.translation,
+              product_matches: response.product_matches || [],
+            };
+            setCurrentTranslation(translationWithMatches as any);
             addRecentTranslation(response.translation);
-            
+
             setTimeout(() => {
               router.replace(`/translate/${response.translation.id}`);
             }, 500);
             return;
           }
         }
-        
+
         setTimeout(() => {
           const demoTranslation = demoTranslations[0];
           setCurrentTranslation(demoTranslation as any);
@@ -142,6 +147,7 @@ export default function AnalyzingScreen() {
         console.error('Analysis error:', error);
         setTimeout(() => {
           const demoTranslation = demoTranslations[0];
+          setCurrentTranslation(demoTranslation as any);
           router.replace(`/translate/${demoTranslation.id}`);
         }, 500);
       }

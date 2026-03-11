@@ -14,6 +14,24 @@ export const colors = {
     primary: '#B17457',        // Terracotta - primary CTA
     secondary: '#C48B6F',      // Lighter terracotta
     muted: 'rgba(177, 116, 87, 0.12)', // Background tint
+    gradient1: '#B17457',      // Gradient start (terracotta)
+    gradient2: '#8B5E3C',      // Gradient end (darker terracotta)
+  },
+
+  // ── Glass / Frosted surface tokens ──
+  glass: {
+    bg: 'rgba(250, 247, 240, 0.55)',       // Frosted cream
+    border: 'rgba(177, 116, 87, 0.18)',    // Terracotta glass border
+    borderActive: 'rgba(177, 116, 87, 0.55)', // Active/focused border
+    shimmer: 'rgba(255, 255, 255, 0.25)',  // Top-edge shimmer line
+    dark: 'rgba(74, 73, 71, 0.45)',        // Dark glass (modals)
+  },
+
+  // ── Metallic accents ──
+  metallic: {
+    gold: '#C9A96E',           // Warm gold — festive / premium
+    silver: '#B0ADAA',         // Soft silver
+    rose: '#C97B7B',           // Rose gold
   },
 
   // ── Neutral Tones ──

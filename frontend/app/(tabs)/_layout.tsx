@@ -14,6 +14,7 @@ import {
   CoatHanger,
   User,
   Plus,
+  ChatCircleDots,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -57,7 +58,7 @@ function CenterFAB() {
     }, 100);
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: 'images',
       allowsEditing: true,
       aspect: [3, 4],
       quality: 0.8,
@@ -81,10 +82,32 @@ function CenterFAB() {
   );
 }
 
+function ChatFAB() {
+  const router = useRouter();
+  const scale = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+  return (
+    <AnimatedPressable
+      style={[styles.chatFab, animatedStyle]}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        scale.value = withSpring(0.88, { damping: 15, stiffness: 200 });
+        setTimeout(() => { scale.value = withSpring(1, { damping: 15, stiffness: 200 }); }, 100);
+        router.push('/chat');
+      }}
+    >
+      <ChatCircleDots size={22} color="#FFF" weight="fill" />
+    </AnimatedPressable>
+  );
+}
+
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
 
   return (
+    <>
     <Tabs
       screenOptions={{
         headerShown: false,
@@ -145,7 +168,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="wardrobe"
         options={{
-          title: 'Wardrobe',
+          title: 'Closet',
           tabBarIcon: ({ focused, color }) => (
             <TabBarIcon icon={CoatHanger} focused={focused} color={color} />
           ),
@@ -161,10 +184,29 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    <ChatFAB />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  chatFab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 100,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.accent.secondary || colors.text.secondary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 8,
+    zIndex: 999,
+  },
   fabContainer: {
     position: 'absolute',
     top: -24,

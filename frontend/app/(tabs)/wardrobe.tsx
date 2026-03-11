@@ -1,256 +1,273 @@
-// app/(tabs)/wardrobe.tsx - Wardrobe with outfit images
-import React, { useState } from 'react';
+// app/(tabs)/wardrobe.tsx - Digital Closet with smart organisation
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   Pressable,
-  Image,
   RefreshControl,
+  Alert,
+  Dimensions,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, SlideInDown } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+  SlideInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import {
   Plus,
-  Check,
   Sparkle,
+  Lock,
+  LockOpen,
+  Heart,
 } from 'phosphor-react-native';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { Card, Chip, Button } from '../../components/ui';
+import { GlassCard, GlassChip, GlassButton, Card, Button } from '../../components/ui';
+import { WardrobeItemCard } from '../../components/wardrobe/WardrobeItemCard';
+import { AddItemFlow } from '../../components/wardrobe/AddItemFlow';
 import { useStore, WardrobeItem } from '../../store/useStore';
-import { wardrobeCategories, wardrobeItems as demoWardrobeItems } from '../../constants/demo-data';
+import { wardrobeItems as demoWardrobeItems } from '../../constants/demo-data';
 import { getMixMatchSuggestion } from '../../services/api';
+import { springs } from '../../animations/springs';
+
+const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Outerwear', 'Shoes', 'Accessories', 'Wishlist'];
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const TAB_WIDTH = (SCREEN_WIDTH - 40) / CATEGORIES.length;
 
 export default function WardrobeScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     wardrobeItems,
     selectedWardrobeItems,
     toggleWardrobeSelection,
     clearWardrobeSelection,
     addWardrobeItem,
+    toggleWishlist,
+    ownItemsOnly,
+    setOwnItemsOnly,
   } = useStore();
+
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
-  const [mixMatchResult, setMixMatchResult] = useState<{
-    suggestion: string;
-    matchScore: number;
-    occasion: string;
-  } | null>(null);
+  const [mixMatchResult, setMixMatchResult] = useState<{ suggestion: string; matchScore: number; occasion: string } | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [showAddFlow, setShowAddFlow] = useState(false);
 
-  const displayItems = wardrobeItems.length > 0 
-    ? wardrobeItems 
-    : demoWardrobeItems;
+  const tabIndicatorX = useSharedValue(0);
+  const tabIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tabIndicatorX.value }],
+  }));
 
-  const filteredItems = selectedCategory === 'All'
-    ? displayItems
-    : displayItems.filter((item) => item.category === selectedCategory);
+  const allItems: WardrobeItem[] = wardrobeItems.length > 0 ? wardrobeItems : demoWardrobeItems as WardrobeItem[];
+
+  const filteredItems = allItems.filter((item) => {
+    if (selectedCategory === 'Wishlist') return !!item.is_wishlist;
+    if (selectedCategory !== 'All' && item.category !== selectedCategory) return false;
+    if (ownItemsOnly && item.is_wishlist) return false;
+    return true;
+  });
+
+  const wishlistCount = allItems.filter((i) => i.is_wishlist).length;
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
+    setTimeout(() => setRefreshing(false), 800);
   };
 
-  const handleCategoryPress = (category: string) => {
+  const handleCategoryPress = (category: string, index: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedCategory(category);
+    tabIndicatorX.value = withSpring(index * TAB_WIDTH, springs.stiff);
   };
 
-  const handleItemPress = (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    toggleWardrobeSelection(id);
+  const handleItemLongPress = (id: string) => {
+    Alert.alert(
+      'Item Options',
+      '',
+      [
+        { text: 'Build Outfit Around This', onPress: () => router.push(`/outfits/generate?anchorId=${id}`) },
+        { text: 'Try On', onPress: () => router.push('/tryon') },
+        { text: 'Remove', style: 'destructive', onPress: () => {} },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
   };
 
   const handleGenerateOutfit = async () => {
     if (selectedWardrobeItems.length < 2) return;
-    
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsGenerating(true);
-    
     try {
-      const selectedItems = displayItems.filter((item) =>
-        selectedWardrobeItems.includes(item.id)
-      );
-      
+      const selectedItems = allItems.filter((item) => selectedWardrobeItems.includes(item.id));
       const response = await getMixMatchSuggestion({
-        wardrobe_items: selectedItems.map(item => ({
-          id: item.id,
-          name: item.name,
-          category: item.category,
-          color: item.color,
-        })),
+        wardrobe_items: selectedItems.map((item) => ({ id: item.id, name: item.name, category: item.category, color: item.color })),
       });
-      
-      setMixMatchResult({
-        suggestion: response.suggestion,
-        matchScore: response.match_score,
-        occasion: response.occasion,
-      });
-    } catch (error) {
-      setMixMatchResult({
-        suggestion: 'These pieces create a balanced, stylish look! The colors complement each other beautifully.',
-        matchScore: 82,
-        occasion: 'Smart Casual',
-      });
+      setMixMatchResult({ suggestion: response.suggestion, matchScore: response.match_score, occasion: response.occasion });
+    } catch {
+      setMixMatchResult({ suggestion: 'These pieces create a balanced, stylish look! The colours complement each other beautifully.', matchScore: 82, occasion: 'Smart Casual' });
     } finally {
       setIsGenerating(false);
     }
   };
 
+  const renderItem = useCallback(({ item }: { item: WardrobeItem }) => (
+    <WardrobeItemCard
+      item={item}
+      selected={selectedWardrobeItems.includes(item.id)}
+      onPress={toggleWardrobeSelection}
+      onLongPress={handleItemLongPress}
+      onWishlistToggle={toggleWishlist}
+    />
+  ), [selectedWardrobeItems]);
+
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: selectedWardrobeItems.length > 0 ? 280 : 120 },
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.accent.primary}
-          />
-        }
+      {/* Header */}
+      <Animated.View
+        entering={FadeInDown.delay(50).springify()}
+        style={[styles.header, { paddingTop: insets.top + 12 }]}
       >
-        {/* Header */}
-        <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.header}>
-          <View>
-            <Text style={styles.title}>My Wardrobe</Text>
-            <Text style={styles.subtitle}>{displayItems.length} items</Text>
-          </View>
-          <Pressable 
-            style={styles.addButton} 
+        <View>
+          <Text style={styles.title}>My Closet</Text>
+          <Text style={styles.subtitle}>{allItems.length} items · {wishlistCount} on wishlist</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable
+            style={[styles.iconBtn, ownItemsOnly && styles.iconBtnActive]}
             onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setOwnItemsOnly(!ownItemsOnly);
             }}
           >
-            <Plus size={20} color={colors.accent.primary} weight="bold" />
+            {ownItemsOnly
+              ? <Lock size={18} color={colors.accent.primary} weight="bold" />
+              : <LockOpen size={18} color={colors.text.tertiary} />}
           </Pressable>
-        </Animated.View>
-
-        {/* Category tabs */}
-        <Animated.View entering={FadeInDown.delay(150).springify()}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryScroll}
+          <Pressable
+            style={styles.addButton}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setShowAddFlow(true);
+            }}
           >
-            {wardrobeCategories.map((category) => (
-              <Chip
-                key={category}
-                label={category}
-                selected={selectedCategory === category}
-                onPress={() => handleCategoryPress(category)}
-                size="small"
-              />
-            ))}
-          </ScrollView>
-        </Animated.View>
+            <Plus size={20} color="#FFF" weight="bold" />
+          </Pressable>
+        </View>
+      </Animated.View>
 
-        {/* Wardrobe Grid */}
-        <View style={styles.gridContainer}>
-          {filteredItems.map((item, index) => (
-            <Animated.View
-              key={item.id}
-              entering={FadeInUp.delay(200 + index * 50).springify()}
-            >
-              <Pressable
-                style={[
-                  styles.wardrobeItem,
-                  selectedWardrobeItems.includes(item.id) && styles.wardrobeItemSelected,
-                ]}
-                onPress={() => handleItemPress(item.id)}
-              >
-                {item.image ? (
-                  <Image source={{ uri: item.image }} style={styles.itemImage} resizeMode="cover" />
-                ) : (
-                  <View style={[styles.itemImage, { backgroundColor: item.color }]} />
-                )}
-                <View style={styles.itemInfo}>
-                  <Text style={styles.itemName} numberOfLines={1}>{item.name}</Text>
-                  <Text style={styles.itemCategory}>{item.category}</Text>
-                </View>
-                {selectedWardrobeItems.includes(item.id) && (
-                  <View style={styles.checkBadge}>
-                    <Check size={12} color={colors.text.inverse} weight="bold" />
-                  </View>
-                )}
-              </Pressable>
-            </Animated.View>
+      {/* Category tabs with animated underline */}
+      <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.tabsWrapper}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsScroll}>
+          {CATEGORIES.map((cat, i) => (
+            <Pressable key={cat} style={styles.tab} onPress={() => handleCategoryPress(cat, i)}>
+              <Text style={[styles.tabLabel, selectedCategory === cat && styles.tabLabelActive]}>
+                {cat}{cat === 'Wishlist' && wishlistCount > 0 ? ` (${wishlistCount})` : ''}
+              </Text>
+            </Pressable>
           ))}
-          
-          {/* Add item placeholder */}
-          <Animated.View entering={FadeInUp.delay(200 + filteredItems.length * 50).springify()}>
-            <Pressable style={styles.addItemCard}>
-              <Plus size={24} color={colors.text.tertiary} />
+        </ScrollView>
+        <View style={styles.tabUnderlineTrack}>
+          <Animated.View style={[styles.tabUnderline, tabIndicatorStyle]} />
+        </View>
+      </Animated.View>
+
+      {/* Own-items-only notice */}
+      {ownItemsOnly && (
+        <Animated.View entering={FadeInDown.springify()} style={styles.ownItemsBanner}>
+          <Lock size={12} color={colors.accent.primary} />
+          <Text style={styles.ownItemsText}>Showing owned items only — wishlist hidden</Text>
+        </Animated.View>
+      )}
+
+      {/* Grid */}
+      {filteredItems.length === 0 ? (
+        <Animated.View entering={FadeInUp.delay(200).springify()} style={styles.emptyState}>
+          <Heart size={48} color={colors.neutral.sand} weight="thin" />
+          <Text style={styles.emptyTitle}>{selectedCategory === 'Wishlist' ? 'No wishlist items yet' : 'Your closet is empty'}</Text>
+          <Text style={styles.emptySubtitle}>Tap + to add your first item</Text>
+          <GlassButton
+            title="Add First Item"
+            onPress={() => setShowAddFlow(true)}
+            variant="primary"
+            style={styles.emptyBtn}
+            icon={<Plus size={16} color="#FFF" />}
+          />
+        </Animated.View>
+      ) : (
+        <FlashList
+          data={filteredItems}
+          renderItem={renderItem}
+          keyExtractor={(item: { id: string }) => item.id}
+          numColumns={3}
+          estimatedItemSize={130}
+          contentContainerStyle={{
+            paddingHorizontal: 12,
+            paddingBottom: selectedWardrobeItems.length > 0 ? 280 : insets.bottom + 100,
+          }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent.primary} />
+          }
+          ListFooterComponent={
+            <Pressable style={styles.addItemCard} onPress={() => setShowAddFlow(true)}>
+              <Plus size={22} color={colors.text.tertiary} />
               <Text style={styles.addItemText}>Add item</Text>
             </Pressable>
-          </Animated.View>
-        </View>
-      </ScrollView>
+          }
+          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        />
+      )}
 
       {/* Mix & Match Panel */}
       {selectedWardrobeItems.length >= 2 && (
         <Animated.View
           entering={SlideInDown.springify()}
-          style={[styles.mixMatchPanel, { paddingBottom: insets.bottom + 100 }]}
+          style={[styles.mixMatchPanel, { paddingBottom: insets.bottom + 80 }]}
         >
           <View style={styles.mixMatchHeader}>
-            <Text style={styles.mixMatchTitle}>
-              {selectedWardrobeItems.length} items selected
-            </Text>
-            <Pressable onPress={clearWardrobeSelection}>
+            <Text style={styles.mixMatchTitle}>{selectedWardrobeItems.length} items selected</Text>
+            <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); clearWardrobeSelection(); }}>
               <Text style={styles.clearText}>Clear</Text>
             </Pressable>
           </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.selectedItemsScroll}
-          >
-            {displayItems
-              .filter((item) => selectedWardrobeItems.includes(item.id))
-              .map((item) => (
-                <View key={item.id} style={styles.selectedItemThumb}>
-                  {item.image ? (
-                    <Image source={{ uri: item.image }} style={styles.thumbImage} resizeMode="cover" />
-                  ) : (
-                    <View style={[styles.thumbImage, { backgroundColor: item.color }]} />
-                  )}
-                </View>
-              ))}
-          </ScrollView>
-
-          <Button
-            title={isGenerating ? "Generating..." : "Create Outfit"}
+          <GlassButton
+            title={isGenerating ? 'Generating...' : 'Create Outfit'}
             onPress={handleGenerateOutfit}
             disabled={isGenerating}
-            fullWidth
-            icon={<Sparkle size={18} color={colors.text.inverse} weight="fill" />}
+            variant="primary"
+            icon={<Sparkle size={18} color="#FFF" weight="fill" />}
           />
-
           {mixMatchResult && (
-            <Card variant="elevated" style={styles.resultCard}>
+            <GlassCard style={styles.resultCard}>
               <Text style={styles.resultSuggestion}>{mixMatchResult.suggestion}</Text>
               <View style={styles.resultStats}>
                 <View style={styles.scoreBadge}>
                   <Text style={styles.scoreValue}>{mixMatchResult.matchScore}%</Text>
                   <Text style={styles.scoreLabel}>Match</Text>
                 </View>
-                <Chip label={mixMatchResult.occasion} size="small" selected />
+                <GlassChip label={mixMatchResult.occasion} size="small" selected />
               </View>
-            </Card>
+            </GlassCard>
           )}
         </Animated.View>
       )}
+
+      <AddItemFlow
+        visible={showAddFlow}
+        onClose={() => setShowAddFlow(false)}
+        onSave={(item) => addWardrobeItem({ ...item, id: `w_${Date.now()}` })}
+      />
     </View>
   );
 }
@@ -260,17 +277,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.primary,
   },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 20,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 20,
+    alignItems: 'flex-end',
+    paddingHorizontal: 20,
+    paddingBottom: 12,
   },
   title: {
     ...typography.displaySmall,
@@ -281,64 +293,98 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     marginTop: 4,
   },
+  headerActions: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+  },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.bg.tertiary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  iconBtnActive: {
+    backgroundColor: colors.accent.muted,
+  },
   addButton: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colors.accent.muted,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  categoryScroll: {
-    gap: 8,
-    marginBottom: 24,
-  },
-  gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  wardrobeItem: {
-    width: 105,
-    borderRadius: radius.lg,
-    backgroundColor: colors.card.bg,
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  wardrobeItemSelected: {
-    borderColor: colors.accent.primary,
-  },
-  itemImage: {
-    width: '100%',
-    height: 100,
-  },
-  itemInfo: {
-    padding: spacing.sm,
-  },
-  itemName: {
-    ...typography.bodySmall,
-    color: colors.text.primary,
-    fontWeight: '500',
-  },
-  itemCategory: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
-  checkBadge: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
     backgroundColor: colors.accent.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  tabsWrapper: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.neutral.sand,
+    marginBottom: 2,
+  },
+  tabsScroll: {
+    paddingHorizontal: 16,
+  },
+  tab: {
+    width: TAB_WIDTH,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  tabLabel: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+  },
+  tabLabelActive: {
+    color: colors.accent.primary,
+    fontWeight: '600',
+  },
+  tabUnderlineTrack: {
+    height: 2,
+    backgroundColor: 'transparent',
+  },
+  tabUnderline: {
+    height: 2,
+    width: TAB_WIDTH,
+    backgroundColor: colors.accent.primary,
+    borderRadius: 1,
+  },
+  ownItemsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 20,
+    paddingVertical: 6,
+    backgroundColor: colors.accent.muted,
+  },
+  ownItemsText: {
+    ...typography.bodySmall,
+    color: colors.accent.primary,
+  },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 40,
+  },
+  emptyTitle: {
+    ...typography.headlineMedium,
+    color: colors.text.secondary,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    ...typography.bodyMedium,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+  },
+  emptyBtn: {
+    marginTop: 8,
+    minWidth: 160,
+  },
   addItemCard: {
-    width: 105,
-    height: 140,
+    width: 108,
+    height: 130,
+    margin: 5,
     borderRadius: radius.lg,
     backgroundColor: colors.bg.tertiary,
     justifyContent: 'center',
@@ -361,6 +407,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius['2xl'],
     borderTopRightRadius: radius['2xl'],
     padding: 20,
+    gap: 12,
     borderTopWidth: 1,
     borderColor: colors.card.border,
     shadowColor: colors.text.primary,
@@ -373,7 +420,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
   },
   mixMatchTitle: {
     ...typography.headlineMedium,
@@ -383,22 +429,8 @@ const styles = StyleSheet.create({
     ...typography.labelLarge,
     color: colors.accent.primary,
   },
-  selectedItemsScroll: {
-    gap: 8,
-    marginBottom: 16,
-  },
-  selectedItemThumb: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-  },
-  thumbImage: {
-    width: '100%',
-    height: '100%',
-  },
   resultCard: {
-    marginTop: 16,
+    marginTop: 4,
   },
   resultSuggestion: {
     ...typography.bodyMedium,
