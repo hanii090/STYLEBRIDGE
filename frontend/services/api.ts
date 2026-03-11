@@ -1,36 +1,26 @@
 // services/api.ts - API service with JWT auth interceptor
-// NOTE: react-native-mmkv is intentionally NOT statically imported here.
-// It requires a native build (dev build / bare workflow) and crashes Expo Go.
-// The dynamic require() inside the try/catch below handles both cases.
 import axios, { AxiosInstance } from 'axios';
 import { Direction, Translation, WardrobeItem, ProductMatch } from '../store/useStore';
+import {
+  getAuthToken,
+  setAuthToken,
+  clearAuthToken,
+  storageGet,
+  STORAGE_KEYS,
+} from './storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:8001';
-export const TOKEN_KEY = 'auth_token';
+export const TOKEN_KEY = STORAGE_KEYS.AUTH_TOKEN;
 
-// Storage wrapper — MMKV when available (dev build), in-process Map otherwise (Expo Go)
-let _storage: { getString: (k: string) => string | null; set: (k: string, v: string) => void; delete: (k: string) => void };
-try {
-  const { MMKV } = require('react-native-mmkv');
-  const _mmkv = new MMKV({ id: 'stylebridge-storage' });
-  _storage = {
-    getString: (k: string) => _mmkv.getString(k) ?? null,
-    set: (k: string, v: string) => _mmkv.set(k, v),
-    delete: (k: string) => _mmkv.delete(k),
-  };
-} catch {
-  const _map = new Map<string, string>();
-  _storage = {
-    getString: (k: string) => _map.get(k) ?? null,
-    set: (k: string, v: string) => { _map.set(k, v); },
-    delete: (k: string) => { _map.delete(k); },
-  };
-}
-export const storage = _storage;
+export const storage = {
+  getString: storageGet,
+  set: setAuthToken,
+  delete: clearAuthToken,
+};
 
-export const getStoredToken = (): string | null => _storage.getString(TOKEN_KEY);
-export const setStoredToken = (token: string) => _storage.set(TOKEN_KEY, token);
-export const removeStoredToken = () => _storage.delete(TOKEN_KEY);
+export const getStoredToken = getAuthToken;
+export const setStoredToken = setAuthToken;
+export const removeStoredToken = clearAuthToken;
 
 const api: AxiosInstance = axios.create({
   baseURL: `${BACKEND_URL}/api`,
@@ -168,6 +158,14 @@ export const generateTryOn = async (data: GenerateTryOnRequest): Promise<Generat
   return res.data;
 };
 
+export const generateTryOnFromImage = async (data: {
+  user_photo_base64: string;
+  outfit_image_base64: string;
+}): Promise<GenerateTryOnResponse> => {
+  const res = await api.post('/tryon/generate-from-image', data);
+  return res.data;
+};
+
 // ── Wardrobe ──────────────────────────────────────────────────────────────────
 
 export const getMixMatchSuggestion = async (data: MixMatchRequest): Promise<MixMatchResponse> => {
@@ -204,7 +202,7 @@ export const getBrands = async () => {
 };
 
 export const triggerScraper = async (brands?: string[]) => {
-  const res = await api.post('/scraper/trigger', brands ? { brands } : {});
+  const res = await api.post('/scraper/trigger', brands ?? []);
   return res.data;
 };
 

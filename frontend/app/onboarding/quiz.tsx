@@ -1,0 +1,283 @@
+// app/onboarding/quiz.tsx — 3-step style quiz
+import React, { useState } from 'react';
+import {
+  View, Text, StyleSheet, Pressable, ScrollView,
+} from 'react-native';
+import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { colors } from '../../theme/colors';
+import { typography } from '../../theme/typography';
+import { radius } from '../../theme/spacing';
+import { setOnboardingQuiz } from '../../services/storage';
+import { useStore } from '../../store/useStore';
+
+const OCCASIONS = [
+  { label: 'Casual Daily', emoji: '☕' },
+  { label: 'Work / Office', emoji: '💼' },
+  { label: 'Festive / Eid', emoji: '🌙' },
+  { label: 'Wedding Guest', emoji: '💍' },
+  { label: 'Date Night', emoji: '✨' },
+  { label: 'Travel', emoji: '✈️' },
+];
+
+const AESTHETICS = [
+  { label: 'Western', emoji: '👗' },
+  { label: 'South Asian', emoji: '👘' },
+  { label: 'Fusion', emoji: '🌸' },
+  { label: 'Streetwear', emoji: '🧢' },
+  { label: 'Minimalist', emoji: '⬜' },
+  { label: 'Maximalist', emoji: '🌈' },
+];
+
+const BUDGETS = [
+  { label: 'Budget', sub: 'Under Rs. 5,000', color: '#6B9080' },
+  { label: 'Mid-range', sub: 'Rs. 5,000 – 20,000', color: '#B17457' },
+  { label: 'Premium', sub: 'Rs. 20,000+', color: '#C9A96E' },
+];
+
+const STEPS = ['Occasions', 'Your Aesthetic', 'Budget'];
+
+export default function QuizScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { setUserProfile } = useStore();
+  const [step, setStep] = useState(0);
+  const [occasions, setOccasions] = useState<string[]>([]);
+  const [aesthetics, setAesthetics] = useState<string[]>([]);
+  const [budget, setBudget] = useState('');
+
+  const toggleItem = (
+    list: string[], setList: (v: string[]) => void, item: string,
+  ) => {
+    setList(list.includes(item) ? list.filter(i => i !== item) : [...list, item]);
+  };
+
+  const canAdvance = () => {
+    if (step === 0) return occasions.length > 0;
+    if (step === 1) return aesthetics.length > 0;
+    return budget !== '';
+  };
+
+  const handleNext = () => {
+    if (step < 2) { setStep(step + 1); return; }
+    const quiz = { occasions, aesthetics, budget };
+    setOnboardingQuiz(quiz);
+    setUserProfile({
+      name: 'Style Explorer',
+      memberSince: new Date().toISOString(),
+      stylePreferences: [...aesthetics, ...occasions],
+      savedTranslations: [],
+    });
+    router.push('/onboarding/auth-choice');
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Pressable onPress={() => step > 0 ? setStep(step - 1) : router.back()} style={styles.backBtn}>
+          <Text style={styles.backText}>←</Text>
+        </Pressable>
+        <View style={styles.progressBar}>
+          {STEPS.map((_, i) => (
+            <View
+              key={i}
+              style={[styles.progressSegment, i <= step && styles.progressActive]}
+            />
+          ))}
+        </View>
+        <Text style={styles.stepLabel}>{step + 1}/{STEPS.length}</Text>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View key={step} entering={FadeInRight.duration(250)}>
+          <Text style={styles.stepTitle}>{STEPS[step]}</Text>
+          <Text style={styles.stepSub}>
+            {step === 0 && 'Where will you mostly wear your outfits?'}
+            {step === 1 && 'Which styles speak to you? Pick all that apply.'}
+            {step === 2 && 'What\'s your typical outfit budget?'}
+          </Text>
+
+          {step === 0 && (
+            <View style={styles.grid}>
+              {OCCASIONS.map(o => (
+                <Pressable
+                  key={o.label}
+                  style={[styles.chip, occasions.includes(o.label) && styles.chipActive]}
+                  onPress={() => toggleItem(occasions, setOccasions, o.label)}
+                >
+                  <Text style={styles.chipEmoji}>{o.emoji}</Text>
+                  <Text style={[styles.chipLabel, occasions.includes(o.label) && styles.chipLabelActive]}>
+                    {o.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {step === 1 && (
+            <View style={styles.grid}>
+              {AESTHETICS.map(a => (
+                <Pressable
+                  key={a.label}
+                  style={[styles.chip, aesthetics.includes(a.label) && styles.chipActive]}
+                  onPress={() => toggleItem(aesthetics, setAesthetics, a.label)}
+                >
+                  <Text style={styles.chipEmoji}>{a.emoji}</Text>
+                  <Text style={[styles.chipLabel, aesthetics.includes(a.label) && styles.chipLabelActive]}>
+                    {a.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {step === 2 && (
+            <View style={styles.budgetList}>
+              {BUDGETS.map(b => (
+                <Pressable
+                  key={b.label}
+                  style={[
+                    styles.budgetCard,
+                    budget === b.label && { borderColor: b.color, borderWidth: 2 },
+                  ]}
+                  onPress={() => setBudget(b.label)}
+                >
+                  <View style={[styles.budgetDot, { backgroundColor: b.color }]} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.budgetLabel}>{b.label}</Text>
+                    <Text style={styles.budgetSub}>{b.sub}</Text>
+                  </View>
+                  {budget === b.label && (
+                    <View style={[styles.budgetCheck, { backgroundColor: b.color }]}>
+                      <Text style={styles.budgetCheckMark}>✓</Text>
+                    </View>
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </Animated.View>
+      </ScrollView>
+
+      {/* CTA */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 24 }]}>
+        <Pressable
+          style={[styles.nextBtn, !canAdvance() && styles.nextBtnDisabled]}
+          onPress={handleNext}
+          disabled={!canAdvance()}
+        >
+          <LinearGradient
+            colors={canAdvance()
+              ? [colors.accent.gradient1, colors.accent.gradient2]
+              : ['#C9C3B5', '#B0ADAA']}
+            style={styles.nextGrad}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <Text style={styles.nextText}>
+              {step < 2 ? 'Continue' : 'See My Style'}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+        <Pressable onPress={() => router.push('/onboarding/auth-choice')} style={styles.skipBtn}>
+          <Text style={styles.skipText}>Skip quiz</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.bg.primary },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 20,
+    gap: 12,
+  },
+  backBtn: { padding: 4 },
+  backText: { fontSize: 22, color: colors.text.primary },
+  progressBar: { flex: 1, flexDirection: 'row', gap: 6 },
+  progressSegment: {
+    flex: 1,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.neutral.sand,
+  },
+  progressActive: { backgroundColor: colors.accent.primary },
+  stepLabel: { ...typography.labelSmall, color: colors.text.tertiary },
+  content: { paddingHorizontal: 20, paddingBottom: 24 },
+  stepTitle: {
+    ...typography.displaySmall,
+    color: colors.text.primary,
+    marginBottom: 8,
+    marginTop: 4,
+  },
+  stepSub: {
+    ...typography.bodyMedium,
+    color: colors.text.secondary,
+    marginBottom: 28,
+    lineHeight: 22,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.xl,
+    borderWidth: 1.5,
+    borderColor: colors.neutral.sand,
+    backgroundColor: colors.bg.secondary,
+  },
+  chipActive: {
+    borderColor: colors.accent.primary,
+    backgroundColor: colors.accent.muted,
+  },
+  chipEmoji: { fontSize: 18 },
+  chipLabel: {
+    ...typography.labelMedium,
+    color: colors.text.secondary,
+  },
+  chipLabelActive: { color: colors.accent.primary },
+  budgetList: { gap: 12 },
+  budgetCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 20,
+    borderRadius: radius.xl,
+    borderWidth: 1.5,
+    borderColor: colors.card.border,
+    backgroundColor: colors.bg.secondary,
+  },
+  budgetDot: { width: 12, height: 12, borderRadius: 6 },
+  budgetLabel: { ...typography.headlineSmall, color: colors.text.primary },
+  budgetSub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 2 },
+  budgetCheck: {
+    width: 24, height: 24, borderRadius: 12,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  budgetCheckMark: { color: '#FFF', fontSize: 13, fontWeight: '700' },
+  footer: { paddingHorizontal: 20, gap: 12 },
+  nextBtn: { borderRadius: 16, overflow: 'hidden' },
+  nextBtnDisabled: { opacity: 0.6 },
+  nextGrad: { paddingVertical: 18, alignItems: 'center', borderRadius: 16 },
+  nextText: { ...typography.labelLarge, color: '#FFF', fontSize: 16 },
+  skipBtn: { alignItems: 'center', paddingVertical: 6 },
+  skipText: { ...typography.bodyMedium, color: colors.text.tertiary },
+});

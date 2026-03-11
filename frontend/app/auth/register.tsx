@@ -20,6 +20,7 @@ import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { GlassButton, GlassInput } from '../../components/ui';
 import { register } from '../../services/api';
+import { setHasSeenOnboarding } from '../../services/storage';
 import { useStore } from '../../store/useStore';
 import { useFormStore, registerSchema } from '../../store/useFormStore';
 
@@ -54,6 +55,7 @@ export default function RegisterScreen() {
     try {
       const res = await register({ name: nameValue.trim(), email: emailValue.trim(), password: passwordValue });
       setCurrentUser(res.user);
+      setHasSeenOnboarding();
       setHasCompletedOnboarding(true);
       router.replace('/(tabs)');
     } catch (err: any) {

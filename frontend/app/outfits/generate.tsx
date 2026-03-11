@@ -80,40 +80,8 @@ export default function GenerateOutfitScreen() {
       } else {
         throw new Error('No outfit returned');
       }
-    } catch {
-      // Demo fallback
-      const demo: GeneratedOutfit = {
-        id: `outfit_${Date.now()}`,
-        occasion: selectedOccasion,
-        items: [],
-        products: [
-          {
-            id: 'p1',
-            name: 'Embroidered Lawn Suit',
-            brand: 'Khaadi',
-            price: '£35',
-            color: '#C9A96E',
-            shopUrl: 'https://khaadi.com',
-            matchTier: 'closest',
-            matchReason: 'Perfect for your selected occasion',
-          },
-          {
-            id: 'p2',
-            name: 'Silk Dupatta',
-            brand: 'Sapphire',
-            price: '£18',
-            color: '#8B1A1A',
-            shopUrl: 'https://pk.sapphireonline.pk',
-            matchTier: 'alternative',
-            matchReason: 'Complements warm tones in your palette',
-          },
-        ],
-        score: 84,
-        style_notes: `This ${selectedOccasion.toLowerCase()} look blends cultural richness with contemporary ease. The warm tones anchor the outfit while the dupatta adds a festive layer.`,
-        generated_at: new Date().toISOString(),
-      };
-      setOutfit(demo);
-      addGeneratedOutfit(demo);
+    } catch (err: any) {
+      setError(err?.message || 'Could not generate outfit. Please try again.');
     } finally {
       setIsGenerating(false);
     }

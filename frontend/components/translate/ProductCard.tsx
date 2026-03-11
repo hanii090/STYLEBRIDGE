@@ -1,6 +1,7 @@
 // components/translate/ProductCard.tsx - Three-tier product matching card
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Image, Linking } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 import Animated, {
   FadeInUp,
   useAnimatedStyle,
@@ -70,7 +71,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0, on
   const handleShop = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (product.shopUrl) {
-      Linking.openURL(product.shopUrl);
+      WebBrowser.openBrowserAsync(product.shopUrl).catch(() => {});
     }
   };
 
@@ -99,8 +100,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0, on
             {product.imageUrl ? (
               <Image source={{ uri: product.imageUrl }} style={styles.image} resizeMode="cover" />
             ) : (
-              <View style={[styles.imagePlaceholder, { backgroundColor: product.color + '30' }]}>
-                <View style={[styles.colorDot, { backgroundColor: product.color }]} />
+              <View style={[styles.imagePlaceholder, { backgroundColor: product.color + '18' }]}>
+                <Text style={[styles.brandInitial, { color: product.color }]}>
+                  {(product.brand || 'S').charAt(0).toUpperCase()}
+                </Text>
               </View>
             )}
             {product.inCloset && (
@@ -161,14 +164,16 @@ export const ProductCardCompact: React.FC<{ product: ProductMatch; onPress?: () 
       onPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
-        if (product.shopUrl) Linking.openURL(product.shopUrl);
+        if (product.shopUrl) WebBrowser.openBrowserAsync(product.shopUrl).catch(() => {});
       }}
     >
       {product.imageUrl ? (
         <Image source={{ uri: product.imageUrl }} style={styles.compactImage} resizeMode="cover" />
       ) : (
-        <View style={[styles.compactImage, { backgroundColor: product.color + '40' }]}>
-          <View style={[styles.colorDot, { backgroundColor: product.color }]} />
+        <View style={[styles.compactImage, { backgroundColor: product.color + '18' }]}>
+          <Text style={[styles.brandInitial, { color: product.color, fontSize: 20 }]}>
+            {(product.brand || 'S').charAt(0).toUpperCase()}
+          </Text>
         </View>
       )}
       <View style={styles.compactInfo}>
@@ -220,10 +225,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  colorDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  brandInitial: {
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.5,
   },
   inClosetBadge: {
     position: 'absolute',

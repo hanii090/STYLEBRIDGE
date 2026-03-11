@@ -192,9 +192,11 @@ interface AppState {
   userPhoto: string | null;
   tryOnOutfit: Translation | null;
   tryOnResult: string | null;
+  tryOnAssessment: string | null;
   setUserPhoto: (photo: string | null) => void;
   setTryOnOutfit: (outfit: Translation | null) => void;
   setTryOnResult: (result: string | null) => void;
+  setTryOnAssessment: (assessment: string | null) => void;
 
   // Image pipeline
   currentImageUri: string | null;
@@ -314,9 +316,11 @@ export const useStore = create<AppState>((set, get) => ({
   userPhoto: null,
   tryOnOutfit: null,
   tryOnResult: null,
+  tryOnAssessment: null,
   setUserPhoto: (photo) => set({ userPhoto: photo }),
   setTryOnOutfit: (outfit) => set({ tryOnOutfit: outfit }),
   setTryOnResult: (result) => set({ tryOnResult: result }),
+  setTryOnAssessment: (assessment) => set({ tryOnAssessment: assessment }),
 
   // Image pipeline
   currentImageUri: null,

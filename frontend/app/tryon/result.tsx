@@ -22,14 +22,14 @@ import {
 } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, radius } from '../../theme/spacing';
+import { radius } from '../../theme/spacing';
 import { Card, Button } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 
 export default function TryOnResultScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { tryOnResult, tryOnOutfit, setTryOnResult, setUserPhoto } = useStore();
+  const { tryOnResult, tryOnOutfit, setTryOnResult, setUserPhoto, tryOnAssessment } = useStore();
 
   const handleClose = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -56,10 +56,6 @@ export default function TryOnResultScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Decorative circles */}
-      <View style={[styles.circle, styles.circle1]} />
-      <View style={[styles.circle, styles.circle2]} />
-
       {/* Close button */}
       <Pressable
         style={[styles.closeButton, { top: insets.top + 16 }]}
@@ -103,8 +99,8 @@ export default function TryOnResultScreen() {
               <Text style={styles.assessmentTitle}>Great match!</Text>
             </View>
             <Text style={styles.assessmentText}>
-              This outfit complements your style beautifully. The colors and
-              silhouette work well with your body type.
+              {(tryOnAssessment as string | undefined) ||
+                'This outfit complements your style beautifully. The colors and silhouette work well with your look.'}
             </Text>
           </Card>
         </Animated.View>
@@ -118,19 +114,26 @@ export default function TryOnResultScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.itemsScroll}
             >
-              {tryOnOutfit.translatedItems.map((item) => (
+              {tryOnOutfit.translatedItems.map((item: any) => (
                 <Pressable key={item.id} style={styles.itemCard}>
-                  <View
-                    style={[
-                      styles.itemColorSwatch,
-                      { backgroundColor: item.color },
-                    ]}
-                  />
+                  {item.imageUrl ? (
+                    <Image
+                      source={{ uri: item.imageUrl }}
+                      style={styles.itemThumb}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={[styles.itemThumb, styles.itemThumbPlaceholder, { backgroundColor: item.color + '28' }]}>
+                      <Text style={[styles.itemInitial, { color: item.color }]}>
+                        {(item.brand || item.name || 'S').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
                   <Text style={styles.itemName} numberOfLines={1}>
                     {item.name}
                   </Text>
-                  <Text style={styles.itemPrice}>
-                    Rs {item.price.toLocaleString()}
+                  <Text style={styles.itemBrand} numberOfLines={1}>
+                    {item.brand}
                   </Text>
                 </Pressable>
               ))}
@@ -172,24 +175,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.primary,
-  },
-  circle: {
-    position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: colors.neutral.sand,
-    opacity: 0.4,
-  },
-  circle1: {
-    width: 300,
-    height: 300,
-    top: -50,
-    right: -100,
-  },
-  circle2: {
-    width: 200,
-    height: 200,
-    bottom: 200,
-    left: -80,
   },
   closeButton: {
     position: 'absolute',
@@ -287,19 +272,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.card.border,
   },
-  itemColorSwatch: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  itemThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: radius.md,
+  },
+  itemThumbPlaceholder: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  itemInitial: {
+    fontSize: 22,
+    fontWeight: '700',
   },
   itemName: {
     ...typography.bodySmall,
     color: colors.text.primary,
     textAlign: 'center',
   },
-  itemPrice: {
-    ...typography.labelLarge,
-    color: colors.accent.primary,
+  itemBrand: {
+    ...typography.labelSmall,
+    color: colors.text.tertiary,
+    textAlign: 'center',
   },
   actions: {
     gap: 12,

@@ -1,219 +1,113 @@
-// app/onboarding/index.tsx - Beautiful onboarding with outfit images
-import React, { useState, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Dimensions,
-  ScrollView,
-  Pressable,
-  Image,
-} from 'react-native';
+// app/onboarding/index.tsx — Cinematic welcome screen
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, Dimensions, Pressable } from 'react-native';
 import Animated, {
-  FadeIn,
-  FadeInUp,
   useAnimatedStyle,
   useSharedValue,
+  withTiming,
+  withDelay,
   withSpring,
-  interpolate,
-  useAnimatedScrollHandler,
-  Extrapolation,
 } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ArrowRight } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, radius } from '../../theme/spacing';
-import { Button, Chip } from '../../components/ui';
-import { useStore } from '../../store/useStore';
-import { onboardingSlides } from '../../constants/onboarding';
-import { stylePreferences, sizes } from '../../constants/demo-data';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const { width: W } = Dimensions.get('window');
 
-export default function OnboardingScreen() {
+export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const scrollRef = useRef<any>(null);
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [showQuiz, setShowQuiz] = useState(false);
-  const [selectedPreferences, setSelectedPreferences] = useState<string[]>([]);
-  const [selectedSize, setSelectedSize] = useState<string>('');
-  const { setHasCompletedOnboarding, setUserProfile } = useStore();
-  const scrollX = useSharedValue(0);
 
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      scrollX.value = event.contentOffset.x;
-    },
-  });
+  const logoScale  = useSharedValue(0.7);
+  const logoOpacity = useSharedValue(0);
+  const ring1 = useSharedValue(0.6);
+  const ring2 = useSharedValue(0.6);
+  const textOpacity = useSharedValue(0);
+  const tagOpacity  = useSharedValue(0);
+  const btnOpacity  = useSharedValue(0);
 
-  const handleScroll = (event: any) => {
-    const slideIndex = Math.round(
-      event.nativeEvent.contentOffset.x / SCREEN_WIDTH
-    );
-    setCurrentSlide(slideIndex);
-  };
+  useEffect(() => {
+    logoScale.value  = withSpring(1, { damping: 14, stiffness: 120 });
+    logoOpacity.value = withTiming(1, { duration: 700 });
+    ring1.value = withDelay(300, withSpring(1, { damping: 12, stiffness: 80 }));
+    ring2.value = withDelay(500, withSpring(1, { damping: 12, stiffness: 80 }));
+    textOpacity.value = withDelay(600, withTiming(1, { duration: 500 }));
+    tagOpacity.value  = withDelay(900, withTiming(1, { duration: 500 }));
+    btnOpacity.value  = withDelay(1200, withTiming(1, { duration: 400 }));
+  }, []);
 
-  const handleNext = () => {
-    if (currentSlide < onboardingSlides.length - 1) {
-      scrollRef.current?.scrollTo({
-        x: (currentSlide + 1) * SCREEN_WIDTH,
-        animated: true,
-      });
-    } else {
-      setShowQuiz(true);
-    }
-  };
-
-  const handleSkip = () => {
-    setShowQuiz(true);
-  };
-
-  const handleComplete = () => {
-    setUserProfile({
-      name: 'Style Explorer',
-      memberSince: new Date().toISOString(),
-      stylePreferences: selectedPreferences,
-      size: selectedSize,
-      savedTranslations: [],
-    });
-    setHasCompletedOnboarding(true);
-    router.replace('/(tabs)');
-  };
-
-  const togglePreference = (pref: string) => {
-    setSelectedPreferences((prev) =>
-      prev.includes(pref)
-        ? prev.filter((p) => p !== pref)
-        : [...prev, pref]
-    );
-  };
-
-  if (showQuiz) {
-    return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
-        <Animated.View 
-          entering={FadeInUp.delay(100).springify()}
-          style={styles.quizContainer}
-        >
-          <Text style={styles.quizTitle}>What brings you here?</Text>
-          <Text style={styles.quizSubtitle}>Select all that apply</Text>
-          
-          <View style={styles.preferencesContainer}>
-            {stylePreferences.map((pref, index) => (
-              <Animated.View
-                key={pref}
-                entering={FadeInUp.delay(150 + index * 50).springify()}
-              >
-                <Chip
-                  label={pref}
-                  selected={selectedPreferences.includes(pref)}
-                  onPress={() => togglePreference(pref)}
-                  style={styles.preferenceChip}
-                />
-              </Animated.View>
-            ))}
-          </View>
-          
-          <Animated.View entering={FadeInUp.delay(500).springify()}>
-            <Text style={styles.sizeLabel}>Your size (optional)</Text>
-            <View style={styles.sizesContainer}>
-              {sizes.map((size) => (
-                <Chip
-                  key={size}
-                  label={size}
-                  selected={selectedSize === size}
-                  onPress={() => setSelectedSize(size)}
-                  size="small"
-                />
-              ))}
-            </View>
-          </Animated.View>
-        </Animated.View>
-        
-        <Animated.View 
-          entering={FadeInUp.delay(600).springify()}
-          style={[styles.bottomContainer, { paddingBottom: insets.bottom + 20 }]}
-        >
-          <Button
-            title="Get Started"
-            onPress={handleComplete}
-            fullWidth
-            icon={<ArrowRight size={18} color={colors.text.inverse} weight="bold" />}
-          />
-        </Animated.View>
-      </View>
-    );
-  }
+  const logoStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: logoScale.value }],
+    opacity: logoOpacity.value,
+  }));
+  const ring1Style = useAnimatedStyle(() => ({
+    transform: [{ scale: ring1.value }],
+    opacity: ring1.value * 0.15,
+  }));
+  const ring2Style = useAnimatedStyle(() => ({
+    transform: [{ scale: ring2.value }],
+    opacity: ring2.value * 0.08,
+  }));
+  const textStyle  = useAnimatedStyle(() => ({ opacity: textOpacity.value }));
+  const tagStyle   = useAnimatedStyle(() => ({ opacity: tagOpacity.value }));
+  const btnStyle   = useAnimatedStyle(() => ({ opacity: btnOpacity.value }));
 
   return (
-    <View style={styles.container}>
-      {/* Skip button */}
-      <Pressable 
-        style={[styles.skipButton, { top: insets.top + 16 }]} 
-        onPress={handleSkip}
-      >
-        <Text style={styles.skipText}>Skip</Text>
-      </Pressable>
-      
-      {/* Slides */}
-      <Animated.ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={scrollHandler}
-        onMomentumScrollEnd={handleScroll}
-        scrollEventThrottle={16}
-        style={styles.slidesContainer}
-      >
-        {onboardingSlides.map((slide, index) => (
-          <View key={slide.id} style={styles.slide}>
-            {/* Large outfit image */}
-            <View style={styles.imageContainer}>
-              <Image
-                source={{ uri: slide.image }}
-                style={styles.slideImage}
-                resizeMode="cover"
-              />
-              <View style={[styles.imageOverlay, { backgroundColor: slide.accent + '20' }]} />
-            </View>
-            
-            {/* Content card at bottom */}
-            <View style={[styles.contentCard, { paddingBottom: insets.bottom + 100 }]}>
-              <View style={[styles.accentDot, { backgroundColor: slide.accent }]} />
-              <Text style={styles.slideTitle}>{slide.title}</Text>
-              <Text style={styles.slideSubtitle}>{slide.subtitle}</Text>
-            </View>
-          </View>
-        ))}
-      </Animated.ScrollView>
-      
-      {/* Bottom controls */}
-      <View style={[styles.controlsContainer, { paddingBottom: insets.bottom + 20 }]}>
-        {/* Dots indicator */}
-        <View style={styles.dotsContainer}>
-          {onboardingSlides.map((_, index) => (
-            <View
-              key={index}
-              style={[
-                styles.dot,
-                currentSlide === index && styles.dotActive,
-              ]}
-            />
-          ))}
-        </View>
-        
-        {/* Next button */}
-        <Button
-          title={currentSlide === onboardingSlides.length - 1 ? "Continue" : "Next"}
-          onPress={handleNext}
-          fullWidth
-          icon={<ArrowRight size={18} color={colors.text.inverse} weight="bold" />}
-        />
-      </View>
+    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+      {/* Decorative rings */}
+      <Animated.View style={[styles.ring, styles.ring2, ring2Style]} />
+      <Animated.View style={[styles.ring, styles.ring1, ring1Style]} />
+
+      {/* Logo mark */}
+      <Animated.View style={[styles.logoWrap, logoStyle]}>
+        <LinearGradient
+          colors={[colors.accent.gradient1, colors.accent.gradient2]}
+          style={styles.logoGrad}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <Text style={styles.logoLetters}>SB</Text>
+        </LinearGradient>
+      </Animated.View>
+
+      {/* Brand name */}
+      <Animated.View style={[styles.textBlock, textStyle]}>
+        <Text style={styles.brandName}>STYLE BRIDGE</Text>
+      </Animated.View>
+
+      {/* Tagline */}
+      <Animated.View style={tagStyle}>
+        <Text style={styles.tagline}>Where cultures meet,{`\n`}style translates.</Text>
+      </Animated.View>
+
+      {/* Decorative divider */}
+      <View style={styles.divider} />
+
+      {/* CTA */}
+      <Animated.View style={[styles.btnWrap, btnStyle]}>
+        <Pressable
+          style={styles.ctaBtn}
+          onPress={() => router.push('/onboarding/slides')}
+        >
+          <LinearGradient
+            colors={[colors.accent.gradient1, colors.accent.gradient2]}
+            style={styles.ctaGrad}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <Text style={styles.ctaText}>Discover Your Style</Text>
+          </LinearGradient>
+        </Pressable>
+
+        <Pressable
+          style={styles.skipBtn}
+          onPress={() => router.push('/onboarding/auth-choice')}
+        >
+          <Text style={styles.skipText}>I already have an account</Text>
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -222,119 +116,81 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.primary,
-  },
-  skipButton: {
-    position: 'absolute',
-    right: 20,
-    zIndex: 10,
-    padding: 8,
-  },
-  skipText: {
-    ...typography.labelLarge,
-    color: colors.text.secondary,
-  },
-  slidesContainer: {
-    flex: 1,
-  },
-  slide: {
-    width: SCREEN_WIDTH,
-    flex: 1,
-  },
-  imageContainer: {
-    height: SCREEN_HEIGHT * 0.55,
-    overflow: 'hidden',
-  },
-  slideImage: {
-    width: '100%',
-    height: '100%',
-  },
-  imageOverlay: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  contentCard: {
-    flex: 1,
-    backgroundColor: colors.bg.primary,
-    marginTop: -40,
-    borderTopLeftRadius: radius['3xl'],
-    borderTopRightRadius: radius['3xl'],
-    paddingHorizontal: 32,
-    paddingTop: 32,
-  },
-  accentDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginBottom: 16,
-  },
-  slideTitle: {
-    ...typography.displayMedium,
-    color: colors.text.primary,
-    marginBottom: 12,
-  },
-  slideSubtitle: {
-    ...typography.bodyLarge,
-    color: colors.text.secondary,
-    lineHeight: 26,
-  },
-  controlsContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
-    backgroundColor: colors.bg.primary,
-  },
-  dotsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
-    gap: 8,
+    justifyContent: 'center',
+    gap: 16,
   },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.neutral.sand,
-  },
-  dotActive: {
-    width: 24,
+  ring: {
+    position: 'absolute',
+    borderRadius: 999,
     backgroundColor: colors.accent.primary,
   },
-  quizContainer: {
-    flex: 1,
-    paddingTop: 60,
-    paddingHorizontal: 20,
+  ring1: { width: W * 1.1, height: W * 1.1 },
+  ring2: { width: W * 1.6, height: W * 1.6 },
+  logoWrap: { marginBottom: 8 },
+  logoGrad: {
+    width: 96,
+    height: 96,
+    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 12,
   },
-  quizTitle: {
+  logoLetters: {
+    fontSize: 40,
+    fontWeight: '700',
+    color: '#FFF',
+    letterSpacing: 1,
+  },
+  textBlock: { alignItems: 'center' },
+  brandName: {
+    ...typography.labelMedium,
+    fontSize: 13,
+    letterSpacing: 6,
+    color: colors.text.secondary,
+    textTransform: 'uppercase',
+  },
+  tagline: {
     ...typography.displaySmall,
     color: colors.text.primary,
-    marginBottom: 8,
+    textAlign: 'center',
+    lineHeight: 36,
+    paddingHorizontal: 32,
   },
-  quizSubtitle: {
+  divider: {
+    width: 40,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: colors.accent.primary,
+    opacity: 0.4,
+    marginVertical: 8,
+  },
+  btnWrap: {
+    alignItems: 'center',
+    gap: 16,
+    width: '100%',
+    paddingHorizontal: 24,
+    marginTop: 8,
+  },
+  ctaBtn: { width: '100%', borderRadius: 16, overflow: 'hidden' },
+  ctaGrad: {
+    paddingVertical: 18,
+    alignItems: 'center',
+    borderRadius: 16,
+  },
+  ctaText: {
+    ...typography.labelLarge,
+    color: '#FFF',
+    fontSize: 16,
+    letterSpacing: 0.3,
+  },
+  skipBtn: { paddingVertical: 8 },
+  skipText: {
     ...typography.bodyMedium,
     color: colors.text.secondary,
-    marginBottom: 32,
-  },
-  preferencesContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 40,
-  },
-  preferenceChip: {
-    marginBottom: 4,
-  },
-  sizeLabel: {
-    ...typography.labelMedium,
-    color: colors.text.tertiary,
-    marginBottom: 16,
-  },
-  sizesContainer: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  bottomContainer: {
-    paddingHorizontal: 20,
   },
 });

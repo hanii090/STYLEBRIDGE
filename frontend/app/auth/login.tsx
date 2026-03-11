@@ -19,7 +19,8 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { GlassButton, GlassInput } from '../../components/ui';
-import { login } from '../../services/api';
+import { login, getMe } from '../../services/api';
+import { setHasSeenOnboarding } from '../../services/storage';
 import { useStore } from '../../store/useStore';
 import { useFormStore, loginSchema } from '../../store/useFormStore';
 
@@ -52,6 +53,7 @@ export default function LoginScreen() {
     try {
       const res = await login({ email: emailValue.trim(), password: passwordValue });
       setCurrentUser(res.user);
+      setHasSeenOnboarding();
       setHasCompletedOnboarding(true);
       router.replace('/(tabs)');
     } catch (err: any) {

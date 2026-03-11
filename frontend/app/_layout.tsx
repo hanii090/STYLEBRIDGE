@@ -1,6 +1,6 @@
 // app/_layout.tsx - Root layout with auth guard + custom fonts
 import React, { useEffect, useCallback } from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet, View } from 'react-native';
@@ -22,25 +22,22 @@ import {
   DMSans_700Bold,
 } from '@expo-google-fonts/dm-sans';
 import { colors } from '../theme/colors';
-import { getStoredToken, getMe } from '../services/api';
+import { getMe } from '../services/api';
+import { getAuthToken } from '../services/storage';
 import { useStore } from '../store/useStore';
 
 SplashScreen.preventAutoHideAsync();
 
 function AuthGuard() {
-  const router = useRouter();
-  const segments = useSegments();
-  const { setCurrentUser, isAuthenticated, currentUser } = useStore();
+  const { setCurrentUser } = useStore();
 
   useEffect(() => {
     const checkAuth = async () => {
-      const token = getStoredToken();
+      const token = getAuthToken();
       if (!token) return;
       try {
         const res = await getMe();
-        if (res.user) {
-          setCurrentUser(res.user);
-        }
+        if (res.user) setCurrentUser(res.user);
       } catch {
         // Token expired / invalid — leave as guest
       }
@@ -87,7 +84,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="index" />
-          <Stack.Screen name="onboarding/index" />
+          <Stack.Screen name="onboarding" />
           <Stack.Screen name="auth/login" options={{ animation: 'fade' }} />
           <Stack.Screen name="auth/register" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="(tabs)" />

@@ -27,7 +27,7 @@ import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
 import { Card, Button, Chip, DirectionTag } from '../../components/ui';
 import { useStore, Translation, ProductMatch } from '../../store/useStore';
-import { demoTranslations } from '../../constants/demo-data';
+import { saveTranslation as saveTranslationAPI } from '../../services/api';
 import { ProductCard } from '../../components/translate/ProductCard';
 
 export default function TranslationResultScreen() {
@@ -38,9 +38,7 @@ export default function TranslationResultScreen() {
   const [isSaved, setIsSaved] = useState(false);
   const [productMatches, setProductMatches] = useState<ProductMatch[]>([]);
 
-  const translation = currentTranslation?.id === id
-    ? currentTranslation
-    : (demoTranslations.find((t: any) => t.id === id) as Translation | undefined) || demoTranslations[0];
+  const translation = currentTranslation?.id === id ? currentTranslation : null;
 
   useEffect(() => {
     // Pull product_matches that were stored alongside the translation
@@ -59,14 +57,17 @@ export default function TranslationResultScreen() {
     router.back();
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (!translation) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (isSaved) {
       unsaveTranslation(translation.id);
+      setIsSaved(false);
     } else {
       saveTranslation(translation as Translation);
+      setIsSaved(true);
+      try { await saveTranslationAPI(translation as Translation); } catch { /* silent — local already saved */ }
     }
-    setIsSaved(!isSaved);
   };
 
   const handleTryOn = () => {
@@ -77,8 +78,11 @@ export default function TranslationResultScreen() {
 
   if (!translation) {
     return (
-      <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top, justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={styles.errorText}>Translation not found</Text>
+        <Pressable onPress={() => router.back()} style={{ marginTop: 16 }}>
+          <Text style={{ color: colors.accent.primary, ...typography.labelLarge }}>Go Back</Text>
+        </Pressable>
       </View>
     );
   }
@@ -176,9 +180,9 @@ export default function TranslationResultScreen() {
                   </View>
                   <View style={styles.productAction}>
                     <Text style={styles.productPrice}>
-                      {typeof item.price === 'number' && item.price < 1000
-                        ? `£${item.price}`
-                        : `£${Math.round((item.price || 0) * 0.0028)}`}
+                      {typeof item.price === 'string' && item.price.startsWith('Rs')
+                        ? item.price
+                        : `Rs. ${Math.round(typeof item.price === 'number' ? item.price : parseFloat(String(item.price || 0))).toLocaleString()}`}
                     </Text>
                     {item.shopUrl ? (
                       <Pressable style={styles.shopLink} onPress={() => Linking.openURL(item.shopUrl)}>

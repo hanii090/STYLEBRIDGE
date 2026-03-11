@@ -15,22 +15,18 @@ import Animated, { FadeInDown, FadeInRight, FadeIn } from 'react-native-reanimat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { BlurView } from 'expo-blur';
 import {
   Camera,
   GalleryIcon,
   ArrowRight,
-  Sparkle,
   Shuffle,
-  CloseIcon,
 } from '../../icons';
 import { pickFromGallery, pickFromCamera, isImageError } from '../../services/imageUtils';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, radius } from '../../theme/spacing';
-import { Card, Chip, OutfitCard, Button, OutfitCardSkeleton } from '../../components/ui';
+import { radius } from '../../theme/spacing';
+import { Chip, OutfitCard, OutfitCardSkeleton } from '../../components/ui';
 import { useStore, Direction } from '../../store/useStore';
-import { demoTranslations, trendingLooks } from '../../constants/demo-data';
 import { getRecentTranslations } from '../../services/api';
 
 export default function HomeScreen() {
@@ -105,9 +101,7 @@ export default function HomeScreen() {
 
   const displayTranslations = apiTranslations.length > 0
     ? apiTranslations
-    : recentTranslations.length > 0
-    ? recentTranslations
-    : demoTranslations;
+    : recentTranslations;
 
   const greetingName = currentUser?.name?.split(' ')[0] || '';
 
@@ -266,14 +260,19 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recentScroll}
           >
-            {loadingRecent && apiTranslations.length === 0 ? (
+            {loadingRecent ? (
               [1, 2, 3].map((i) => (
                 <Animated.View key={i} entering={FadeInRight.delay(450 + i * 80).springify()}>
                   <OutfitCardSkeleton />
                 </Animated.View>
               ))
+            ) : displayTranslations.length === 0 ? (
+              <Animated.View entering={FadeInRight.springify()} style={styles.emptyRecent}>
+                <Text style={styles.emptyRecentText}>No translations yet.</Text>
+                <Text style={styles.emptyRecentSub}>Upload an outfit photo to get started!</Text>
+              </Animated.View>
             ) : (
-              displayTranslations.slice(0, 4).map((item, index) => (
+              displayTranslations.slice(0, 4).map((item: any, index: number) => (
                 <Animated.View
                   key={item.id}
                   entering={FadeInRight.delay(450 + index * 80).springify()}
@@ -281,11 +280,9 @@ export default function HomeScreen() {
                   <OutfitCard
                     id={item.id}
                     title={item.title}
-                    image={item.sourceImage}
+                    image={item.sourceImage || ''}
                     direction={item.direction}
-                    onPress={() => {
-                      router.push(`/translate/${item.id}`);
-                    }}
+                    onPress={() => { router.push(`/translate/${item.id}`); }}
                     size="medium"
                   />
                 </Animated.View>
@@ -294,37 +291,6 @@ export default function HomeScreen() {
           </ScrollView>
         </Animated.View>
 
-        {/* Trending */}
-        <Animated.View entering={FadeInDown.delay(600).springify()}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Trending This Week</Text>
-              <Sparkle size={16} color={colors.accent.primary} weight="fill" />
-            </View>
-          </View>
-
-          <View style={styles.trendingGrid}>
-            {trendingLooks.slice(0, 2).map((item, index) => (
-              <Animated.View
-                key={item.id}
-                entering={FadeInDown.delay(650 + index * 100).springify()}
-                style={styles.trendingItem}
-              >
-                <OutfitCard
-                  id={item.id}
-                  title={item.title}
-                  image={item.image}
-                  direction={item.direction}
-                  likes={item.likes}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  }}
-                  size="large"
-                />
-              </Animated.View>
-            ))}
-          </View>
-        </Animated.View>
       </ScrollView>
     </View>
   );
@@ -480,12 +446,18 @@ const styles = StyleSheet.create({
     paddingRight: 20,
     marginBottom: 32,
   },
-  trendingGrid: {
-    flexDirection: 'row',
-    gap: 12,
+  emptyRecent: {
+    paddingVertical: 24,
+    paddingHorizontal: 8,
+    gap: 4,
   },
-  trendingItem: {
-    flex: 1,
+  emptyRecentText: {
+    ...typography.headlineSmall,
+    color: colors.text.secondary,
+  },
+  emptyRecentSub: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
   },
   dailyBanner: {
     backgroundColor: colors.metallic.gold + '18',

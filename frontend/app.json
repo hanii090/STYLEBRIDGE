@@ -6,25 +6,31 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "stylebridge",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
+      "bundleIdentifier": "com.stylebridge.app",
+      "buildNumber": "1",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "Select outfit photos to translate styles",
-        "NSCameraUsageDescription": "Capture outfit photos for style translation"
+        "NSPhotoLibraryUsageDescription": "StyleBridge uses your photos to translate and style outfits.",
+        "NSCameraUsageDescription": "StyleBridge uses your camera to capture outfit photos for style translation.",
+        "NSPhotoLibraryAddUsageDescription": "StyleBridge saves your styled outfit images to your photo library."
       }
     },
     "android": {
+      "package": "com.stylebridge.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#0A0A0F"
+        "backgroundColor": "#F5F0E8"
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.CAMERA"
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -40,17 +46,25 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#0A0A0F"
+          "backgroundColor": "#F5F0E8"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Access photos to translate outfit styles",
-          "cameraPermission": "Capture photos for style translation"
+          "photosPermission": "StyleBridge uses your photos to translate outfit styles.",
+          "cameraPermission": "StyleBridge uses your camera to capture outfit photos."
         }
+      ],
+      [
+        "expo-web-browser"
       ]
     ],
+    "extra": {
+      "eas": {
+        "projectId": "your-eas-project-id-here"
+      }
+    },
     "experiments": {
       "typedRoutes": true
     }

@@ -1,6 +1,6 @@
-// app/index.tsx - Splash screen with warm design
+// app/index.tsx - Splash screen with MMKV-based routing
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -11,21 +11,23 @@ import Animated, {
 import { useRouter } from 'expo-router';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
+import { getHasSeenOnboarding, getAuthToken } from '../services/storage';
+import { getMe } from '../services/api';
 import { useStore } from '../store/useStore';
 
 export default function SplashScreen() {
   const router = useRouter();
-  const { hasCompletedOnboarding } = useStore();
-  
+  const { setCurrentUser } = useStore();
+
   const logoScale = useSharedValue(0.9);
   const logoOpacity = useSharedValue(0);
   const textOpacity = useSharedValue(0);
-  
+
   const logoAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: logoScale.value }],
     opacity: logoOpacity.value,
   }));
-  
+
   const textAnimatedStyle = useAnimatedStyle(() => ({
     opacity: textOpacity.value,
   }));
@@ -35,16 +37,34 @@ export default function SplashScreen() {
     logoOpacity.value = withTiming(1, { duration: 600 });
     textOpacity.value = withDelay(400, withTiming(1, { duration: 400 }));
 
-    const timer = setTimeout(() => {
-      if (hasCompletedOnboarding) {
-        router.replace('/(tabs)');
-      } else {
-        router.replace('/auth/login');
-      }
-    }, 2000);
+    const decide = async () => {
+      const hasSeenOnboarding = getHasSeenOnboarding();
+      const token = getAuthToken();
 
+      if (!hasSeenOnboarding) {
+        router.replace('/onboarding' as any);
+        return;
+      }
+
+      if (token) {
+        try {
+          const res = await getMe();
+          if (res.user) {
+            setCurrentUser(res.user);
+            router.replace('/(tabs)');
+            return;
+          }
+        } catch {
+          // Token expired/invalid — fall through to auth-choice
+        }
+      }
+
+      router.replace('/onboarding/auth-choice' as any);
+    };
+
+    const timer = setTimeout(decide, 1800);
     return () => clearTimeout(timer);
-  }, [hasCompletedOnboarding]);
+  }, []);
 
   return (
     <View style={styles.container}>
