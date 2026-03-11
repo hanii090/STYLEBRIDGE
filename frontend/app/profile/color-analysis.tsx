@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Camera, Sparkle, SunHorizon, Moon, Leaf } from 'phosphor-react-native';
+import { ArrowLeft, Camera, Sparkle, SunHorizon, Moon, Leaf } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';

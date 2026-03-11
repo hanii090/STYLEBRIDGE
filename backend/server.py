@@ -18,9 +18,11 @@ import math
 import httpx
 from passlib.context import CryptContext
 from jose import JWTError, jwt
-# Thin LLM wrapper using httpx — replaces emergentintegrations
+# Thin LLM wrapper using httpx — direct Gemini REST, no third-party SDK
 class _LlmClient:
-    """Minimal async client for Gemini via REST (falls back to mock on network error)."""
+    """Async Gemini REST client with retry + model fallback."""
+    MODELS = ["gemini-2.5-flash", "gemini-1.5-flash"]
+
     def __init__(self, api_key: str, system_message: str):
         self._key = api_key
         self._system = system_message
@@ -36,13 +38,28 @@ class _LlmClient:
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"responseMimeType": "text/plain"}
         }
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={self._key}"
-        async with httpx.AsyncClient(timeout=60) as c:
-            r = await c.post(url, json=payload)
-            r.raise_for_status()
-            candidates = r.json().get("candidates", [])
-            if candidates:
-                return candidates[0]["content"]["parts"][0].get("text", "{}")
+        last_err: Exception | None = None
+        for model in self.MODELS:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self._key}"
+            for attempt in range(3):
+                try:
+                    async with httpx.AsyncClient(timeout=90) as c:
+                        r = await c.post(url, json=payload)
+                        r.raise_for_status()
+                        candidates = r.json().get("candidates", [])
+                        if candidates:
+                            return candidates[0]["content"]["parts"][0].get("text", "{}")
+                        return '{}'
+                except (httpx.HTTPStatusError, httpx.TimeoutException) as e:
+                    last_err = e
+                    if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (400, 401, 403):
+                        break  # unrecoverable for this model
+                    wait = 2 ** attempt
+                    await asyncio.sleep(wait)
+                except Exception as e:
+                    last_err = e
+                    break
+        logging.warning(f"_LlmClient: all models failed — {last_err}")
         return '{}'
 
 ROOT_DIR = Path(__file__).parent
@@ -72,8 +89,8 @@ except Exception:
         db = client[db_name]
         logging.error("MongoDB unavailable and mongomock not installed; DB calls will fail")
 
-# Get LLM key
-EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
+# Get Gemini API key
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
 # JWT / Auth config
 JWT_SECRET = os.environ.get('JWT_SECRET', 'stylebridge-super-secret-key-change-in-production')
@@ -339,6 +356,10 @@ async def find_product_matches(
         query["occasion_tags"] = {"$in": [occasion.lower()]}
     products = await db.products.find(query).to_list(200)
     if not products:
+        # Fallback: drop occasion filter and search category only
+        query_no_occasion = {k: v for k, v in query.items() if k != "occasion_tags"}
+        products = await db.products.find(query_no_occasion).to_list(200)
+    if not products:
         return []
     # Score by colour distance
     scored = []
@@ -455,7 +476,7 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
     Use lowercase for type and occasion. occasion must be one of: casual, work, festive, wedding, travel, date_night."""
     
     try:
-        llm = _LlmClient(api_key=EMERGENT_LLM_KEY, system_message=system_message)
+        llm = _LlmClient(api_key=GEMINI_API_KEY, system_message=system_message)
         response = await llm.ask(
             text="Analyze this outfit and provide the translated look recommendations in the JSON format specified.",
             image_base64=image_base64
@@ -492,7 +513,7 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
             title=data.get('title', 'Translated Look'),
             direction=direction,
             vibes=data.get('vibes', ['Stylish']),
-            sourceImage=image_base64[:100] + '...',
+            sourceImage=f"data:image/jpeg;base64,{image_base64}",
             translatedItems=translated_items,
             culturalContext=data.get('culturalContext', 'A beautiful cross-cultural translation.'),
             createdAt=datetime.utcnow().isoformat()
@@ -507,7 +528,7 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
             title="Classic Style Translation",
             direction=direction,
             vibes=["Elegant", "Timeless", "Versatile"],
-            sourceImage=image_base64[:100] + '...',
+            sourceImage=f"data:image/jpeg;base64,{image_base64}",
             translatedItems=[
                 TranslatedItem(
                     id=str(uuid.uuid4()),
@@ -538,7 +559,7 @@ async def generate_tryon_image(user_photo_base64: str, outfit_description: str) 
     try:
         # Try-on image generation is not yet available via REST — return a descriptive assessment
         llm = _LlmClient(
-            api_key=EMERGENT_LLM_KEY,
+            api_key=GEMINI_API_KEY,
             system_message="You are a fashion stylist. Describe how an outfit looks on a person."
         )
         assessment = await llm.ask(
@@ -561,7 +582,20 @@ async def root():
 
 @api_router.get("/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.utcnow().isoformat()}
+    db_ok = False
+    try:
+        await db.command("ping")
+        db_ok = True
+    except Exception:
+        pass
+    gemini_ok = bool(GEMINI_API_KEY and len(GEMINI_API_KEY) > 10)
+    return {
+        "status": "healthy" if db_ok else "degraded",
+        "timestamp": datetime.utcnow().isoformat(),
+        "db": "connected" if db_ok else "unavailable",
+        "gemini_key": "configured" if gemini_ok else "missing",
+        "mock_db": _use_mock,
+    }
 
 # ==================== Auth Routes ====================
 
@@ -695,7 +729,7 @@ async def mix_match_wardrobe(request: MixMatchRequest):
         items_desc = ", ".join([f"{item.name} ({item.category}, {item.color})" for item in request.wardrobe_items])
         
         llm = _LlmClient(
-            api_key=EMERGENT_LLM_KEY,
+            api_key=GEMINI_API_KEY,
             system_message="""You are a fashion stylist AI. Analyze wardrobe items and suggest how to combine them into an outfit.
             Respond in JSON format:
             {
@@ -814,7 +848,7 @@ async def extract_wardrobe_metadata(request: WardrobeMetadataRequest):
     """AI extracts garment metadata from photo for AddItemFlow"""
     try:
         llm = _LlmClient(
-            api_key=EMERGENT_LLM_KEY,
+            api_key=GEMINI_API_KEY,
             system_message="""You are a garment recognition AI. Analyse the clothing item in the image and return JSON metadata.
             Respond ONLY in this JSON format:
             {
@@ -881,7 +915,7 @@ async def generate_outfit(request: GenerateOutfitRequest):
             wardrobe_desc = f"User owns: {', '.join(pieces)}."
 
         llm = _LlmClient(
-            api_key=EMERGENT_LLM_KEY,
+            api_key=GEMINI_API_KEY,
             system_message="""You are a Pakistani/South Asian fashion stylist AI. Generate complete outfit recommendations.
             Always include pieces from Pakistani brands: Khaadi, Sapphire, Gul Ahmed, Sana Safinaz, Maria B, Alkaram, Limelight, Outfitters, Bonanza Satrangi.
             Respond ONLY in JSON:
@@ -958,7 +992,7 @@ async def chat_message(request: ChatMessageRequest):
     """Process a style AI chat message"""
     try:
         llm = _LlmClient(
-            api_key=EMERGENT_LLM_KEY,
+            api_key=GEMINI_API_KEY,
             system_message="""You are StyleAI, a friendly fashion assistant specialising in Pakistani and South Asian fashion.
             You help users discover outfits, find products from brands like Khaadi, Sapphire, Gul Ahmed, Sana Safinaz, Maria B, Alkaram, and suggest styling ideas.
             If the user shares a photo, describe what you see and suggest matching pieces.
@@ -1007,7 +1041,7 @@ async def analyze_color_profile(request: ColorAnalysisRequest):
     """Analyse skin tone from selfie and return personal colour season"""
     try:
         llm = _LlmClient(
-            api_key=EMERGENT_LLM_KEY,
+            api_key=GEMINI_API_KEY,
             system_message="""You are a personal colour analysis expert. Analyse the person's selfie and determine:
             - Skin undertone (warm, cool, or neutral)
             - Colour season (Spring, Summer, Autumn, Winter)

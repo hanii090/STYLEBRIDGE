@@ -196,6 +196,10 @@ interface AppState {
   setTryOnOutfit: (outfit: Translation | null) => void;
   setTryOnResult: (result: string | null) => void;
 
+  // Image pipeline
+  currentImageUri: string | null;
+  setCurrentImageUri: (uri: string | null) => void;
+
   // Chat
   chatMessages: ChatMessage[];
   addChatMessage: (msg: ChatMessage) => void;
@@ -313,6 +317,10 @@ export const useStore = create<AppState>((set, get) => ({
   setUserPhoto: (photo) => set({ userPhoto: photo }),
   setTryOnOutfit: (outfit) => set({ tryOnOutfit: outfit }),
   setTryOnResult: (result) => set({ tryOnResult: result }),
+
+  // Image pipeline
+  currentImageUri: null,
+  setCurrentImageUri: (uri) => set({ currentImageUri: uri }),
 
   // Chat
   chatMessages: [],

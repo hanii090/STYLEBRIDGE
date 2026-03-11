@@ -23,12 +23,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import {
   Camera,
-  Image as ImageIcon,
+  GalleryIcon as ImageIcon,
   X,
   Check,
   Sparkle,
   Tag,
-} from 'phosphor-react-native';
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';

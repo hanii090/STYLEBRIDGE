@@ -18,10 +18,10 @@ import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Camera,
-  Image as ImageIcon,
-  PaperPlaneTilt,
+  GalleryIcon as ImageIcon,
+  SendIcon as PaperPlaneTilt,
   Sparkle,
-} from 'phosphor-react-native';
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';
@@ -46,7 +46,7 @@ export default function ChatScreen() {
   const [inputText, setInputText] = useState('');
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const listRef = useRef<FlashList<ChatMessage>>(null);
+  const listRef = useRef<any>(null);
 
   const sendMessage = useCallback(async (text: string, imageBase64?: string) => {
     if (!text.trim() && !imageBase64) return;
@@ -184,7 +184,8 @@ export default function ChatScreen() {
           ref={listRef}
           data={chatMessages}
           renderItem={renderItem}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item: ChatMessage) => item.id}
+          // @ts-ignore
           estimatedItemSize={80}
           contentContainerStyle={{ paddingTop: 12, paddingBottom: 16 }}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}

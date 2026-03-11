@@ -9,14 +9,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
-  Target,
   Sparkle,
   Star,
   ArrowRight,
-  Bag,
-  CheckCircle,
+  ShoppingBagIcon as Bag,
+  Check as CheckCircle,
   TShirt,
-} from 'phosphor-react-native';
+  CheckIcon,
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';
@@ -31,7 +31,7 @@ interface ProductCardProps {
 
 const TIER_CONFIG = {
   exact: {
-    icon: Target,
+    icon: CheckIcon,
     label: 'Exact Item Found',
     labelColor: colors.semantic.success,
     badgeBg: colors.semantic.success + '20',

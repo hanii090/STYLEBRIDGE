@@ -10,4 +10,4 @@ export { GlassCard } from './GlassCard';
 export { GlassButton } from './GlassButton';
 export { GlassChip } from './GlassChip';
 export { GlassInput } from './GlassInput';
-export { ShimmerLoader } from './ShimmerLoader';
+export { ShimmerLoader, ProductCardSkeleton, OutfitCardSkeleton, TranslationRowSkeleton } from './ShimmerLoader';

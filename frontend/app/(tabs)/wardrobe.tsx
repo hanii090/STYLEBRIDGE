@@ -29,7 +29,7 @@ import {
   Lock,
   LockOpen,
   Heart,
-} from 'phosphor-react-native';
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
@@ -209,8 +209,9 @@ export default function WardrobeScreen() {
         <FlashList
           data={filteredItems}
           renderItem={renderItem}
-          keyExtractor={(item: { id: string }) => item.id}
+          keyExtractor={(item) => (item as WardrobeItem).id}
           numColumns={3}
+          // @ts-ignore - estimatedItemSize is a valid FlashList prop at runtime
           estimatedItemSize={130}
           contentContainerStyle={{
             paddingHorizontal: 12,

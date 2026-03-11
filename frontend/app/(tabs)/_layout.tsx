@@ -15,11 +15,14 @@ import {
   User,
   Plus,
   ChatCircleDots,
-} from 'phosphor-react-native';
+  Camera,
+  GalleryIcon,
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
+import { Modal, Alert } from 'react-native';
+import { pickFromGallery, pickFromCamera, isImageError } from '../../services/imageUtils';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -32,53 +35,74 @@ function TabBarIcon({
   focused: boolean;
   color: string;
 }) {
+  const scale = useSharedValue(1);
+  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  React.useEffect(() => {
+    if (focused) {
+      scale.value = withSpring(1.12, { damping: 14, stiffness: 220, mass: 0.7 });
+    } else {
+      scale.value = withSpring(1, { damping: 18, stiffness: 200 });
+    }
+  }, [focused]);
+
   return (
-    <Icon
-      size={24}
-      color={color}
-      weight={focused ? 'fill' : 'regular'}
-    />
+    <Animated.View style={animStyle}>
+      <Icon size={24} color={color} weight={focused ? 'fill' : 'regular'} />
+    </Animated.View>
   );
 }
 
 function CenterFAB() {
   const router = useRouter();
   const scale = useSharedValue(1);
+  const [showModal, setShowModal] = React.useState(false);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
-  const handlePress = async () => {
+  const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     scale.value = withSpring(0.9, { damping: 15, stiffness: 200 });
-    
-    setTimeout(() => {
-      scale.value = withSpring(1, { damping: 15, stiffness: 200 });
-    }, 100);
+    setTimeout(() => { scale.value = withSpring(1, { damping: 15, stiffness: 200 }); }, 100);
+    setShowModal(true);
+  };
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsEditing: true,
-      aspect: [3, 4],
-      quality: 0.8,
-      base64: true,
-    });
-
-    if (!result.canceled && result.assets[0].base64) {
-      router.push({
-        pathname: '/translate/analyzing',
-        params: { imageBase64: result.assets[0].base64 },
-      });
+  const pickImage = async (source: 'gallery' | 'camera') => {
+    setShowModal(false);
+    await new Promise(r => setTimeout(r, 200));
+    const result = source === 'gallery' ? await pickFromGallery() : await pickFromCamera();
+    if (isImageError(result)) {
+      if (result.code !== 'CANCELLED') Alert.alert('Upload failed', result.message);
+      return;
     }
+    router.push({ pathname: '/translate/analyzing', params: { imageBase64: result.base64 } });
   };
 
   return (
-    <AnimatedPressable onPress={handlePress} style={[styles.fabContainer, animatedStyle]}>
-      <View style={styles.fabInner}>
-        <Plus size={24} color={colors.text.inverse} weight="bold" />
-      </View>
-    </AnimatedPressable>
+    <>
+      <AnimatedPressable onPress={handlePress} style={[styles.fabContainer, animatedStyle]}>
+        <View style={styles.fabInner}>
+          <Plus size={24} color={colors.text.inverse} weight="bold" />
+        </View>
+      </AnimatedPressable>
+      <Modal visible={showModal} transparent animationType="fade" onRequestClose={() => setShowModal(false)}>
+        <Pressable style={styles.fabModalBackdrop} onPress={() => setShowModal(false)}>
+          <View style={styles.fabModalCard}>
+            <Pressable style={styles.fabModalOption} onPress={() => pickImage('camera')}>
+              <Camera size={20} color={colors.accent.primary} weight="fill" />
+              <View style={styles.fabModalOptionText}>
+                <View><View/></View>
+              </View>
+            </Pressable>
+            <Pressable style={styles.fabModalOption} onPress={() => pickImage('gallery')}>
+              <GalleryIcon size={20} color={colors.accent.primary} />
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -128,6 +152,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.text.tertiary,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
+          fontFamily: 'DMSans_500Medium',
           fontSize: 11,
           fontWeight: '500',
           marginTop: 4,
@@ -224,5 +249,31 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 6,
+  },
+  fabModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(74,73,71,0.5)',
+    justifyContent: 'flex-end',
+  },
+  fabModalCard: {
+    backgroundColor: colors.bg.primary,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 48,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  fabModalOption: {
+    alignItems: 'center',
+    gap: 8,
+    padding: 20,
+    borderRadius: 16,
+    backgroundColor: colors.bg.secondary,
+    flex: 1,
+    marginHorizontal: 6,
+  },
+  fabModalOptionText: {
+    flex: 1,
   },
 });

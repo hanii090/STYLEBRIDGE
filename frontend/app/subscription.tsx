@@ -16,7 +16,7 @@ import {
   Sparkle,
   Check,
   Crown,
-} from 'phosphor-react-native';
+} from '../icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { spacing, radius } from '../theme/spacing';

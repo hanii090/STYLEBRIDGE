@@ -1,15 +1,28 @@
-// app/translate/analyzing.tsx - AI processing with warm design
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+// app/translate/analyzing.tsx - Professional AI processing screen
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  Pressable,
+  Dimensions,
+} from 'react-native';
 import Animated, {
   FadeIn,
   FadeInLeft,
+  FadeInDown,
+  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
+  withSpring,
+  interpolate,
   Easing,
 } from 'react-native-reanimated';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Sparkle,
@@ -18,75 +31,77 @@ import {
   Translate,
   ShoppingBag,
   Check,
-} from 'phosphor-react-native';
+  CloseIcon,
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { radius, spacing } from '../../theme/spacing';
+import { radius } from '../../theme/spacing';
 import { useStore } from '../../store/useStore';
 import { analyzeOutfit } from '../../services/api';
-import { demoTranslations } from '../../constants/demo-data';
+import { springs } from '../../animations/springs';
 
-const analysisSteps = [
-  { id: 1, text: 'Scanning garments...', Icon: Sparkle },
-  { id: 2, text: 'Extracting colour palette...', Icon: Palette },
-  { id: 3, text: 'Identifying silhouette...', Icon: TShirt },
-  { id: 4, text: 'Mapping cultural equivalents...', Icon: Translate },
-  { id: 5, text: 'Finding matches...', Icon: ShoppingBag },
+const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
+
+const STEPS = [
+  { id: 1, text: 'Scanning garments', Icon: TShirt },
+  { id: 2, text: 'Extracting colour palette', Icon: Palette },
+  { id: 3, text: 'Mapping cultural equivalents', Icon: Translate },
+  { id: 4, text: 'Finding brand matches', Icon: ShoppingBag },
+  { id: 5, text: 'Finalising your look', Icon: Sparkle },
 ];
 
-function AnalysisStep({
+function StepRow({
   step,
-  currentStep,
+  status,
   index,
 }: {
-  step: typeof analysisSteps[0];
-  currentStep: number;
+  step: typeof STEPS[0];
+  status: 'pending' | 'active' | 'done';
   index: number;
 }) {
-  const isActive = currentStep === index;
-  const isComplete = currentStep > index;
-  const rotation = useSharedValue(0);
+  const spin = useSharedValue(0);
 
   useEffect(() => {
-    if (isActive) {
-      rotation.value = withRepeat(
-        withTiming(360, { duration: 1000, easing: Easing.linear }),
-        -1,
-        false
+    if (status === 'active') {
+      spin.value = withRepeat(
+        withTiming(360, { duration: 1200, easing: Easing.linear }),
+        -1, false
       );
+    } else {
+      spin.value = 0;
     }
-  }, [isActive]);
+  }, [status]);
 
-  const iconAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: isActive ? `${rotation.value}deg` : '0deg' }],
+  const spinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${spin.value}deg` }],
   }));
 
-  const iconColor = isComplete
-    ? colors.semantic.success
-    : isActive
-    ? colors.accent.primary
-    : colors.text.tertiary;
+  const iconColor =
+    status === 'done' ? colors.semantic.success
+    : status === 'active' ? colors.accent.primary
+    : 'rgba(255,255,255,0.3)';
+
+  const textOpacity = status === 'pending' ? 0.4 : 1;
 
   return (
     <Animated.View
-      entering={FadeInLeft.delay(index * 150).springify()}
-      style={styles.stepContainer}
+      entering={FadeInLeft.delay(index * 120).springify()}
+      style={styles.stepRow}
     >
-      <Animated.View style={[styles.stepIcon, iconAnimatedStyle]}>
-        {isComplete ? (
-          <Check size={18} color={colors.semantic.success} weight="bold" />
-        ) : (
-          <step.Icon size={18} color={iconColor} weight={isActive ? 'fill' : 'regular'} />
-        )}
+      <Animated.View style={[
+        styles.stepDot,
+        status === 'active' && styles.stepDotActive,
+        status === 'done' && styles.stepDotDone,
+        spinStyle,
+      ]}>
+        {status === 'done'
+          ? <Check size={14} color={colors.semantic.success} weight="bold" />
+          : <step.Icon size={14} color={iconColor} weight={status === 'active' ? 'fill' : 'regular'} />
+        }
       </Animated.View>
-      <Text
-        style={[
-          styles.stepText,
-          isActive && styles.stepTextActive,
-          isComplete && styles.stepTextComplete,
-        ]}
-      >
+      <Text style={[styles.stepText, { opacity: textOpacity }]}>
         {step.text}
+        {status === 'active' && '...'}
       </Text>
     </Animated.View>
   );
@@ -97,214 +112,260 @@ export default function AnalyzingScreen() {
   const { imageBase64 } = useLocalSearchParams<{ imageBase64: string }>();
   const { selectedDirection, addRecentTranslation, setCurrentTranslation } = useStore();
   const [currentStep, setCurrentStep] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [isDone, setIsDone] = useState(false);
+  const analysisStarted = useRef(false);
+
+  const progressAnim = useSharedValue(0);
+  const pulseAnim = useSharedValue(1);
+
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${progressAnim.value}%` as any,
+  }));
 
   useEffect(() => {
-    const stepInterval = setInterval(() => {
-      setCurrentStep((prev) => {
-        if (prev < analysisSteps.length - 1) return prev + 1;
-        return prev;
-      });
-    }, 1200);
+    pulseAnim.value = withRepeat(
+      withTiming(1.04, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
+      -1, true
+    );
+  }, []);
 
-    const progressInterval = setInterval(() => {
-      setProgress((prev) => {
-        if (prev < 100) return prev + 2;
-        return prev;
-      });
-    }, 80);
+  const imageScale = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseAnim.value }],
+  }));
+
+  useEffect(() => {
+    if (analysisStarted.current) return;
+    analysisStarted.current = true;
+
+    const stepTimer = setInterval(() => {
+      setCurrentStep((p) => Math.min(p + 1, STEPS.length - 1));
+    }, 2200);
 
     const analyzeAndNavigate = async () => {
       try {
-        if (imageBase64) {
-          const response = await analyzeOutfit({
-            image_base64: imageBase64,
-            direction: selectedDirection,
-          });
+        if (!imageBase64) throw new Error('No image provided');
 
-          if (response.success && response.translation) {
-            // Attach product_matches to the translation object for the result screen
-            const translationWithMatches = {
-              ...response.translation,
-              product_matches: response.product_matches || [],
-            };
-            setCurrentTranslation(translationWithMatches as any);
-            addRecentTranslation(response.translation);
+        progressAnim.value = withTiming(85, { duration: 25000, easing: Easing.out(Easing.cubic) });
 
-            setTimeout(() => {
-              router.replace(`/translate/${response.translation.id}`);
-            }, 500);
-            return;
-          }
+        const response = await analyzeOutfit({
+          image_base64: imageBase64,
+          direction: selectedDirection,
+        });
+
+        clearInterval(stepTimer);
+        setCurrentStep(STEPS.length);
+        progressAnim.value = withTiming(100, { duration: 400 });
+        setIsDone(true);
+
+        if (response.success && response.translation) {
+          const translationWithMatches = {
+            ...response.translation,
+            product_matches: response.product_matches || [],
+          };
+          setCurrentTranslation(translationWithMatches as any);
+          addRecentTranslation(response.translation);
+
+          setTimeout(() => {
+            router.replace(`/translate/${response.translation.id}`);
+          }, 600);
+        } else {
+          throw new Error('Analysis returned no translation');
         }
-
-        setTimeout(() => {
-          const demoTranslation = demoTranslations[0];
-          setCurrentTranslation(demoTranslation as any);
-          router.replace(`/translate/${demoTranslation.id}`);
-        }, 500);
-      } catch (error) {
-        console.error('Analysis error:', error);
-        setTimeout(() => {
-          const demoTranslation = demoTranslations[0];
-          setCurrentTranslation(demoTranslation as any);
-          router.replace(`/translate/${demoTranslation.id}`);
-        }, 500);
+      } catch (err: any) {
+        clearInterval(stepTimer);
+        progressAnim.value = withTiming(0, { duration: 300 });
+        setError(err?.message?.includes('Network') ? 'Network error — check your connection and try again.' : 'Analysis failed. Please try again with a clearer photo.');
       }
     };
 
-    const timeout = setTimeout(analyzeAndNavigate, 5000);
+    analyzeAndNavigate();
 
-    return () => {
-      clearInterval(stepInterval);
-      clearInterval(progressInterval);
-      clearTimeout(timeout);
-    };
+    return () => { clearInterval(stepTimer); };
   }, [imageBase64, selectedDirection]);
 
   return (
     <View style={styles.container}>
-      {/* Decorative circles */}
-      <View style={[styles.circle, styles.circle1]} />
-      <View style={[styles.circle, styles.circle2]} />
+      {/* Full-bleed source image */}
+      {imageBase64 && (
+        <Animated.View style={[StyleSheet.absoluteFill, imageScale]}>
+          <Image
+            source={{ uri: `data:image/jpeg;base64,${imageBase64}` }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+          />
+        </Animated.View>
+      )}
 
-      <Animated.View entering={FadeIn.delay(100)} style={styles.content}>
-        {/* Image thumbnail */}
-        <View style={styles.imageContainer}>
-          {imageBase64 ? (
-            <Image
-              source={{ uri: `data:image/jpeg;base64,${imageBase64}` }}
-              style={styles.image}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={[styles.image, styles.imagePlaceholder]}>
-              <TShirt size={40} color={colors.text.tertiary} weight="thin" />
-            </View>
-          )}
-        </View>
+      {/* Gradient overlay */}
+      <LinearGradient
+        colors={['rgba(74,73,71,0.15)', 'rgba(74,73,71,0.82)', 'rgba(74,73,71,0.97)']}
+        locations={[0, 0.4, 1]}
+        style={StyleSheet.absoluteFill}
+      />
 
-        {/* Progress bar */}
-        <View style={styles.progressContainer}>
-          <View style={[styles.progressBar, { width: `${progress}%` }]} />
-        </View>
-
-        {/* Analysis steps */}
-        <View style={styles.stepsContainer}>
-          {analysisSteps.map((step, index) => (
-            <AnalysisStep
-              key={step.id}
-              step={step}
-              currentStep={currentStep}
-              index={index}
-            />
-          ))}
-        </View>
-
-        <Animated.Text
-          entering={FadeIn.delay(500)}
-          style={styles.statusText}
+      {/* Close button */}
+      <Animated.View
+        entering={FadeIn.delay(200)}
+        style={styles.closeBtn}
+      >
+        <Pressable
+          onPress={() => router.back()}
+          style={styles.closePressable}
         >
-          Translating your look...
-        </Animated.Text>
+          <CloseIcon size={18} color="#FFF" />
+        </Pressable>
+      </Animated.View>
+
+      {/* Bottom panel */}
+      <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.panel}>
+        <BlurView intensity={40} tint="dark" style={styles.panelBlur}>
+          {error ? (
+            /* Error state */
+            <Animated.View entering={FadeIn.springify()} style={styles.errorContainer}>
+              <Text style={styles.errorTitle}>Analysis Failed</Text>
+              <Text style={styles.errorMessage}>{error}</Text>
+              <Pressable
+                style={styles.retryBtn}
+                onPress={() => {
+                  setError(null);
+                  setCurrentStep(0);
+                  analysisStarted.current = false;
+                }}
+              >
+                <Text style={styles.retryBtnText}>Try Again</Text>
+              </Pressable>
+            </Animated.View>
+          ) : (
+            <>
+              <Text style={styles.panelTitle}>
+                {isDone ? 'Translation Complete' : 'Analysing your outfit'}
+              </Text>
+
+              {/* Progress bar */}
+              <View style={styles.progressTrack}>
+                <Animated.View style={[styles.progressFill, progressStyle]} />
+              </View>
+
+              {/* Steps */}
+              <View style={styles.stepsList}>
+                {STEPS.map((step, i) => (
+                  <StepRow
+                    key={step.id}
+                    step={step}
+                    index={i}
+                    status={
+                      currentStep > i ? 'done'
+                      : currentStep === i ? 'active'
+                      : 'pending'
+                    }
+                  />
+                ))}
+              </View>
+
+              <Text style={styles.hintText}>
+                Powered by Gemini Vision AI
+              </Text>
+            </>
+          )}
+        </BlurView>
       </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  circle: {
+  container: { flex: 1, backgroundColor: colors.bg.dark },
+  closeBtn: {
     position: 'absolute',
-    borderRadius: 999,
-    backgroundColor: colors.neutral.sand,
-    opacity: 0.4,
+    top: 56,
+    right: 20,
+    zIndex: 10,
   },
-  circle1: {
-    width: 300,
-    height: 300,
-    top: -50,
-    right: -100,
-  },
-  circle2: {
-    width: 200,
-    height: 200,
-    bottom: 100,
-    left: -80,
-  },
-  content: {
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  imageContainer: {
-    marginBottom: 32,
-    shadowColor: colors.text.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  image: {
-    width: 140,
-    height: 180,
-    borderRadius: radius.xl,
-  },
-  imagePlaceholder: {
-    backgroundColor: colors.bg.tertiary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  progressContainer: {
-    width: '100%',
-    height: 4,
-    backgroundColor: colors.neutral.sand,
-    borderRadius: 2,
-    marginBottom: 40,
-    overflow: 'hidden',
-  },
-  progressBar: {
-    height: '100%',
-    backgroundColor: colors.accent.primary,
-    borderRadius: 2,
-  },
-  stepsContainer: {
-    alignSelf: 'stretch',
-    gap: 14,
-    marginBottom: 40,
-  },
-  stepContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  stepIcon: {
+  closePressable: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.card.bg,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  panel: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    overflow: 'hidden',
+  },
+  panelBlur: {
+    padding: 28,
+    paddingBottom: 44,
+  },
+  panelTitle: {
+    ...typography.headlineLarge,
+    color: '#FFF',
+    marginBottom: 20,
+  },
+  progressTrack: {
+    height: 3,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    borderRadius: 2,
+    marginBottom: 28,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.accent.secondary,
+    borderRadius: 2,
+  },
+  stepsList: { gap: 14, marginBottom: 24 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  stepDot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.1)',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: colors.card.border,
+    borderColor: 'rgba(255,255,255,0.15)',
+  },
+  stepDotActive: {
+    backgroundColor: colors.accent.muted,
+    borderColor: colors.accent.primary,
+  },
+  stepDotDone: {
+    backgroundColor: colors.semantic.success + '20',
+    borderColor: colors.semantic.success + '60',
   },
   stepText: {
     ...typography.bodyMedium,
-    color: colors.text.tertiary,
+    color: '#FFF',
   },
-  stepTextActive: {
-    ...typography.headlineSmall,
-    color: colors.text.primary,
+  hintText: {
+    ...typography.caption,
+    color: 'rgba(255,255,255,0.4)',
+    textAlign: 'center',
   },
-  stepTextComplete: {
-    color: colors.semantic.success,
-  },
-  statusText: {
+  errorContainer: { alignItems: 'center', gap: 12 },
+  errorTitle: { ...typography.headlineMedium, color: '#FFF' },
+  errorMessage: {
     ...typography.bodyMedium,
-    color: colors.text.secondary,
+    color: 'rgba(255,255,255,0.65)',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  retryBtn: {
+    marginTop: 8,
+    backgroundColor: colors.accent.primary,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+    borderRadius: radius.full ?? 99,
+  },
+  retryBtnText: {
+    ...typography.labelLarge,
+    color: '#FFF',
   },
 });

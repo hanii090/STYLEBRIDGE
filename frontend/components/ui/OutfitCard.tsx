@@ -6,7 +6,6 @@ import {
   View,
   Text,
   Image,
-  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
@@ -15,7 +14,8 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { Heart } from 'phosphor-react-native';
+import { Heart } from '../../icons';
+import { ShimmerLoader } from './ShimmerLoader';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';
@@ -52,13 +52,13 @@ export const OutfitCard: React.FC<OutfitCardProps> = ({
 
   const handlePressIn = () => {
     if (onPress) {
-      scale.value = withSpring(0.97, { damping: 15, stiffness: 200 });
+      scale.value = withSpring(0.97, { damping: 18, stiffness: 250, mass: 0.8 });
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+    scale.value = withSpring(1, { damping: 22, stiffness: 180 });
   };
 
   const getHeight = () => {
@@ -85,9 +85,12 @@ export const OutfitCard: React.FC<OutfitCardProps> = ({
       disabled={!onPress}
     >
       {isLoading && (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator color={colors.accent.primary} />
-        </View>
+        <ShimmerLoader
+          width="100%"
+          height={getHeight()}
+          borderRadius={radius.xl}
+          style={StyleSheet.absoluteFillObject}
+        />
       )}
       {!hasError ? (
         <Image

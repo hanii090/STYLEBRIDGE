@@ -33,32 +33,39 @@ export const GlassInput: React.FC<GlassInputProps> = ({
   icon,
   leftIcon,
   rightIcon,
+  onFocus: onFocusProp,
+  onBlur: onBlurProp,
   ...props
 }) => {
   const [isFocused, setIsFocused] = useState(false);
-  const borderOpacity = useSharedValue(0);
+  const borderAnim = useSharedValue(0);
 
   const animatedBorderStyle = useAnimatedStyle(() => ({
-    borderColor: isFocused
+    borderColor: borderAnim.value === 1
       ? colors.glass.borderActive
       : colors.glass.border,
+    shadowOpacity: borderAnim.value * 0.12,
+    shadowRadius: 8,
+    shadowColor: colors.accent.primary,
   }));
 
-  const handleFocus = () => {
+  const handleFocus = (e: any) => {
     setIsFocused(true);
-    borderOpacity.value = withTiming(1, timings.fast);
+    borderAnim.value = withTiming(1, { duration: 160 });
+    onFocusProp?.(e);
   };
 
-  const handleBlur = () => {
+  const handleBlur = (e: any) => {
     setIsFocused(false);
-    borderOpacity.value = withTiming(0, timings.fast);
+    borderAnim.value = withTiming(0, { duration: 160 });
+    onBlurProp?.(e);
   };
 
   return (
     <AnimatedView
       style={[styles.container, animatedBorderStyle, containerStyle]}
     >
-      <BlurView intensity={20} tint="dark" style={styles.blur}>
+      <BlurView intensity={20} tint="light" style={styles.blur}>
         {(leftIcon ?? icon) && (
           <View style={styles.iconContainer}>{leftIcon ?? icon}</View>
         )}

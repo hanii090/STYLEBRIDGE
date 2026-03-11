@@ -9,24 +9,25 @@ import {
   Image,
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import {
   User,
-  Sliders,
+  SliderIcon as Sliders,
   Bell,
   Crown,
   Info,
   SignOut,
-  CaretRight,
+  ChevronRightIcon as CaretRight,
   Heart,
   Palette,
   TShirt,
   Sparkle,
-  ChatCircleDots,
+  ChatIcon as ChatCircleDots,
   Star,
-} from 'phosphor-react-native';
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -115,9 +116,16 @@ export default function ProfileScreen() {
         <Animated.View entering={FadeInDown.delay(100).springify()}>
           <Card variant="elevated" style={styles.profileCard}>
             <View style={styles.avatarContainer}>
-              <View style={styles.avatarInner}>
-                <User size={32} color={colors.text.inverse} weight="bold" />
-              </View>
+              <LinearGradient
+                colors={[colors.accent.primary, colors.accent.gradient2]}
+                style={styles.avatarInner}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              >
+                <Text style={styles.avatarInitials}>
+                  {displayName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
+                </Text>
+              </LinearGradient>
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{displayName}</Text>
@@ -288,9 +296,14 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: colors.accent.primary,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  avatarInitials: {
+    ...typography.displaySmall,
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: 22,
   },
   profileInfo: {
     flex: 1,

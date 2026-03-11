@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, ArrowRight, Camera, Image as ImageIcon, Person, Ruler, Check } from 'phosphor-react-native';
+import { ArrowLeft, ArrowRight, Camera, ImageSquare as ImageIcon, Person, Ruler, Check } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';

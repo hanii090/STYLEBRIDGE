@@ -8,22 +8,27 @@ import {
   Pressable,
   Image,
   RefreshControl,
+  Modal,
+  Alert,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight, FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { BlurView } from 'expo-blur';
 import {
   Camera,
+  GalleryIcon,
   ArrowRight,
   Sparkle,
   Shuffle,
-} from 'phosphor-react-native';
+  CloseIcon,
+} from '../../icons';
+import { pickFromGallery, pickFromCamera, isImageError } from '../../services/imageUtils';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { spacing, radius } from '../../theme/spacing';
-import { Card, Chip, OutfitCard, Button } from '../../components/ui';
+import { Card, Chip, OutfitCard, Button, OutfitCardSkeleton } from '../../components/ui';
 import { useStore, Direction } from '../../store/useStore';
 import { demoTranslations, trendingLooks } from '../../constants/demo-data';
 import { getRecentTranslations } from '../../services/api';
@@ -40,6 +45,7 @@ export default function HomeScreen() {
   } = useStore();
   const [refreshing, setRefreshing] = useState(false);
   const [apiTranslations, setApiTranslations] = useState<any[]>([]);
+  const [loadingRecent, setLoadingRecent] = useState(true);
 
   const fetchRecent = async () => {
     try {
@@ -50,6 +56,8 @@ export default function HomeScreen() {
       }
     } catch {
       // fall back to local store
+    } finally {
+      setLoadingRecent(false);
     }
   };
 
@@ -62,23 +70,27 @@ export default function HomeScreen() {
     return 'Good evening';
   };
 
-  const handleUpload = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: 'images',
-      allowsEditing: true,
-      aspect: [3, 4],
-      quality: 0.8,
-      base64: true,
-    });
+  const [showUploadModal, setShowUploadModal] = useState(false);
 
-    if (!result.canceled && result.assets[0].base64) {
-      router.push({
-        pathname: '/translate/analyzing',
-        params: { imageBase64: result.assets[0].base64 },
-      });
+  const handleUpload = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setShowUploadModal(true);
+  };
+
+  const pickImage = async (source: 'gallery' | 'camera') => {
+    setShowUploadModal(false);
+    await new Promise(r => setTimeout(r, 200));
+    const result = source === 'gallery' ? await pickFromGallery() : await pickFromCamera();
+    if (isImageError(result)) {
+      if (result.code !== 'CANCELLED') {
+        Alert.alert('Upload failed', result.message);
+      }
+      return;
     }
+    router.push({
+      pathname: '/translate/analyzing',
+      params: { imageBase64: result.base64 },
+    });
   };
 
   const handleDirectionChange = (direction: Direction) => {
@@ -128,25 +140,69 @@ export default function HomeScreen() {
 
         {/* Upload Zone */}
         <Animated.View entering={FadeInDown.delay(200).springify()}>
-          <Card
-            variant="outlined"
+          <Pressable
             onPress={handleUpload}
-            style={styles.uploadZone}
+            style={({ pressed }) => [styles.uploadZone, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
           >
             <View style={styles.uploadContent}>
-              <View style={styles.uploadIconContainer}>
-                <Camera size={32} color={colors.accent.primary} weight="duotone" />
+              <View style={styles.uploadIconRow}>
+                <View style={[styles.uploadIconBtn, styles.uploadIconBtnPrimary]}>
+                  <Camera size={22} color="#FFF" weight="fill" />
+                  <Text style={styles.uploadIconLabel}>Camera</Text>
+                </View>
+                <View style={styles.uploadIconBtn}>
+                  <GalleryIcon size={22} color={colors.accent.primary} weight="regular" />
+                  <Text style={[styles.uploadIconLabel, { color: colors.accent.primary }]}>Gallery</Text>
+                </View>
               </View>
-              <View style={styles.uploadTextContainer}>
-                <Text style={styles.uploadTitle}>Upload an outfit</Text>
-                <Text style={styles.uploadSubtitle}>
-                  From your camera roll or take a photo
-                </Text>
-              </View>
-              <ArrowRight size={20} color={colors.text.tertiary} />
+              <Text style={styles.uploadTitle}>Translate an outfit</Text>
+              <Text style={styles.uploadSubtitle}>
+                Tap to upload or take a photo — AI does the rest
+              </Text>
             </View>
-          </Card>
+          </Pressable>
         </Animated.View>
+
+        {/* Upload source modal */}
+        <Modal
+          visible={showUploadModal}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowUploadModal(false)}
+        >
+          <Pressable style={styles.modalBackdrop} onPress={() => setShowUploadModal(false)}>
+            <Animated.View entering={FadeIn.springify()} style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Add an outfit photo</Text>
+              <Pressable
+                style={styles.modalOption}
+                onPress={() => pickImage('camera')}
+              >
+                <View style={styles.modalOptionIcon}>
+                  <Camera size={22} color={colors.accent.primary} weight="fill" />
+                </View>
+                <View style={styles.modalOptionText}>
+                  <Text style={styles.modalOptionTitle}>Take a Photo</Text>
+                  <Text style={styles.modalOptionSub}>Open camera now</Text>
+                </View>
+              </Pressable>
+              <Pressable
+                style={styles.modalOption}
+                onPress={() => pickImage('gallery')}
+              >
+                <View style={styles.modalOptionIcon}>
+                  <GalleryIcon size={22} color={colors.accent.primary} />
+                </View>
+                <View style={styles.modalOptionText}>
+                  <Text style={styles.modalOptionTitle}>Choose from Gallery</Text>
+                  <Text style={styles.modalOptionSub}>Pick from your camera roll</Text>
+                </View>
+              </Pressable>
+              <Pressable style={styles.modalCancel} onPress={() => setShowUploadModal(false)}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </Pressable>
+            </Animated.View>
+          </Pressable>
+        </Modal>
 
         {/* Daily Suggestion Banner */}
         <Animated.View entering={FadeInDown.delay(260).springify()} style={styles.dailyBanner}>
@@ -210,23 +266,31 @@ export default function HomeScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recentScroll}
           >
-            {displayTranslations.slice(0, 4).map((item, index) => (
-              <Animated.View
-                key={item.id}
-                entering={FadeInRight.delay(450 + index * 80).springify()}
-              >
-                <OutfitCard
-                  id={item.id}
-                  title={item.title}
-                  image={item.sourceImage}
-                  direction={item.direction}
-                  onPress={() => {
-                    router.push(`/translate/${item.id}`);
-                  }}
-                  size="medium"
-                />
-              </Animated.View>
-            ))}
+            {loadingRecent && apiTranslations.length === 0 ? (
+              [1, 2, 3].map((i) => (
+                <Animated.View key={i} entering={FadeInRight.delay(450 + i * 80).springify()}>
+                  <OutfitCardSkeleton />
+                </Animated.View>
+              ))
+            ) : (
+              displayTranslations.slice(0, 4).map((item, index) => (
+                <Animated.View
+                  key={item.id}
+                  entering={FadeInRight.delay(450 + index * 80).springify()}
+                >
+                  <OutfitCard
+                    id={item.id}
+                    title={item.title}
+                    image={item.sourceImage}
+                    direction={item.direction}
+                    onPress={() => {
+                      router.push(`/translate/${item.id}`);
+                    }}
+                    size="medium"
+                  />
+                </Animated.View>
+              ))
+            )}
           </ScrollView>
         </Animated.View>
 
@@ -289,33 +353,96 @@ const styles = StyleSheet.create({
   },
   uploadZone: {
     marginBottom: 28,
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    borderWidth: 1.5,
+    borderColor: colors.accent.primary + '30',
     borderStyle: 'dashed',
+    padding: 20,
   },
   uploadContent: {
-    flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  uploadIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    backgroundColor: colors.accent.muted,
+  uploadIconRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginBottom: 4,
+  },
+  uploadIconBtn: {
+    width: 68,
+    height: 68,
+    borderRadius: radius.lg,
+    backgroundColor: colors.bg.tertiary,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 16,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.card.border,
   },
-  uploadTextContainer: {
-    flex: 1,
+  uploadIconBtnPrimary: {
+    backgroundColor: colors.accent.primary,
+    borderColor: colors.accent.primary,
+  },
+  uploadIconLabel: {
+    ...typography.labelSmall,
+    color: '#FFF',
+    letterSpacing: 0.3,
   },
   uploadTitle: {
     ...typography.headlineMedium,
     color: colors.text.primary,
-    marginBottom: 2,
   },
   uploadSubtitle: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
+    textAlign: 'center',
   },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(74,73,71,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: colors.bg.primary,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+    paddingBottom: 40,
+    gap: 4,
+  },
+  modalTitle: {
+    ...typography.headlineLarge,
+    color: colors.text.primary,
+    marginBottom: 16,
+  },
+  modalOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: radius.lg,
+    backgroundColor: colors.bg.secondary,
+    marginBottom: 10,
+  },
+  modalOptionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.accent.muted,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalOptionText: { flex: 1 },
+  modalOptionTitle: { ...typography.headlineSmall, color: colors.text.primary },
+  modalOptionSub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 2 },
+  modalCancel: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    marginTop: 4,
+  },
+  modalCancelText: { ...typography.bodyMedium, color: colors.text.secondary },
   directionSection: {
     marginBottom: 32,
   },
