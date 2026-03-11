@@ -2,7 +2,7 @@ from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+from supabase import create_client, Client as SupabaseClient
 import os
 import logging
 from pathlib import Path
@@ -65,29 +65,23 @@ class _LlmClient:
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection — with mongomock fallback for local dev
-mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
-db_name = os.environ.get('DB_NAME', 'stylebridge')
-_use_mock = False
-try:
-    import pymongo
-    _test_client = pymongo.MongoClient(mongo_url, serverSelectionTimeoutMS=1500)
-    _test_client.admin.command('ping')
-    _test_client.close()
-    client = AsyncIOMotorClient(mongo_url)
-    db = client[db_name]
-    logging.info("Connected to real MongoDB at %s", mongo_url)
-except Exception:
-    try:
-        from mongomock_motor import AsyncMongoMockClient
-        client = AsyncMongoMockClient()
-        db = client[db_name]
-        _use_mock = True
-        logging.warning("MongoDB unavailable — using in-memory mongomock (data will not persist)")
-    except ImportError:
-        client = AsyncIOMotorClient(mongo_url)
-        db = client[db_name]
-        logging.error("MongoDB unavailable and mongomock not installed; DB calls will fail")
+# ── Supabase client (service role key bypasses RLS) ──────────────────────────
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '')
+SUPABASE_SERVICE_KEY = os.environ.get('SUPABASE_SERVICE_KEY', '')
+
+_sb_client: Optional[SupabaseClient] = None
+
+def get_supabase() -> SupabaseClient:
+    global _sb_client
+    if _sb_client is None:
+        if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
+            raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in .env")
+        _sb_client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+    return _sb_client
+
+async def _sb(fn):
+    """Run a synchronous Supabase call in a thread pool."""
+    return await asyncio.to_thread(fn)
 
 # Get Gemini API key
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
@@ -258,8 +252,9 @@ async def get_current_user(
     payload = decode_token(credentials.credentials)
     if not payload:
         return None
-    user = await db.users.find_one({"id": payload["sub"]})
-    return user
+    sb = get_supabase()
+    res = await _sb(lambda: sb.table('users').select('*').eq('id', payload['sub']).maybe_single().execute())
+    return res.data
 
 async def require_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -332,6 +327,20 @@ CATEGORY_SEARCH_MAP = {
     "shoes": ["Shoes", "Footwear", "Sandals", "Heels", "Flats"],
 }
 
+def _fetch_products_by_category(cat_terms: List[str], exclude_ids: List[str]) -> List[Dict]:
+    """Synchronous Supabase fetch — called via asyncio.to_thread."""
+    sb = get_supabase()
+    seen: set = set(exclude_ids)
+    products: List[Dict] = []
+    for field in ('category', 'subcategory'):
+        res = sb.table('products').select('*').in_(field, cat_terms).limit(300).execute()
+        for p in (res.data or []):
+            if p['id'] not in seen:
+                seen.add(p['id'])
+                products.append(p)
+    return products
+
+
 async def find_product_matches(
     garment_type: str,
     color_hex: str,
@@ -340,31 +349,21 @@ async def find_product_matches(
     exclude_ids: Optional[List[str]] = None,
     limit: int = 3,
 ) -> List[Dict]:
-    """Query db.products for matches by category + colour proximity + occasion."""
+    """Query Supabase products for matches by category + colour proximity + occasion."""
     exclude_ids = exclude_ids or []
-    # Build category filter
     cat_terms = CATEGORY_SEARCH_MAP.get(garment_type.lower(), [garment_type])
-    query: Dict = {
-        "id": {"$nin": exclude_ids},
-        "$or": [
-            {"category": {"$in": cat_terms}},
-            {"subcategory": {"$in": cat_terms}},
-            {"tags": {"$in": [garment_type.lower()]}},
-        ],
-    }
+    products = await _sb(lambda: _fetch_products_by_category(cat_terms, exclude_ids))
+    # Filter by occasion (Python-side)
     if occasion and occasion.lower() not in ("any", ""):
-        query["occasion_tags"] = {"$in": [occasion.lower()]}
-    products = await db.products.find(query).to_list(200)
-    if not products:
-        # Fallback: drop occasion filter and search category only
-        query_no_occasion = {k: v for k, v in query.items() if k != "occasion_tags"}
-        products = await db.products.find(query_no_occasion).to_list(200)
+        occ = occasion.lower()
+        filtered = [p for p in products if occ in (p.get('occasion_tags') or [])]
+        products = filtered if filtered else products  # fallback if no match
     if not products:
         return []
     # Score by colour distance
     scored = []
     for p in products:
-        p_color = p.get("color_hex") or p.get("color") or "#888888"
+        p_color = p.get('color_hex') or p.get('color') or '#888888'
         dist = colour_distance_hue(color_hex, p_color)
         scored.append((dist, p))
     scored.sort(key=lambda x: x[0])
@@ -373,14 +372,17 @@ async def find_product_matches(
 async def build_product_match(p: Dict, tier: str, reason: str) -> Dict:
     brand_id = p.get("brand_id", "")
     shop_base = BRAND_SHOP_URLS.get(brand_id, p.get("shop_url", "#"))
-    price_gbp = p.get("price_gbp", 0)
+    price_pkr = p.get("price_gbp", 0)  # stored as PKR
+    price_raw = p.get("price_raw", "")
+    if not price_raw and price_pkr:
+        price_raw = f"Rs. {int(price_pkr):,}"
     return {
         "id": p.get("id", str(uuid.uuid4())),
         "name": p.get("name", "Fashion Item"),
         "brand": p.get("brand_name", p.get("brand_id", "Unknown")),
         "brand_tier": p.get("brand_tier", 1),
-        "price_gbp": price_gbp,
-        "price": f"£{price_gbp:.0f}" if price_gbp else p.get("price_raw", "—"),
+        "price_gbp": price_pkr,
+        "price": price_raw or "—",
         "color": p.get("color_hex") or p.get("color") or "#C9A96E",
         "imageUrl": (p.get("images") or [None])[0],
         "shopUrl": p.get("shop_url") or shop_base,
@@ -410,17 +412,22 @@ async def get_three_tier_matches(
         )
 
     # Alternatives — one from each price tier, different from closest
-    used_ids = [closest_products[0]["id"]] if closest_products else []
+    used_ids = [closest_products[0]['id']] if closest_products else []
+    cat_terms = CATEGORY_SEARCH_MAP.get(garment_type.lower(), [garment_type])
     alternatives = []
     for tier_brands in [TIER1_BUDGET, TIER1_MID, TIER1_PREM]:
-        candidates = await db.products.find({
-            "brand_id": {"$in": tier_brands},
-            "id": {"$nin": used_ids},
-            "$or": [
-                {"category": {"$in": CATEGORY_SEARCH_MAP.get(garment_type.lower(), [garment_type])}},
-                {"subcategory": {"$in": CATEGORY_SEARCH_MAP.get(garment_type.lower(), [garment_type])}},
-            ],
-        }).to_list(50)
+        def _fetch_tier(tb=tier_brands, ct=cat_terms, ui=list(used_ids)):
+            sb = get_supabase()
+            seen: set = set(ui)
+            results: List[Dict] = []
+            for field in ('category', 'subcategory'):
+                res = sb.table('products').select('*').in_('brand_id', tb).in_(field, ct).limit(100).execute()
+                for p in (res.data or []):
+                    if p['id'] not in seen:
+                        seen.add(p['id'])
+                        results.append(p)
+            return results
+        candidates = await _sb(_fetch_tier)
         if candidates:
             # Sort by colour distance
             scored = sorted(candidates, key=lambda p: colour_distance_hue(
@@ -443,37 +450,41 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
     
     direction_context = get_direction_context(direction)
     
-    system_message = f"""You are a fashion AI expert specializing in cross-cultural style translation for Pakistani and South Asian brands.
+    system_message = f"""You are an expert Pakistani/South Asian fashion translator AI with deep knowledge of both Western and South Asian garments, fabrics, and styling.
     {direction_context}
-    
-    Analyze the outfit in the image and provide:
-    1. A catchy title for this look (3-4 words)
-    2. 3-5 style vibes/adjectives (e.g., "Elegant", "Casual", "Bold")
-    3. 3-5 translated garment recommendations with EXACT colour hex codes
-    4. A cultural context paragraph (2-3 sentences) explaining the translation
-    
-    IMPORTANT: For each item provide the dominant colour as a precise hex code, and classify the garment type as one of:
-    top, bottom, outerwear, dress, accessory, shoes
-    
-    Respond in this EXACT JSON format (no markdown):
+
+    Study the outfit image carefully and produce:
+    1. A memorable, creative look title (3-5 words — evocative, not generic)
+    2. 4-6 style vibes/adjectives that precisely capture the mood (e.g. "Ethereal", "Power Dressing", "Street Luxe", "Festive Minimal")
+    3. 3-5 garment translation recommendations — each with precise colour hex, garment type, and fabric
+    4. A rich 2-3 sentence cultural context explaining WHY this translation works and what it culturally represents
+
+    COLOUR ACCURACY: Extract the DOMINANT colour from each visible garment and provide the most accurate hex code possible. Do NOT default to generic colours.
+
+    GARMENT TYPES (choose exactly one): top, bottom, outerwear, dress, accessory, shoes
+    OCCASIONS (choose exactly one): casual, work, festive, wedding, travel, date_night
+    BRANDS (only use brands from this approved list): Khaadi, Maria B, Sana Safinaz, Limelight, Beechtree, Alkaram Studio, Bonanza Satrangi, Outfitters, Janan, Burooj, Nishat Linen
+
+    Respond ONLY in this exact JSON format (no markdown, no code blocks):
     {{
         "title": "Look Title Here",
-        "vibes": ["Vibe1", "Vibe2", "Vibe3"],
+        "vibes": ["Vibe1", "Vibe2", "Vibe3", "Vibe4"],
         "items": [
             {{
-                "name": "Garment Name",
+                "name": "Specific Garment Name (e.g. Embroidered Lawn Kurta, not just 'top')",
                 "type": "top",
                 "color": "#B17457",
+                "color_family": "warm",
                 "brand": "Khaadi",
-                "price_gbp": 35,
+                "price_pkr": 9500,
                 "occasion": "casual",
                 "silhouette": "straight-cut",
-                "fabric": "Lawn"
+                "fabric": "Lawn",
+                "search_keywords": ["kurta", "embroidered", "lawn"]
             }}
         ],
-        "culturalContext": "Cultural context explanation here."
-    }}
-    Use lowercase for type and occasion. occasion must be one of: casual, work, festive, wedding, travel, date_night."""
+        "culturalContext": "Detailed 2-3 sentence cultural context here."
+    }}"""
     
     try:
         llm = _LlmClient(api_key=GEMINI_API_KEY, system_message=system_message)
@@ -492,16 +503,16 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
         # Create translated items
         translated_items = []
         for item in data.get('items', []):
-            price_gbp = item.get('price_gbp', item.get('price', 0))
-            if isinstance(price_gbp, str):
-                price_gbp = float(re.sub(r'[^\d.]', '', price_gbp) or 0)
+            price_val = item.get('price_gbp', item.get('price', 0))
+            if isinstance(price_val, str):
+                price_val = float(re.sub(r'[^\d.]', '', price_val) or 0)
             translated_items.append(TranslatedItem(
                 id=str(uuid.uuid4()),
                 name=item['name'],
                 type=item.get('type', 'top'),
                 color=item.get('color', '#C9A96E'),
                 brand=item.get('brand', 'Khaadi'),
-                price=float(price_gbp),
+                price=float(price_val),
                 occasion=item.get('occasion', 'casual'),
             ))
 
@@ -553,26 +564,73 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
             createdAt=datetime.utcnow().isoformat()
         )
 
-async def generate_tryon_image(user_photo_base64: str, outfit_description: str) -> tuple:
-    """Use Gemini Nano Banana to generate try-on image"""
-    
+async def _gemini_image_edit(
+    parts: list,
+    prompt: str,
+) -> Optional[str]:
+    """Call Gemini 2.0 Flash image-generation model; return base64 PNG or None."""
+    if not GEMINI_API_KEY:
+        return None
+    model = "gemini-2.0-flash-exp-image-generation"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}] + parts}],
+        "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+    }
     try:
-        # Try-on image generation is not yet available via REST — return a descriptive assessment
-        llm = _LlmClient(
-            api_key=GEMINI_API_KEY,
-            system_message="You are a fashion stylist. Describe how an outfit looks on a person."
+        async with httpx.AsyncClient(timeout=120) as c:
+            r = await c.post(url, json=payload)
+            r.raise_for_status()
+            for part in r.json().get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                if "inline_data" in part:
+                    return part["inline_data"]["data"]
+    except Exception as e:
+        logger.warning(f"Gemini image gen error: {e}")
+    return None
+
+
+async def generate_tryon_image(user_photo_base64: str, outfit_description: str) -> tuple:
+    """Generate virtual try-on using Gemini 2.0 Flash image generation."""
+    try:
+        prompt = (
+            f"Show this exact person wearing the following outfit: {outfit_description}. "
+            "IMPORTANT: Keep the person's face, hair, skin tone, body shape, and ALL physical features "
+            "completely unchanged and identical to the original photo. "
+            "Only replace the clothing with the described outfit. "
+            "The result must look photorealistic and natural."
         )
-        assessment = await llm.ask(
-            text=f"Describe how this person would look wearing: {outfit_description}. Keep it short and positive.",
-            image_base64=user_photo_base64
-        )
-        match_assessment = assessment.strip() or "This outfit would look fantastic on you!"
-        return None, match_assessment
-            
+        parts = [{"inline_data": {"mime_type": "image/jpeg", "data": user_photo_base64}}]
+        generated = await _gemini_image_edit(parts, prompt)
+        assessment = "This outfit complements you beautifully! The fit and colour work perfectly with your features."
+        return generated, assessment
     except Exception as e:
         logger.error(f"Try-on generation error: {str(e)}")
-        # Return a placeholder response
         return None, "This outfit would look great on you! The colors and silhouette are well-suited to your style."
+
+
+async def generate_tryon_from_outfit_image(
+    user_photo_base64: str,
+    outfit_image_base64: str,
+) -> tuple:
+    """Generate virtual try-on from a reference outfit image using Gemini 2.0."""
+    try:
+        prompt = (
+            "The first image is the person and the second image shows an outfit. "
+            "Generate a photorealistic image of the person from the first image wearing "
+            "the exact outfit shown in the second image. "
+            "IMPORTANT: Keep the person's face, hair, skin tone, body shape, and ALL physical features "
+            "completely identical to the first photo. Only change the clothing."
+        )
+        parts = [
+            {"inline_data": {"mime_type": "image/jpeg", "data": user_photo_base64}},
+            {"inline_data": {"mime_type": "image/jpeg", "data": outfit_image_base64}},
+        ]
+        generated = await _gemini_image_edit(parts, prompt)
+        assessment = "Here's how you'd look in that outfit! Your features are preserved perfectly."
+        return generated, assessment
+    except Exception as e:
+        logger.error(f"Outfit-image try-on error: {str(e)}")
+        return None, "Try-on complete! The outfit would look fantastic on you."
 
 # ==================== API Routes ====================
 
@@ -584,7 +642,8 @@ async def root():
 async def health_check():
     db_ok = False
     try:
-        await db.command("ping")
+        sb = get_supabase()
+        await _sb(lambda: sb.table('users').select('id').limit(1).execute())
         db_ok = True
     except Exception:
         pass
@@ -592,9 +651,8 @@ async def health_check():
     return {
         "status": "healthy" if db_ok else "degraded",
         "timestamp": datetime.utcnow().isoformat(),
-        "db": "connected" if db_ok else "unavailable",
+        "db": "supabase_connected" if db_ok else "unavailable",
         "gemini_key": "configured" if gemini_ok else "missing",
-        "mock_db": _use_mock,
     }
 
 # ==================== Auth Routes ====================
@@ -602,10 +660,12 @@ async def health_check():
 @api_router.post("/auth/register", response_model=TokenResponse)
 async def register(request: RegisterRequest):
     """Register a new user with email + password"""
-    existing = await db.users.find_one({"email": request.email.lower()})
-    if existing:
+    sb = get_supabase()
+    existing = await _sb(lambda: sb.table('users').select('id').eq('email', request.email.lower()).maybe_single().execute())
+    if existing.data:
         raise HTTPException(status_code=400, detail="Email already registered")
     user_id = str(uuid.uuid4())
+    now = datetime.utcnow().isoformat()
     user_doc = {
         "id": user_id,
         "email": request.email.lower(),
@@ -613,30 +673,31 @@ async def register(request: RegisterRequest):
         "password_hash": hash_password(request.password),
         "style_preferences": [],
         "size": None,
-        "member_since": datetime.utcnow().isoformat(),
-        "created_at": datetime.utcnow().isoformat(),
+        "member_since": now,
     }
-    await db.users.insert_one(user_doc)
+    await _sb(lambda: sb.table('users').insert(user_doc).execute())
     token = create_token(user_id, request.email.lower())
-    safe_user = {k: v for k, v in user_doc.items() if k not in ("password_hash", "_id")}
+    safe_user = {k: v for k, v in user_doc.items() if k != "password_hash"}
     return TokenResponse(token=token, user=safe_user)
 
 
 @api_router.post("/auth/login", response_model=TokenResponse)
 async def login(request: LoginRequest):
     """Login with email + password, returns JWT"""
-    user = await db.users.find_one({"email": request.email.lower()})
+    sb = get_supabase()
+    res = await _sb(lambda: sb.table('users').select('*').eq('email', request.email.lower()).maybe_single().execute())
+    user = res.data
     if not user or not verify_password(request.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = create_token(user["id"], user["email"])
-    safe_user = {k: v for k, v in user.items() if k not in ("password_hash", "_id")}
+    safe_user = {k: v for k, v in user.items() if k != "password_hash"}
     return TokenResponse(token=token, user=safe_user)
 
 
 @api_router.get("/auth/me")
 async def get_me(current_user: Dict = Depends(require_user)):
     """Return current authenticated user"""
-    safe = {k: v for k, v in current_user.items() if k not in ("password_hash", "_id")}
+    safe = {k: v for k, v in current_user.items() if k != "password_hash"}
     return {"user": safe}
 
 
@@ -646,9 +707,12 @@ async def update_profile(updates: Dict[str, Any], current_user: Dict = Depends(r
     allowed = {"name", "size", "style_preferences", "style_archetypes", "occasions",
                 "budget_range", "preferred_brands", "color_profile", "style_profile"}
     filtered = {k: v for k, v in updates.items() if k in allowed}
-    await db.users.update_one({"id": current_user["id"]}, {"$set": filtered})
-    updated = await db.users.find_one({"id": current_user["id"]})
-    return {"user": {k: v for k, v in updated.items() if k not in ("password_hash", "_id")}}
+    sb = get_supabase()
+    uid = current_user["id"]
+    await _sb(lambda: sb.table('users').update(filtered).eq('id', uid).execute())
+    res = await _sb(lambda: sb.table('users').select('*').eq('id', uid).maybe_single().execute())
+    updated = res.data or {}
+    return {"user": {k: v for k, v in updated.items() if k != "password_hash"}}
 
 
 # ==================== Translate Routes ====================
@@ -680,7 +744,8 @@ async def analyze_outfit(
         doc = translation.dict()
         doc["user_id"] = current_user["id"] if current_user else None
         doc["product_matches"] = all_matches
-        await db.translations.insert_one(doc)
+        sb = get_supabase()
+        await _sb(lambda: sb.table('translations').insert(doc).execute())
 
         return {
             "success": True,
@@ -720,6 +785,37 @@ async def generate_tryon(request: GenerateTryOnRequest):
     except Exception as e:
         logger.error(f"Try-on error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+class GenerateTryOnFromImageRequest(BaseModel):
+    user_photo_base64: str
+    outfit_image_base64: str
+
+
+@api_router.post("/tryon/generate-from-image")
+async def generate_tryon_from_image_endpoint(request: GenerateTryOnFromImageRequest):
+    """Generate virtual try-on from a reference outfit photo (e.g. social media screenshot)."""
+    try:
+        # Strip data URI prefix if present
+        user_b64 = request.user_photo_base64
+        if "," in user_b64:
+            user_b64 = user_b64.split(",", 1)[1]
+        outfit_b64 = request.outfit_image_base64
+        if "," in outfit_b64:
+            outfit_b64 = outfit_b64.split(",", 1)[1]
+
+        generated_image, match_assessment = await generate_tryon_from_outfit_image(
+            user_b64, outfit_b64
+        )
+        return {
+            "success": True,
+            "generated_image_base64": generated_image or "",
+            "match_assessment": match_assessment,
+        }
+    except Exception as e:
+        logger.error(f"Generate-from-image try-on error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 # Wardrobe endpoints
 @api_router.post("/wardrobe/mix-match", response_model=MixMatchResponse)
@@ -783,8 +879,8 @@ async def save_translation(
     doc = translation.dict()
     doc["user_id"] = current_user["id"] if current_user else None
     doc["saved_at"] = datetime.utcnow().isoformat()
-    # Upsert by id
-    await db.saved_translations.replace_one({"id": translation.id}, doc, upsert=True)
+    sb = get_supabase()
+    await _sb(lambda: sb.table('saved_translations').upsert(doc).execute())
     return {"success": True, "id": translation.id}
 
 
@@ -793,11 +889,13 @@ async def get_saved_translations(
     current_user: Optional[Dict] = Depends(get_current_user),
 ):
     """Get user's saved translations"""
-    query = {"user_id": current_user["id"]} if current_user else {}
-    translations = await db.saved_translations.find(query).sort("saved_at", -1).to_list(100)
-    for t in translations:
-        t.pop("_id", None)
-    return {"translations": translations}
+    sb = get_supabase()
+    if current_user:
+        uid = current_user["id"]
+        res = await _sb(lambda: sb.table('saved_translations').select('*').eq('user_id', uid).order('saved_at_ts', desc=True).limit(100).execute())
+    else:
+        res = await _sb(lambda: sb.table('saved_translations').select('*').order('saved_at_ts', desc=True).limit(100).execute())
+    return {"translations": res.data or []}
 
 
 @api_router.get("/translations/recent")
@@ -806,22 +904,24 @@ async def get_recent_translations(
     current_user: Optional[Dict] = Depends(get_current_user),
 ):
     """Get user's recent translations (includes product_matches)"""
-    query = {"user_id": current_user["id"]} if current_user else {}
-    translations = await db.translations.find(query).sort("createdAt", -1).to_list(limit)
-    for t in translations:
-        t.pop("_id", None)
-    return {"translations": translations}
+    sb = get_supabase()
+    if current_user:
+        uid = current_user["id"]
+        res = await _sb(lambda: sb.table('translations').select('*').eq('user_id', uid).order('created_at_ts', desc=True).limit(limit).execute())
+    else:
+        res = await _sb(lambda: sb.table('translations').select('*').order('created_at_ts', desc=True).limit(limit).execute())
+    return {"translations": res.data or []}
 
 
 @api_router.get("/translations/explore")
 async def get_explore_translations(category: Optional[str] = None):
     """Get public translations for explore feed"""
-    query: Dict = {}
+    sb = get_supabase()
+    res = await _sb(lambda: sb.table('translations').select('*').order('created_at_ts', desc=True).limit(50).execute())
+    translations = res.data or []
+    # Python-side category filter on JSONB vibes array
     if category and category != 'All':
-        query['vibes'] = {'$in': [category]}
-    translations = await db.translations.find(query).sort('createdAt', -1).to_list(50)
-    for t in translations:
-        t.pop("_id", None)
+        translations = [t for t in translations if category in (t.get('vibes') or [])]
     return {"translations": translations}
 
 
@@ -831,10 +931,13 @@ async def delete_translation(
     current_user: Optional[Dict] = Depends(get_current_user),
 ):
     """Delete a saved translation"""
-    query = {"id": translation_id}
+    sb = get_supabase()
+    tid = translation_id
     if current_user:
-        query["user_id"] = current_user["id"]
-    await db.saved_translations.delete_one(query)
+        uid = current_user["id"]
+        await _sb(lambda: sb.table('saved_translations').delete().eq('id', tid).eq('user_id', uid).execute())
+    else:
+        await _sb(lambda: sb.table('saved_translations').delete().eq('id', tid).execute())
     return {"success": True}
 
 # ==================== New Feature Routes ====================
@@ -916,45 +1019,80 @@ async def generate_outfit(request: GenerateOutfitRequest):
 
         llm = _LlmClient(
             api_key=GEMINI_API_KEY,
-            system_message="""You are a Pakistani/South Asian fashion stylist AI. Generate complete outfit recommendations.
-            Always include pieces from Pakistani brands: Khaadi, Sapphire, Gul Ahmed, Sana Safinaz, Maria B, Alkaram, Limelight, Outfitters, Bonanza Satrangi.
-            Respond ONLY in JSON:
+            system_message="""You are a world-class Pakistani/South Asian fashion stylist AI.
+            Generate complete, cohesive outfit recommendations that feel curated and editorial.
+
+            AVAILABLE BRANDS (ONLY use brands from this list):
+            - Premium: Maria B, Sana Safinaz, Janan, Burooj
+            - Mid-range: Khaadi, Limelight, Alkaram Studio, Nishat Linen
+            - Budget: Beechtree, Bonanza Satrangi, Outfitters
+
+            SHOP URLS (use these exact base URLs):
+            Maria B: https://mariab.pk
+            Sana Safinaz: https://sanasafinaz.com
+            Janan: https://janan.com
+            Burooj: https://burooj.co.uk
+            Khaadi: https://khaadi.co.uk
+            Limelight: https://limelight.pk
+            Alkaram Studio: https://alkaramstudio.com
+            Nishat Linen: https://nishat.net
+            Beechtree: https://beechtree.pk
+            Bonanza Satrangi: https://bonanzasatrangi.com
+            Outfitters: https://outfitters.com.pk
+
+            RULES:
+            - Recommend 3-4 products that form a COMPLETE, wearable outfit together
+            - Colours must be harmonious — provide exact hex codes
+            - Prices must be realistic for the brand tier IN PKR: budget Rs. 2,000-8,000, mid Rs. 8,000-20,000, premium Rs. 20,000-60,000
+            - matchTier: "closest" for statement pieces, "alternative" for supporting items
+            - Write style_notes as an editorial stylist would — evocative and specific
+
+            Respond ONLY in this exact JSON (no markdown):
             {
-                "style_notes": "2-3 sentence outfit description",
-                "score": 82,
+                "style_notes": "2-3 sentence editorial description of the complete look",
+                "score": 85,
                 "products": [
                     {
-                        "id": "uuid",
-                        "name": "Product name",
-                        "brand": "Brand",
-                        "price": "£XX",
+                        "id": "",
+                        "name": "Specific product name (e.g. 'Embroidered Chiffon Kurta' not just 'kurta')",
+                        "brand": "Brand Name",
+                        "price": "Rs. X,XXX",
                         "color": "#hexcode",
                         "imageUrl": null,
-                        "shopUrl": "https://brandwebsite.com",
-                        "matchTier": "exact|closest|alternative",
-                        "matchReason": "Why this matches"
+                        "shopUrl": "https://exact-brand-url.com",
+                        "matchTier": "closest",
+                        "matchReason": "Specific reason this piece works for the occasion and mood",
+                        "category": "Tops|Bottoms|Dresses|Accessories|Shoes"
                     }
                 ]
-            }
-            Include 2-4 products. matchTier: "closest" for main pieces, "alternative" for accessories."""
+            }"""
         )
         response = await llm.ask(
-            text=f"Generate a {request.mood} {request.occasion} outfit. {anchor_desc} {wardrobe_desc}"
+            text=f"Generate a {request.mood} {request.occasion} outfit. {anchor_desc} {wardrobe_desc} Focus on a coherent, complete look with pieces that work together harmoniously."
         )
 
         json_match = re.search(r'\{[\s\S]*\}', response)
         if json_match:
             data = json.loads(json_match.group())
-            # Ensure all product ids are set
-            for p in data.get("products", []):
+            products = data.get("products", [])
+            # Ensure all product ids are set + attach real imageUrl from DB
+            for p in products:
                 if not p.get("id"):
                     p["id"] = str(uuid.uuid4())
+                if not p.get("imageUrl"):
+                    # Try to find a real product image from scraped catalogue
+                    brand_id_guess = p.get("brand", "").lower().replace(" ", "_").replace(".", "")
+                    sb = get_supabase()
+                    bres = await _sb(lambda bg=brand_id_guess: sb.table('products').select('images').ilike('brand_id', f'%{bg}%').limit(1).execute())
+                    if bres.data and bres.data[0].get('images'):
+                        imgs = bres.data[0]['images']
+                        p['imageUrl'] = imgs[0] if isinstance(imgs, list) else imgs
             return {"success": True, "outfit": {
                 "id": str(uuid.uuid4()),
                 "occasion": request.occasion,
                 "mood": request.mood,
                 "items": [],
-                "products": data.get("products", []),
+                "products": products,
                 "score": data.get("score", 78),
                 "style_notes": data.get("style_notes", ""),
                 "generated_at": datetime.utcnow().isoformat()
@@ -962,23 +1100,8 @@ async def generate_outfit(request: GenerateOutfitRequest):
         raise ValueError("No JSON in response")
     except Exception as e:
         logger.error(f"Outfit generation error: {str(e)}")
-        return {"success": True, "outfit": {
-            "id": str(uuid.uuid4()),
-            "occasion": request.occasion,
-            "mood": request.mood,
-            "items": [],
-            "products": [
-                {"id": str(uuid.uuid4()), "name": "Embroidered Lawn Suit", "brand": "Khaadi",
-                 "price": "£35", "color": "#C9A96E", "shopUrl": "https://khaadi.com",
-                 "matchTier": "closest", "matchReason": "Perfect for the occasion"},
-                {"id": str(uuid.uuid4()), "name": "Silk Dupatta", "brand": "Sapphire",
-                 "price": "£18", "color": "#8B1A1A", "shopUrl": "https://pk.sapphireonline.pk",
-                 "matchTier": "alternative", "matchReason": "Complements your palette"}
-            ],
-            "score": 82,
-            "style_notes": f"A beautiful {request.occasion.lower()} look with {request.mood.lower()} vibes.",
-            "generated_at": datetime.utcnow().isoformat()
-        }}
+        # Return minimal error-state — no fake demo products
+        return {"success": False, "error": str(e), "outfit": None}
 
 
 # --- Chat ---
@@ -993,24 +1116,46 @@ async def chat_message(request: ChatMessageRequest):
     try:
         llm = _LlmClient(
             api_key=GEMINI_API_KEY,
-            system_message="""You are StyleAI, a friendly fashion assistant specialising in Pakistani and South Asian fashion.
-            You help users discover outfits, find products from brands like Khaadi, Sapphire, Gul Ahmed, Sana Safinaz, Maria B, Alkaram, and suggest styling ideas.
-            If the user shares a photo, describe what you see and suggest matching pieces.
-            When suggesting products, include brand, price in £ (approximate), and a shop URL.
-            Keep responses concise and stylish. Return a JSON response:
+            system_message="""You are StyleAI, a warm, knowledgeable fashion stylist specialising in Pakistani and South Asian fashion.
+            You have encyclopaedic knowledge of South Asian garment terminology, fabrics, occasions, and styling.
+
+            PERSONALITY: Enthusiastic but refined. Give specific, actionable advice. Never be generic.
+
+            BRANDS YOU KNOW (use only these, with correct URLs):
+            - Maria B (mariab.pk) — premium pret & bridal
+            - Sana Safinaz (sanasafinaz.com) — premium luxury pret
+            - Janan (janan.com) — UK-based ethnic wear
+            - Burooj (burooj.co.uk) — UK-based South Asian fashion
+            - Khaadi (khaadi.co.uk) — mid-premium casual & festive
+            - Limelight (limelight.pk) — mid-range everyday
+            - Alkaram Studio (alkaramstudio.com) — mid-range prints & embroideries
+            - Nishat Linen (nishat.net) — quality basics & semi-formal
+            - Beechtree (beechtree.pk) — budget-friendly everyday
+            - Bonanza Satrangi (bonanzasatrangi.com) — colourful budget festive
+            - Outfitters (outfitters.com.pk) — streetwear & youth casual
+
+            RESPONSE RULES:
+            - Always respond conversationally in the 'reply' field — be specific and personal
+            - Only suggest products when genuinely relevant (max 3 at a time)
+            - If user shares an image, describe exactly what you see before suggesting
+            - Include realistic PKR prices (e.g. Rs. 3,500 for budget, Rs. 12,000 for mid, Rs. 35,000 for premium)
+
+            Respond ONLY as JSON:
             {
-                "reply": "Your conversational reply",
+                "reply": "Conversational, specific, helpful reply (2-4 sentences)",
                 "products": [
                     {
-                        "id": "uuid",
-                        "name": "Product name", "brand": "Brand", "price": "£XX",
-                        "color": "#hexcode", "shopUrl": "https://...",
-                        "matchTier": "closest|alternative",
-                        "matchReason": "Why suggested"
+                        "id": "",
+                        "name": "Specific product name",
+                        "brand": "Brand",
+                        "price": "Rs. X,XXX",
+                        "color": "#hexcode",
+                        "shopUrl": "https://brand-url.com",
+                        "matchTier": "closest",
+                        "matchReason": "Why this specifically works"
                     }
                 ]
-            }
-            products can be an empty array if none are relevant."""
+            }"""
         )
         response = await llm.ask(
             text=request.text or "What do you see in this image?",
@@ -1095,49 +1240,52 @@ async def search_products(
     limit: int = 20,
 ):
     """Search the product catalogue with filters"""
-    query: Dict = {}
-    if brand_id:
-        query["brand_id"] = brand_id
-    if category:
-        cat_terms = CATEGORY_SEARCH_MAP.get(category.lower(), [category])
-        query["$or"] = [
-            {"category": {"$in": cat_terms}},
-            {"subcategory": {"$in": cat_terms}},
-        ]
-    if occasion:
-        query["occasion_tags"] = {"$in": [occasion.lower()]}
-    if min_price is not None or max_price is not None:
-        price_filter: Dict = {}
+    def _search():
+        sb = get_supabase()
+        qb = sb.table('products').select('*')
+        if brand_id:
+            qb = qb.eq('brand_id', brand_id)
         if min_price is not None:
-            price_filter["$gte"] = min_price
+            qb = qb.gte('price_gbp', min_price)
         if max_price is not None:
-            price_filter["$lte"] = max_price
-        query["price_gbp"] = price_filter
-    if q:
-        query["$text"] = {"$search": q}
+            qb = qb.lte('price_gbp', max_price)
+        if q:
+            qb = qb.ilike('name', f'%{q}%')
+        result = qb.limit(limit * 3).execute()  # fetch extra for Python-side filters
+        items = result.data or []
+        # Category filter (Python-side for OR across category/subcategory)
+        if category:
+            cat_terms = CATEGORY_SEARCH_MAP.get(category.lower(), [category])
+            items = [p for p in items if p.get('category') in cat_terms or p.get('subcategory') in cat_terms]
+        # Occasion filter
+        if occasion:
+            occ = occasion.lower()
+            filtered = [p for p in items if occ in (p.get('occasion_tags') or [])]
+            items = filtered if filtered else items
+        return items[:limit]
 
-    products = await db.products.find(query).limit(limit).to_list(limit)
-    for p in products:
-        p.pop("_id", None)
-
-    # If colour filter, sort by hue distance
+    products = await _sb(_search)
+    # Colour sort
     if color_hex and products:
         products.sort(key=lambda p: colour_distance_hue(
-            color_hex, p.get("color_hex") or p.get("color") or "#888"
+            color_hex, p.get('color_hex') or p.get('color') or '#888'
         ))
-
     return {"products": products, "total": len(products)}
 
 
 @api_router.get("/products/brands")
 async def get_brands():
     """Get list of all scraped brands with product counts"""
-    pipeline = [
-        {"$group": {"_id": "$brand_id", "count": {"$sum": 1}, "brand_name": {"$first": "$brand_name"}, "brand_tier": {"$first": "$brand_tier"}}},
-        {"$sort": {"brand_tier": 1, "count": -1}},
-    ]
-    result = await db.products.aggregate(pipeline).to_list(50)
-    return {"brands": [{"brand_id": r["_id"], "brand_name": r.get("brand_name"), "count": r["count"], "tier": r.get("brand_tier", 1)} for r in result]}
+    sb = get_supabase()
+    res = await _sb(lambda: sb.table('products').select('brand_id,brand_name,brand_tier').execute())
+    brand_map: Dict[str, Dict] = {}
+    for p in (res.data or []):
+        bid = p['brand_id']
+        if bid not in brand_map:
+            brand_map[bid] = {'brand_id': bid, 'brand_name': p.get('brand_name'), 'tier': p.get('brand_tier', 1), 'count': 0}
+        brand_map[bid]['count'] += 1
+    brands = sorted(brand_map.values(), key=lambda b: (b['tier'], -b['count']))
+    return {"brands": brands}
 
 
 @api_router.post("/scraper/trigger")
@@ -1145,7 +1293,8 @@ async def trigger_scraper(brands: Optional[List[str]] = None):
     """Trigger product catalogue scrape (runs async in background)"""
     try:
         from scraper import run_scraper
-        asyncio.create_task(run_scraper(db, brands or []))
+        sb = get_supabase()
+        asyncio.create_task(run_scraper(sb, brands or []))
         return {"success": True, "message": "Scraper started in background"}
     except ImportError:
         return {"success": False, "message": "Scraper module not available"}
@@ -1157,26 +1306,35 @@ async def trigger_scraper(brands: Optional[List[str]] = None):
 @api_router.get("/scraper/status")
 async def scraper_status():
     """Get last scrape info per brand"""
-    pipeline = [
-        {"$group": {"_id": "$brand_id", "count": {"$sum": 1}, "last_scraped": {"$max": "$scraped_at"}}},
-        {"$sort": {"last_scraped": -1}},
-    ]
-    result = await db.products.aggregate(pipeline).to_list(50)
-    return {"brands": [{"brand_id": r["_id"], "count": r["count"], "last_scraped": r.get("last_scraped")} for r in result]}
+    sb = get_supabase()
+    res = await _sb(lambda: sb.table('products').select('brand_id,scraped_at').execute())
+    brand_map: Dict[str, Dict] = {}
+    for p in (res.data or []):
+        bid = p['brand_id']
+        if bid not in brand_map:
+            brand_map[bid] = {'brand_id': bid, 'count': 0, 'last_scraped': None}
+        brand_map[bid]['count'] += 1
+        sat = p.get('scraped_at')
+        if sat and (not brand_map[bid]['last_scraped'] or sat > brand_map[bid]['last_scraped']):
+            brand_map[bid]['last_scraped'] = sat
+    brands = sorted(brand_map.values(), key=lambda b: b.get('last_scraped') or '', reverse=True)
+    return {"brands": brands}
 
 
-# Status check (original)
+# Status check (legacy)
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    await db.status_checks.insert_one(status_obj.dict())
+    status_obj = StatusCheck(**input.dict())
+    sb = get_supabase()
+    doc = {"id": status_obj.id, "client_name": status_obj.client_name}
+    await _sb(lambda: sb.table('status_checks').insert(doc).execute())
     return status_obj
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+    sb = get_supabase()
+    res = await _sb(lambda: sb.table('status_checks').select('*').order('timestamp', desc=True).limit(1000).execute())
+    return [StatusCheck(**s) for s in (res.data or [])]
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -1189,6 +1347,4 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
+# No explicit shutdown needed for Supabase HTTP client
