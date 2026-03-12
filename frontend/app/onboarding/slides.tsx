@@ -1,7 +1,7 @@
 // app/onboarding/slides.tsx — Full-bleed feature slides with Unsplash photos
 import React, { useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Dimensions, Pressable, ScrollView, Image,
+  View, Text, StyleSheet, Pressable, ScrollView, Image, useWindowDimensions, ImageSourcePropType,
 } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
@@ -13,14 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
-const { width: W, height: H } = Dimensions.get('window');
-
 const SLIDES = [
   {
     id: 1,
     title: 'Screenshot Any Look',
     subtitle: 'Spot an outfit on Instagram, TikTok or Pinterest? Screenshot it — StyleBridge does the rest.',
-    photo: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&q=80',
+    photo: require('../../public/slide1.png') as ImageSourcePropType,
     accent: '#C9864A',
     tag: 'DISCOVER',
   },
@@ -28,7 +26,7 @@ const SLIDES = [
     id: 2,
     title: 'AI Translates Your Style',
     subtitle: 'Western to South Asian. Desi to Western. Or beautiful fusion — your choice.',
-    photo: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=800&q=80',
+    photo: require('../../public/slide2.png') as ImageSourcePropType,
     accent: '#5B9E8A',
     tag: 'TRANSLATE',
   },
@@ -36,7 +34,7 @@ const SLIDES = [
     id: 3,
     title: 'Shop Pakistani Brands',
     subtitle: 'Khaadi, Limelight, Alkaram & more — all prices in PKR, with direct shop links.',
-    photo: 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=800&q=80',
+    photo: require('../../public/slide3.png') as ImageSourcePropType,
     accent: '#C9A96E',
     tag: 'SHOP PKR',
   },
@@ -44,7 +42,7 @@ const SLIDES = [
     id: 4,
     title: 'Virtual Try-On',
     subtitle: 'Upload your photo and see exactly how any outfit looks on you before buying.',
-    photo: 'https://images.unsplash.com/photo-1512436991641-6745cdb1723f?w=800&q=80',
+    photo: require('../../public/slide4.png') as ImageSourcePropType,
     accent: '#C47AB0',
     tag: 'TRY ON',
   },
@@ -52,18 +50,21 @@ const SLIDES = [
     id: 5,
     title: 'Your Digital Wardrobe',
     subtitle: 'Build your closet, generate daily outfits and track every look you own.',
-    photo: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?w=800&q=80',
+    photo: require('../../public/slide5.png') as ImageSourcePropType,
     accent: '#6A9EC5',
     tag: 'WARDROBE',
   },
 ];
 
 export default function SlidesScreen() {
+  const { width: W, height: H } = useWindowDimensions();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   const [current, setCurrent] = useState(0);
   const scrollX = useSharedValue(0);
+  const isSmall = W < 375;
+  const isLarge = W >= 430;
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => { scrollX.value = e.contentOffset.x; },
@@ -98,16 +99,18 @@ export default function SlidesScreen() {
           <View key={slide.id} style={{ width: W, height: H }}>
             {/* Fallback dark background */}
             <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#0A0806' }]} />
-            {/* Unsplash photo */}
-            <Image
-              source={{ uri: slide.photo }}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="cover"
-            />
+            {/* Full image without crop */}
+            <View style={styles.slideImageWrap}>
+              <Image
+                source={slide.photo}
+                style={styles.slideImage}
+                resizeMode="contain"
+              />
+            </View>
             {/* Gradient overlay */}
             <LinearGradient
-              colors={['rgba(0,0,0,0.18)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.65)', 'rgba(0,0,0,0.9)']}
-              locations={[0, 0.3, 0.65, 1]}
+              colors={['rgba(0,0,0,0.06)', 'rgba(0,0,0,0.02)', 'rgba(0,0,0,0.28)', 'rgba(0,0,0,0.56)']}
+              locations={[0, 0.45, 0.76, 1]}
               style={StyleSheet.absoluteFillObject}
             />
           </View>
@@ -128,7 +131,7 @@ export default function SlidesScreen() {
       </Pressable>
 
       {/* Content card */}
-      <View style={[styles.card, { paddingBottom: insets.bottom + 32 }]}>
+      <View style={[styles.card, { paddingBottom: insets.bottom + (isSmall ? 22 : 32) }]}>
         {/* Dots */}
         <View style={styles.dots}>
           {SLIDES.map((_, i) => (
@@ -144,8 +147,22 @@ export default function SlidesScreen() {
           ))}
         </View>
 
-        <Text style={styles.title}>{SLIDES[current].title}</Text>
-        <Text style={styles.subtitle}>{SLIDES[current].subtitle}</Text>
+        <Text
+          style={[
+            styles.title,
+            { fontSize: isSmall ? 26 : isLarge ? 34 : 30, lineHeight: isSmall ? 32 : isLarge ? 42 : 38 },
+          ]}
+        >
+          {SLIDES[current].title}
+        </Text>
+        <Text
+          style={[
+            styles.subtitle,
+            { fontSize: isSmall ? 15 : 17, lineHeight: isSmall ? 23 : 26, marginBottom: isSmall ? 24 : 32 },
+          ]}
+        >
+          {SLIDES[current].subtitle}
+        </Text>
 
         <Pressable
           style={[styles.nextBtn, { backgroundColor: SLIDES[current].accent }]}
@@ -196,6 +213,17 @@ const styles = StyleSheet.create({
   },
   dots: { flexDirection: 'row', gap: 6, marginBottom: 20 },
   dot: { height: 4, borderRadius: 2 },
+  slideImageWrap: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  slideImage: {
+    width: '125%',
+    height: '125%',
+    backgroundColor: '#0A0806',
+  },
   title: {
     ...typography.displayMedium,
     color: '#FAF7F0',
