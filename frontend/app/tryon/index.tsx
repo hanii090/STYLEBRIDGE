@@ -13,6 +13,7 @@ import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCameraPermission, requestMediaLibraryPermission } from '../../services/imageUtils';
 import * as Haptics from 'expo-haptics';
 import {
   CaretLeft,
@@ -34,17 +35,15 @@ import { generateTryOn, generateTryOnFromImage } from '../../services/api';
 type TryOnMode = 'translation' | 'photo';
 
 async function pickImageWithPermission(useCamera: boolean): Promise<string | null> {
-  if (useCamera) {
-    const perm = await ImagePicker.requestCameraPermissionsAsync();
-    if (!perm.granted) { Alert.alert('Permission required', 'Camera access is needed.'); return null; }
-    const result = await ImagePicker.launchCameraAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.8, base64: true });
-    return (!result.canceled && result.assets[0].base64) ? result.assets[0].base64 : null;
-  } else {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) { Alert.alert('Permission required', 'Gallery access is needed.'); return null; }
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.8, base64: true });
-    return (!result.canceled && result.assets[0].base64) ? result.assets[0].base64 : null;
-  }
+  const hasPermission = useCamera
+    ? await requestCameraPermission()
+    : await requestMediaLibraryPermission();
+  if (!hasPermission) return null;
+
+  const result = useCamera
+    ? await ImagePicker.launchCameraAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.8, base64: true })
+    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.8, base64: true });
+  return (!result.canceled && result.assets[0].base64) ? result.assets[0].base64 : null;
 }
 
 const bodyTypes = ['Slim', 'Regular', 'Athletic', 'Plus'];

@@ -2,6 +2,7 @@
 // Compression, validation, base64 conversion, permission handling
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { Alert, Linking, Platform } from 'react-native';
 
 export interface ImagePickResult {
   uri: string;
@@ -22,14 +23,57 @@ const MAX_SIZE_MB = 4;
 
 async function requestPermission(type: 'camera' | 'library'): Promise<boolean> {
   console.log('[imageUtils] requesting permission for:', type);
-  if (type === 'camera') {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    console.log('[imageUtils] camera permission status:', status);
-    return status === 'granted';
+  const result = type === 'camera'
+    ? await ImagePicker.requestCameraPermissionsAsync()
+    : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+  console.log(`[imageUtils] ${type} permission status:`, result.status, 'canAskAgain:', result.canAskAgain);
+
+  if (result.status === 'granted') return true;
+
+  // Permission permanently denied — prompt user to open Settings
+  if (!result.canAskAgain) {
+    const label = type === 'camera' ? 'Camera' : 'Photo Library';
+    Alert.alert(
+      `${label} Access Required`,
+      `You have previously denied ${label.toLowerCase()} access. Please enable it in your device Settings to use this feature.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ],
+    );
   }
-  const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  console.log('[imageUtils] library permission status:', status);
-  return status === 'granted';
+
+  return false;
+}
+
+// ── Permission status helpers (used by profile toggles) ─────────────────────
+
+export interface PermissionStatus {
+  granted: boolean;
+  canAskAgain: boolean;
+}
+
+export async function getCameraPermissionStatus(): Promise<PermissionStatus> {
+  const result = await ImagePicker.getCameraPermissionsAsync();
+  return { granted: result.status === 'granted', canAskAgain: result.canAskAgain ?? true };
+}
+
+export async function getMediaLibraryPermissionStatus(): Promise<PermissionStatus> {
+  const result = await ImagePicker.getMediaLibraryPermissionsAsync();
+  return { granted: result.status === 'granted', canAskAgain: result.canAskAgain ?? true };
+}
+
+export async function requestCameraPermission(): Promise<boolean> {
+  return requestPermission('camera');
+}
+
+export async function requestMediaLibraryPermission(): Promise<boolean> {
+  return requestPermission('library');
+}
+
+export function openAppSettings(): void {
+  Linking.openSettings();
 }
 
 async function compressAndConvert(uri: string): Promise<ImagePickResult> {

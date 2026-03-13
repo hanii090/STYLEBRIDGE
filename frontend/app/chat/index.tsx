@@ -15,6 +15,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
+import { requestCameraPermission, requestMediaLibraryPermission } from '../../services/imageUtils';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -98,11 +99,8 @@ export default function ChatScreen() {
 
   const pickImage = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Please allow access to your photo library in Settings.');
-      return;
-    }
+    const hasPermission = await requestMediaLibraryPermission();
+    if (!hasPermission) return;
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'images',
       quality: 0.8,
@@ -116,11 +114,8 @@ export default function ChatScreen() {
 
   const takePhoto = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Please allow camera access in Settings.');
-      return;
-    }
+    const hasPermission = await requestCameraPermission();
+    if (!hasPermission) return;
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: 'images',
       quality: 0.8,

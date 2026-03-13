@@ -15,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Camera, Sparkle, SunHorizon, Moon, Leaf } from '../../icons';
+import { requestCameraPermission } from '../../services/imageUtils';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -42,6 +43,8 @@ export default function ColorAnalysisScreen() {
 
   const pickPhoto = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const hasPermission = await requestCameraPermission();
+    if (!hasPermission) return;
     const res = await ImagePicker.launchCameraAsync({
       mediaTypes: 'images',
       quality: 0.8,

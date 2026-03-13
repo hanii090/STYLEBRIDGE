@@ -1,5 +1,5 @@
 // app/(tabs)/profile.tsx - Profile screen with warm design
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   ScrollView,
   Pressable,
   Image,
+  Switch,
+  AppState,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,7 +29,17 @@ import {
   Sparkle,
   ChatIcon as ChatCircleDots,
   Star,
+  Camera,
+  GalleryIcon,
 } from '../../icons';
+import {
+  getCameraPermissionStatus,
+  getMediaLibraryPermissionStatus,
+  requestCameraPermission,
+  requestMediaLibraryPermission,
+  openAppSettings,
+  type PermissionStatus,
+} from '../../services/imageUtils';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -73,6 +85,47 @@ export default function ProfileScreen() {
     wardrobeItems, setHasCompletedOnboarding, logoutUser,
   } = useStore();
   const quiz = getOnboardingQuiz();
+
+  // Permission status state
+  const [cameraStatus, setCameraStatus] = useState<PermissionStatus>({ granted: false, canAskAgain: true });
+  const [libraryStatus, setLibraryStatus] = useState<PermissionStatus>({ granted: false, canAskAgain: true });
+
+  const refreshPermissions = useCallback(async () => {
+    const [cam, lib] = await Promise.all([
+      getCameraPermissionStatus(),
+      getMediaLibraryPermissionStatus(),
+    ]);
+    setCameraStatus(cam);
+    setLibraryStatus(lib);
+  }, []);
+
+  useEffect(() => {
+    refreshPermissions();
+    // Re-check when user returns from Settings
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshPermissions();
+    });
+    return () => sub.remove();
+  }, [refreshPermissions]);
+
+  const handlePermissionToggle = async (type: 'camera' | 'library') => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const status = type === 'camera' ? cameraStatus : libraryStatus;
+    if (status.granted) {
+      // Already granted — open Settings so user can revoke if desired
+      openAppSettings();
+    } else if (status.canAskAgain) {
+      // Can still ask — request permission
+      const granted = type === 'camera'
+        ? await requestCameraPermission()
+        : await requestMediaLibraryPermission();
+      if (type === 'camera') setCameraStatus({ granted, canAskAgain: !granted });
+      else setLibraryStatus({ granted, canAskAgain: !granted });
+    } else {
+      // Permanently denied — direct to Settings
+      openAppSettings();
+    }
+  };
 
   const handleSettingPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -282,8 +335,65 @@ export default function ProfileScreen() {
           </View>
         </Animated.View>
 
+        {/* Permissions */}
+        <Animated.View entering={FadeInDown.delay(280).duration(320).easing(Easing.out(Easing.cubic))}>
+          <Text style={styles.sectionTitle}>Permissions</Text>
+          <Card variant="elevated" style={styles.settingsCard}>
+            <Pressable
+              style={[styles.settingItem, styles.settingItemBorder]}
+              onPress={() => handlePermissionToggle('camera')}
+            >
+              <View style={styles.settingIcon}>
+                <Camera size={20} color={colors.accent.primary} weight="duotone" />
+              </View>
+              <View style={styles.settingContent}>
+                <Text style={styles.settingTitle}>Camera</Text>
+                <Text style={styles.settingSubtitle}>
+                  {cameraStatus.granted
+                    ? 'Enabled — tap to manage in Settings'
+                    : cameraStatus.canAskAgain
+                      ? 'Not yet granted — tap to enable'
+                      : 'Denied — tap to enable in Settings'}
+                </Text>
+              </View>
+              <Switch
+                value={cameraStatus.granted}
+                onValueChange={() => handlePermissionToggle('camera')}
+                trackColor={{ false: colors.bg.tertiary, true: colors.accent.primary + '60' }}
+                thumbColor={cameraStatus.granted ? colors.accent.primary : colors.text.tertiary}
+                ios_backgroundColor={colors.bg.tertiary}
+              />
+            </Pressable>
+            <Pressable
+              style={styles.settingItem}
+              onPress={() => handlePermissionToggle('library')}
+            >
+              <View style={styles.settingIcon}>
+                <GalleryIcon size={20} color={colors.accent.primary} weight="duotone" />
+              </View>
+              <View style={styles.settingContent}>
+                <Text style={styles.settingTitle}>Photo Library</Text>
+                <Text style={styles.settingSubtitle}>
+                  {libraryStatus.granted
+                    ? 'Enabled — tap to manage in Settings'
+                    : libraryStatus.canAskAgain
+                      ? 'Not yet granted — tap to enable'
+                      : 'Denied — tap to enable in Settings'}
+                </Text>
+              </View>
+              <Switch
+                value={libraryStatus.granted}
+                onValueChange={() => handlePermissionToggle('library')}
+                trackColor={{ false: colors.bg.tertiary, true: colors.accent.primary + '60' }}
+                thumbColor={libraryStatus.granted ? colors.accent.primary : colors.text.tertiary}
+                ios_backgroundColor={colors.bg.tertiary}
+              />
+            </Pressable>
+          </Card>
+        </Animated.View>
+
         {/* Settings */}
-        <Animated.View entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Animated.View entering={FadeInDown.delay(320).duration(320).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Settings</Text>
           
           <Card variant="elevated" style={styles.settingsCard}>
