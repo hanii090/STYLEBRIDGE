@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
   saveBadgeText: {
     fontSize: 9,
     color: '#FFF',
-    fontWeight: '700',
+    fontFamily: 'DMSans_700Bold',
     letterSpacing: 0.8,
   },
   planPrice: {

@@ -83,20 +83,20 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.delay(40).duration(320).easing(Easing.out(Easing.cubic))} style={styles.header}>
+        <Animated.View entering={FadeInDown.delay(80).duration(600).easing(Easing.out(Easing.cubic))} style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <ArrowLeft size={20} color={colors.accent.primary} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(100).duration(380).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
+        <Animated.View entering={FadeInDown.delay(180).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
           <StyleBridgeLogo size={52} color={colors.accent.primary} />
           <Text style={styles.brandName}>Create your account</Text>
           <Text style={styles.tagline}>Join thousands of style explorers</Text>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(160).duration(380).easing(Easing.out(Easing.cubic))} style={styles.form}>
+        <Animated.View entering={FadeInDown.delay(300).duration(600).easing(Easing.out(Easing.cubic))} style={styles.form}>
           {serverError && (
             <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
@@ -168,7 +168,7 @@ export default function RegisterScreen() {
           />
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))} style={styles.footer}>
+        <Animated.View entering={FadeInUp.delay(500).duration(600).easing(Easing.out(Easing.cubic))} style={styles.footer}>
           <Text style={styles.footerText}>Already have an account?</Text>
           <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.replace('/auth/login'); }}
@@ -196,11 +196,6 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.glass.border,
-    shadowColor: colors.text.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 6,
   },
   serverError: {
     backgroundColor: colors.semantic.error + '18',
@@ -223,5 +218,5 @@ const styles = StyleSheet.create({
   submitBtn: { marginTop: 16 },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
   footerText: { ...typography.bodyMedium, color: colors.text.secondary },
-  footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontWeight: '600' },
+  footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
 });

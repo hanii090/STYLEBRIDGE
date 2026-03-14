@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   },
   labelSmall: {
     fontSize: 9,
-    fontWeight: '600',
+    fontFamily: 'DMSans_600SemiBold',
     letterSpacing: 0.5,
   },
 });

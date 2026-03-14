@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   logoLetters: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: 'DMSans_700Bold',
     color: '#FFF',
     letterSpacing: 0.5,
   },
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   headline: {
     fontSize: 40,
-    fontWeight: '700',
+    fontFamily: 'CormorantGaramond_700Bold',
     color: '#FAF7F0',
     lineHeight: 46,
     letterSpacing: -0.5,

@@ -71,7 +71,7 @@ function TabPill({ tab, active, onPress }: { tab: TabItem; active: boolean; onPr
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   React.useEffect(() => {
-    scale.value = withSpring(active ? 1.08 : 1, { damping: 14, stiffness: 220, mass: 0.7 });
+    scale.value = withSpring(active ? 1.05 : 1, { damping: 18, stiffness: 140, mass: 0.8 });
   }, [active]);
 
   const Icon = tab.icon;

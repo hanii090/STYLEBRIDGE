@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   },
   tierLabel: {
     ...typography.labelSmall,
-    fontWeight: '600',
+    fontFamily: 'DMSans_600SemiBold',
   },
   body: {
     flexDirection: 'row',
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   },
   brandInitial: {
     fontSize: 28,
-    fontWeight: '700',
+    fontFamily: 'DMSans_700Bold',
     letterSpacing: -0.5,
   },
   inClosetBadge: {

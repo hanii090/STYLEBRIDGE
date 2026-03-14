@@ -7,6 +7,7 @@ import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Check } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -186,7 +187,7 @@ export default function QuizScreen() {
                   </View>
                   {budget === b.label && (
                     <View style={[styles.budgetCheck, { backgroundColor: b.color }]}>
-                      <Text style={styles.budgetCheckMark}>✓</Text>
+                      <Check size={13} color="#FFF" weight="bold" />
                     </View>
                   )}
                 </Pressable>
@@ -330,7 +331,6 @@ const styles = StyleSheet.create({
     width: 24, height: 24, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
   },
-  budgetCheckMark: { color: '#FFF', fontSize: 13, fontWeight: '700' },
   footer: { paddingHorizontal: 20, gap: 12 },
   nextBtn: { borderRadius: 16, overflow: 'hidden' },
   nextBtnDisabled: { opacity: 0.6 },

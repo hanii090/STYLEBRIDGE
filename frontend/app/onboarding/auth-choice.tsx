@@ -7,6 +7,7 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Sparkle, Lock } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -19,21 +20,19 @@ export default function AuthChoiceScreen() {
   const { setHasCompletedOnboarding } = useStore();
 
   const heroOpacity = useSharedValue(0);
-  const card1Y = useSharedValue(40);
-  const card2Y = useSharedValue(40);
-  const card3Y = useSharedValue(40);
+  const card1Y = useSharedValue(30);
+  const card2Y = useSharedValue(30);
   const card1Op = useSharedValue(0);
   const card2Op = useSharedValue(0);
-  const card3Op = useSharedValue(0);
+  const disclaimerOp = useSharedValue(0);
 
   useEffect(() => {
-    heroOpacity.value = withTiming(1, { duration: 500 });
-    card1Y.value = withDelay(200, withSpring(0, { damping: 14 }));
-    card1Op.value = withDelay(200, withTiming(1, { duration: 400 }));
-    card2Y.value = withDelay(350, withSpring(0, { damping: 14 }));
-    card2Op.value = withDelay(350, withTiming(1, { duration: 400 }));
-    card3Y.value = withDelay(500, withSpring(0, { damping: 14 }));
-    card3Op.value = withDelay(500, withTiming(1, { duration: 400 }));
+    heroOpacity.value = withTiming(1, { duration: 700 });
+    card1Y.value = withDelay(350, withSpring(0, { damping: 18, stiffness: 120, mass: 0.8 }));
+    card1Op.value = withDelay(350, withTiming(1, { duration: 500 }));
+    card2Y.value = withDelay(500, withSpring(0, { damping: 18, stiffness: 120, mass: 0.8 }));
+    card2Op.value = withDelay(500, withTiming(1, { duration: 500 }));
+    disclaimerOp.value = withDelay(650, withTiming(1, { duration: 500 }));
   }, []);
 
   const heroStyle = useAnimatedStyle(() => ({ opacity: heroOpacity.value }));
@@ -43,9 +42,7 @@ export default function AuthChoiceScreen() {
   const card2Style = useAnimatedStyle(() => ({
     opacity: card2Op.value, transform: [{ translateY: card2Y.value }],
   }));
-  const card3Style = useAnimatedStyle(() => ({
-    opacity: card3Op.value, transform: [{ translateY: card3Y.value }],
-  }));
+  const disclaimerStyle = useAnimatedStyle(() => ({ opacity: disclaimerOp.value }));
 
   const markSeenAndGo = (path: string) => {
     setHasSeenOnboarding();
@@ -67,7 +64,7 @@ export default function AuthChoiceScreen() {
         </LinearGradient>
         <Text style={styles.heroTitle}>Almost there!</Text>
         <Text style={styles.heroSub}>
-          Create a free account to save outfits, track your wardrobe and get personalised recommendations.
+          Create a free account to save your AI try-on looks and unlock unlimited styling.
         </Text>
       </Animated.View>
 
@@ -85,7 +82,7 @@ export default function AuthChoiceScreen() {
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
             >
-              <Text style={styles.primaryIcon}>✨</Text>
+              <View style={styles.primaryIcon}><Sparkle size={22} color="#FFF" /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.primaryLabel}>Create Free Account</Text>
                 <Text style={styles.primarySub}>Save looks, wardrobe & more</Text>
@@ -101,7 +98,7 @@ export default function AuthChoiceScreen() {
             style={styles.secondaryCard}
             onPress={() => markSeenAndGo('/auth/login')}
           >
-            <Text style={styles.secondaryIcon}>🔑</Text>
+            <View style={styles.secondaryIcon}><Lock size={22} color={colors.accent.primary} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.secondaryLabel}>I Have an Account</Text>
               <Text style={styles.secondarySub}>Sign in to continue</Text>
@@ -110,19 +107,9 @@ export default function AuthChoiceScreen() {
           </Pressable>
         </Animated.View>
 
-        {/* Guest */}
-        <Animated.View style={card3Style}>
-          <Pressable
-            style={styles.guestBtn}
-            onPress={() => markSeenAndGo('/(tabs)')}
-          >
-            <Text style={styles.guestText}>Continue as Guest</Text>
-            <Text style={styles.guestSub}>Limited features, no account needed</Text>
-          </Pressable>
-        </Animated.View>
       </View>
 
-      <Animated.View style={[styles.disclaimer, card3Style]}>
+      <Animated.View style={[styles.disclaimer, disclaimerStyle]}>
         <Text style={styles.disclaimerText}>
           By continuing you agree to our Terms of Service and Privacy Policy.
         </Text>
@@ -152,7 +139,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  logoText: { fontSize: 30, fontWeight: '700', color: '#FFF' },
+  logoText: { fontSize: 30, fontFamily: 'DMSans_700Bold', color: '#FFF' },
   heroTitle: {
     ...typography.displaySmall,
     color: colors.text.primary,
@@ -176,10 +163,10 @@ const styles = StyleSheet.create({
     gap: 14,
     borderRadius: radius.xl,
   },
-  primaryIcon: { fontSize: 24 },
+  primaryIcon: { width: 28, alignItems: 'center' as const },
   primaryLabel: { ...typography.headlineSmall, color: '#FFF' },
   primarySub: { ...typography.bodySmall, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
-  arrow: { fontSize: 20, color: '#FFF', fontWeight: '700' },
+  arrow: { fontSize: 20, color: '#FFF', fontFamily: 'DMSans_700Bold' },
   secondaryCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -191,20 +178,10 @@ const styles = StyleSheet.create({
     borderColor: colors.card.border,
     backgroundColor: colors.bg.secondary,
   },
-  secondaryIcon: { fontSize: 24 },
+  secondaryIcon: { width: 28, alignItems: 'center' as const },
   secondaryLabel: { ...typography.headlineSmall, color: colors.text.primary },
   secondarySub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 2 },
-  guestBtn: {
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.neutral.sand,
-    borderStyle: 'dashed',
-  },
-  guestText: { ...typography.labelMedium, color: colors.text.secondary },
-  guestSub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 4 },
-  disclaimer: { alignItems: 'center', marginTop: 8 },
+  disclaimer: { alignItems: 'center', marginTop: 16 },
   disclaimerText: {
     ...typography.labelSmall,
     color: colors.text.tertiary,

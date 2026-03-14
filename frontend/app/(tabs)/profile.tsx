@@ -9,7 +9,6 @@ import {
   Image,
   Switch,
   AppState,
-  Clipboard,
   Share,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
@@ -42,6 +41,7 @@ import {
   openAppSettings,
   type PermissionStatus,
 } from '../../services/imageUtils';
+import * as Clipboard from 'expo-clipboard';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -108,7 +108,7 @@ export default function ProfileScreen() {
   const handleCopyCode = useCallback(() => {
     if (!referralCode) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Clipboard.setString(referralCode);
+    Clipboard.setStringAsync(referralCode);
     setReferralCopied(true);
     if (copyTimer.current) clearTimeout(copyTimer.current);
     copyTimer.current = setTimeout(() => setReferralCopied(false), 2000);
@@ -187,8 +187,9 @@ export default function ProfileScreen() {
     ? new Date(memberSince).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
     : new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
+  const { savedLooks } = useStore();
   const stats = [
-    { label: 'Translations', value: recentTranslations.length || 0 },
+    { label: 'Try-Ons', value: savedLooks.length || 0 },
     { label: 'Saved', value: savedTranslations.length || 0 },
     { label: 'Wardrobe', value: wardrobeItems.length || 0 },
   ];
@@ -206,7 +207,7 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Profile Header */}
-        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))}>
           <Card variant="elevated" style={styles.profileCard}>
             <View style={styles.avatarContainer}>
               <LinearGradient
@@ -228,7 +229,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Stats */}
-        <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))} style={styles.statsContainer}>
+        <Animated.View entering={FadeInDown.delay(200).duration(600).easing(Easing.out(Easing.cubic))} style={styles.statsContainer}>
           {stats.map((stat) => (
             <View key={stat.label} style={styles.statItem}>
               <Text style={styles.statValue}>{stat.value}</Text>
@@ -239,7 +240,7 @@ export default function ProfileScreen() {
 
         {/* Referral Card */}
         {referralCode && (
-          <Animated.View entering={FadeInDown.delay(160).duration(320).easing(Easing.out(Easing.cubic))} style={styles.referralCard}>
+          <Animated.View entering={FadeInDown.delay(300).duration(600).easing(Easing.out(Easing.cubic))} style={styles.referralCard}>
             <View style={styles.referralHeader}>
               <Text style={styles.referralTitle}>Invite Friends</Text>
               {referralClaims > 0 && (
@@ -263,7 +264,7 @@ export default function ProfileScreen() {
 
         {/* Style Preferences */}
         {quiz && (
-          <Animated.View entering={FadeInDown.delay(175).duration(320).easing(Easing.out(Easing.cubic))} style={styles.styleCard}>
+          <Animated.View entering={FadeInDown.delay(350).duration(600).easing(Easing.out(Easing.cubic))} style={styles.styleCard}>
             <View style={styles.styleCardHeader}>
               <Star size={16} color={colors.accent.primary} weight="fill" />
               <Text style={styles.styleCardTitle}>My Style Profile</Text>
@@ -311,7 +312,7 @@ export default function ProfileScreen() {
         )}
 
         {/* Saved Looks */}
-        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Animated.View entering={FadeInDown.delay(400).duration(600).easing(Easing.out(Easing.cubic))}>
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleRow}>
               <Text style={styles.sectionTitle}>Saved Looks</Text>
@@ -331,9 +332,7 @@ export default function ProfileScreen() {
                 title={item.title}
                 image={item.sourceImage}
                 direction={item.direction}
-                onPress={() => {
-                  router.push(`/translate/${item.id}`);
-                }}
+                onPress={() => {}}
                 size="small"
               />
             ))}
@@ -341,7 +340,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* AI Features */}
-        <Animated.View entering={FadeInDown.delay(260).duration(320).easing(Easing.out(Easing.cubic))} style={styles.aiSection}>
+        <Animated.View entering={FadeInDown.delay(500).duration(600).easing(Easing.out(Easing.cubic))} style={styles.aiSection}>
           <Text style={styles.sectionTitle}>AI Features</Text>
           <View style={styles.aiGrid}>
             <Pressable
@@ -398,7 +397,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Permissions */}
-        <Animated.View entering={FadeInDown.delay(280).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Animated.View entering={FadeInDown.delay(600).duration(600).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Permissions</Text>
           <Card variant="elevated" style={styles.settingsCard}>
             <Pressable
@@ -455,7 +454,7 @@ export default function ProfileScreen() {
         </Animated.View>
 
         {/* Settings */}
-        <Animated.View entering={FadeInDown.delay(320).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Animated.View entering={FadeInDown.delay(700).duration(600).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionTitle}>Settings</Text>
           
           <Card variant="elevated" style={styles.settingsCard}>
@@ -525,7 +524,7 @@ const styles = StyleSheet.create({
   avatarInitials: {
     ...typography.displaySmall,
     color: '#FFF',
-    fontWeight: '700',
+    fontFamily: 'DMSans_700Bold',
     fontSize: 22,
   },
   profileInfo: {
@@ -780,7 +779,7 @@ const styles = StyleSheet.create({
   referralCopyText: {
     ...typography.labelSmall,
     color: '#FFF',
-    fontWeight: '600',
+    fontFamily: 'DMSans_600SemiBold',
   },
   referralShareBtn: {
     backgroundColor: colors.bg.secondary,

@@ -33,9 +33,9 @@ export default function SplashScreen() {
   }));
 
   useEffect(() => {
-    logoScale.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) });
-    logoOpacity.value = withTiming(1, { duration: 600 });
-    textOpacity.value = withDelay(400, withTiming(1, { duration: 400 }));
+    logoScale.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) });
+    logoOpacity.value = withTiming(1, { duration: 800 });
+    textOpacity.value = withDelay(500, withTiming(1, { duration: 600 }));
 
     const decide = async () => {
       const hasSeenOnboarding = getHasSeenOnboarding();
@@ -78,7 +78,7 @@ export default function SplashScreen() {
       {/* Brand name */}
       <Animated.View style={textAnimatedStyle}>
         <Text style={styles.brandName}>STYLE BRIDGE</Text>
-        <Text style={styles.tagline}>Where cultures meet, style translates.</Text>
+        <Text style={styles.tagline}>AI-powered virtual try-on</Text>
       </Animated.View>
     </View>
   );
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     ...typography.displayLarge,
     fontSize: 36,
     color: colors.text.inverse,
-    fontWeight: '700',
+    fontFamily: 'DMSans_700Bold',
   },
   brandName: {
     ...typography.labelMedium,

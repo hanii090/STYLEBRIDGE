@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   },
   score: {
     ...typography.headlineLarge,
-    fontWeight: '700',
+    fontFamily: 'DMSans_700Bold',
   },
   label: {
     ...typography.caption,

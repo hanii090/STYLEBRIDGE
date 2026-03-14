@@ -11,12 +11,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography } from '../../theme/typography';
+import { Camera, Sparkle, Crown } from '../../icons';
 
 const SLIDES = [
   {
     id: 1,
     tag: 'DISCOVER',
-    emoji: '📸',
+    icon: Camera,
     title: 'Screenshot\nAny Look',
     subtitle: 'See an outfit on TikTok, Instagram or Pinterest? Screenshot it and upload it in seconds.',
     gradientColors: ['#1A0F0A', '#3D1F10'] as const,
@@ -25,7 +26,7 @@ const SLIDES = [
   {
     id: 2,
     tag: 'TRY ON',
-    emoji: '✨',
+    icon: Sparkle,
     title: 'Try It On\nYourself',
     subtitle: 'Upload your own photo — AI swaps the exact clothes from the screenshot onto you. Your face, your body, new outfit.',
     gradientColors: ['#0A1A14', '#1A3D2C'] as const,
@@ -34,7 +35,7 @@ const SLIDES = [
   {
     id: 3,
     tag: 'GO PRO',
-    emoji: '👑',
+    icon: Crown,
     title: 'Unlimited Looks,\nOne Subscription',
     subtitle: 'Get 1 free try-on per day. Go Pro for unlimited AI try-ons, priority processing, and no ads — ever.',
     gradientColors: ['#150A1A', '#2E1040'] as const,
@@ -91,10 +92,10 @@ export default function SlidesScreen() {
               end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFillObject}
             />
-            {/* Large central emoji */}
+            {/* Large central icon */}
             <View style={styles.emojiContainer}>
               <View style={[styles.emojiRing, { borderColor: s.accent + '40' }]}>
-                <Text style={styles.emoji}>{s.emoji}</Text>
+                <s.icon size={64} color={s.accent} />
               </View>
             </View>
           </View>
@@ -178,7 +179,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
-  emoji: { fontSize: 72 },
   tagPill: {
     position: 'absolute',
     left: 24,
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     ...typography.labelSmall,
     letterSpacing: 2,
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'DMSans_700Bold',
   },
   skipBtn: {
     position: 'absolute',

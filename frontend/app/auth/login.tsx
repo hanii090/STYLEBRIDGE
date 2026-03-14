@@ -82,14 +82,14 @@ export default function LoginScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Brand logo */}
-        <Animated.View entering={FadeInDown.delay(50).duration(380).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
+        <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
           <StyleBridgeLogo size={64} color={colors.accent.primary} />
           <Text style={styles.brandName}>STYLEBRIDGE</Text>
-          <Text style={styles.tagline}>Your AI fashion translator</Text>
+          <Text style={styles.tagline}>AI-powered virtual try-on</Text>
         </Animated.View>
 
         {/* Form card */}
-        <Animated.View entering={FadeInDown.delay(160).duration(380).easing(Easing.out(Easing.cubic))} style={styles.form}>
+        <Animated.View entering={FadeInDown.delay(250).duration(600).easing(Easing.out(Easing.cubic))} style={styles.form}>
           <Text style={styles.formTitle}>Welcome back</Text>
 
           {serverError && (
@@ -152,7 +152,7 @@ export default function LoginScreen() {
         </Animated.View>
 
         {/* Register link */}
-        <Animated.View entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))} style={styles.footer}>
+        <Animated.View entering={FadeInUp.delay(450).duration(600).easing(Easing.out(Easing.cubic))} style={styles.footer}>
           <Text style={styles.footerText}>Don't have an account?</Text>
           <Pressable
             onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/auth/register'); }}
@@ -161,13 +161,6 @@ export default function LoginScreen() {
           </Pressable>
         </Animated.View>
 
-        <Animated.View entering={FadeInUp.delay(400).duration(320).easing(Easing.out(Easing.cubic))} style={styles.skipContainer}>
-          <Pressable
-            onPress={() => { setHasCompletedOnboarding(true); router.replace('/(tabs)'); }}
-          >
-            <Text style={styles.skipText}>Continue as guest</Text>
-          </Pressable>
-        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -190,11 +183,6 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.glass.border,
-    shadowColor: colors.text.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    elevation: 6,
   },
   formTitle: { ...typography.headlineLarge, color: colors.text.primary, marginBottom: 20 },
   serverError: {
@@ -218,7 +206,5 @@ const styles = StyleSheet.create({
   submitBtn: { marginTop: 16 },
   footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
   footerText: { ...typography.bodyMedium, color: colors.text.secondary },
-  footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontWeight: '600' },
-  skipContainer: { alignItems: 'center', marginTop: 16 },
-  skipText: { ...typography.bodySmall, color: colors.text.tertiary, textDecorationLine: 'underline' },
+  footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
 });

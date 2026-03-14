@@ -167,7 +167,7 @@ const styles = StyleSheet.create({
   shopText: {
     ...typography.labelSmall,
     color: '#FFF',
-    fontWeight: '600',
+    fontFamily: 'DMSans_600SemiBold',
   },
   closeBtn: {
     padding: 4,

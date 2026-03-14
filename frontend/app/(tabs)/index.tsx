@@ -14,6 +14,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Camera, GalleryIcon, Check } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -75,7 +76,7 @@ export default function HomeScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <Animated.View
-        entering={FadeInDown.delay(60).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))}
         style={styles.header}
       >
         <Text style={styles.headerTitle}>StyleBridge</Text>
@@ -90,7 +91,7 @@ export default function HomeScreen() {
 
       {/* Hero label */}
       <Animated.View
-        entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={FadeInDown.delay(200).duration(600).easing(Easing.out(Easing.cubic))}
         style={styles.hero}
       >
         <Text style={styles.heroTitle}>Try on any outfit{'\n'}from any screenshot</Text>
@@ -101,7 +102,7 @@ export default function HomeScreen() {
 
       {/* Upload zones */}
       <Animated.View
-        entering={FadeInDown.delay(160).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={FadeInDown.delay(350).duration(600).easing(Easing.out(Easing.cubic))}
         style={styles.zonesRow}
       >
         {/* Screenshot zone */}
@@ -124,7 +125,7 @@ export default function HomeScreen() {
 
       {/* CTA */}
       <Animated.View
-        entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={FadeInUp.delay(500).duration(600).easing(Easing.out(Easing.cubic))}
         style={[styles.ctaContainer, { paddingBottom: insets.bottom + 16 }]}
       >
         <Pressable
@@ -181,12 +182,12 @@ function UploadZone({
               resizeMode="cover"
             />
             <View style={styles.zoneCheck}>
-              <Text style={styles.zoneCheckText}>✓</Text>
+              <Check size={14} color="#FFF" weight="bold" />
             </View>
           </>
         ) : (
           <View style={styles.zonePlaceholder}>
-            <Text style={styles.zonePlaceholderIcon}>📷</Text>
+            <GalleryIcon size={28} color={colors.text.tertiary} />
             <Text style={styles.zonePlaceholderText}>Gallery</Text>
           </View>
         )}
@@ -228,7 +229,7 @@ const styles = StyleSheet.create({
   proBadgeText: {
     ...typography.labelSmall,
     color: colors.accent.primary,
-    fontWeight: '600',
+    fontFamily: 'DMSans_600SemiBold',
   },
   hero: {
     marginBottom: 28,
@@ -289,17 +290,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  zoneCheckText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
   zonePlaceholder: {
     alignItems: 'center',
     gap: 6,
-  },
-  zonePlaceholderIcon: {
-    fontSize: 28,
   },
   zonePlaceholderText: {
     ...typography.bodySmall,
