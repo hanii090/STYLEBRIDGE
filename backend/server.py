@@ -399,12 +399,15 @@ def _fetch_products_by_category(cat_terms: List[str], exclude_ids: List[str]) ->
     sb = get_supabase()
     seen: set = set(exclude_ids)
     products: List[Dict] = []
-    for field in ('category', 'subcategory'):
-        res = sb.table('products').select('*').in_(field, cat_terms).limit(300).execute()
-        for p in (res.data or []):
-            if p['id'] not in seen:
-                seen.add(p['id'])
-                products.append(p)
+
+    quoted_terms = ",".join(f'"{term}"' for term in cat_terms)
+    or_condition = f'category.in.({quoted_terms}),subcategory.in.({quoted_terms})'
+
+    res = sb.table('products').select('*').or_(or_condition).limit(300).execute()
+    for p in (res.data or []):
+        if p['id'] not in seen:
+            seen.add(p['id'])
+            products.append(p)
     return products
 
 
@@ -488,28 +491,45 @@ async def get_three_tier_matches(
     # Alternatives — one from each price tier, different from closest
     used_ids = [closest_products[0]['id']] if closest_products else []
     cat_terms = CATEGORY_SEARCH_MAP.get(garment_type.lower(), [garment_type])
+
+    def _fetch_tier(tb, ct, ui):
+        sb = get_supabase()
+        seen = set(ui)
+        quoted_terms = ",".join(f'"{term}"' for term in ct)
+        or_condition = f'category.in.({quoted_terms}),subcategory.in.({quoted_terms})'
+
+        res = sb.table('products').select('*').in_('brand_id', tb).or_(or_condition).limit(100).execute()
+
+        results = []
+        for p in (res.data or []):
+            if p['id'] not in seen:
+                seen.add(p['id'])
+                results.append(p)
+        return results
+
+    async def fetch_tier_async(tb):
+        return await _sb(lambda: _fetch_tier(tb, cat_terms, used_ids))
+
+    tier_results = await asyncio.gather(
+        fetch_tier_async(TIER1_BUDGET),
+        fetch_tier_async(TIER1_MID),
+        fetch_tier_async(TIER1_PREM)
+    )
+
     alternatives = []
-    for tier_brands in [TIER1_BUDGET, TIER1_MID, TIER1_PREM]:
-        def _fetch_tier(tb=tier_brands, ct=cat_terms, ui=list(used_ids)):
-            sb = get_supabase()
-            seen: set = set(ui)
-            results: List[Dict] = []
-            for field in ('category', 'subcategory'):
-                res = sb.table('products').select('*').in_('brand_id', tb).in_(field, ct).limit(100).execute()
-                for p in (res.data or []):
-                    if p['id'] not in seen:
-                        seen.add(p['id'])
-                        results.append(p)
-            return results
-        candidates = await _sb(_fetch_tier)
+    tiers_info = [
+        (TIER1_BUDGET, "Budget pick"),
+        (TIER1_MID, "Mid-range option"),
+        (TIER1_PREM, "Premium choice")
+    ]
+
+    for candidates, (tier_brands, label) in zip(tier_results, tiers_info):
         if candidates:
             # Sort by colour distance
             scored = sorted(candidates, key=lambda p: colour_distance_hue(
                 color_hex, p.get("color_hex") or p.get("color") or "#888"
             ))
             best = scored[0]
-            used_ids.append(best["id"])
-            label = "Budget pick" if tier_brands == TIER1_BUDGET else ("Mid-range option" if tier_brands == TIER1_MID else "Premium choice")
             alternatives.append(await build_product_match(best, "alternative", label))
 
     return {
