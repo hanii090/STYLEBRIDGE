@@ -38,6 +38,7 @@ export const Input: React.FC<InputProps> = ({
         placeholderTextColor={colors.text.tertiary}
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
+        accessibilityLabel={props.placeholder || 'Text input'}
         {...props}
       />
     </View>

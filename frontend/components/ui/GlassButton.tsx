@@ -15,12 +15,13 @@ import { radius } from '../../theme/spacing';
 import { springs } from '../../animations/springs';
 
 interface GlassButtonProps {
-  title: string;
+  title?: string;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   variant?: 'primary' | 'secondary' | 'ghost';
   disabled?: boolean;
   icon?: React.ReactNode;
+  accessibilityLabel?: string;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -32,6 +33,7 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
   variant = 'primary',
   disabled = false,
   icon,
+  accessibilityLabel,
 }) => {
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
@@ -62,6 +64,9 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        accessibilityLabel={accessibilityLabel || title || 'Button'}
       >
         <LinearGradient
           colors={[colors.accent.gradient1, colors.accent.gradient2]}
@@ -71,7 +76,7 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
         >
           <BlurView intensity={10} tint="dark" style={styles.blur}>
             {icon}
-            <Text style={styles.textPrimary}>{title}</Text>
+            {title ? <Text style={styles.textPrimary}>{title}</Text> : null}
           </BlurView>
         </LinearGradient>
       </AnimatedPressable>
@@ -92,10 +97,13 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}
+        accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        accessibilityLabel={accessibilityLabel || title || 'Button'}
       >
         <BlurView intensity={20} tint="dark" style={styles.blur}>
           {icon}
-          <Text style={styles.textSecondary}>{title}</Text>
+          {title ? <Text style={styles.textSecondary}>{title}</Text> : null}
         </BlurView>
       </AnimatedPressable>
     );
@@ -108,9 +116,12 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      accessibilityLabel={accessibilityLabel || title || 'Button'}
     >
       {icon}
-      <Text style={styles.textGhost}>{title}</Text>
+      {title ? <Text style={styles.textGhost}>{title}</Text> : null}
     </AnimatedPressable>
   );
 };
