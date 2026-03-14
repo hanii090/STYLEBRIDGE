@@ -814,14 +814,19 @@ async def analyze_outfit(
 
         translation = await analyze_outfit_with_ai(body.image_base64, body.direction)
 
-        # Build 3-tier product matches for each translated item
-        all_matches: List[Dict] = []
+        # Build 3-tier product matches for each translated item concurrently
+        match_tasks = []
         for item in translation.translatedItems:
-            matches = await get_three_tier_matches(
+            match_tasks.append(get_three_tier_matches(
                 garment_type=item.type,
                 color_hex=item.color,
                 occasion=item.occasion,
-            )
+            ))
+
+        results = await asyncio.gather(*match_tasks)
+
+        all_matches: List[Dict] = []
+        for matches in results:
             if matches.get("closest"):
                 all_matches.append(matches["closest"])
             all_matches.extend(matches.get("alternatives", []))
