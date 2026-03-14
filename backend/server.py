@@ -112,7 +112,9 @@ async def upload_image_to_storage(image_base64: str, path: str) -> str:
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
 # JWT / Auth config
-JWT_SECRET = os.environ.get('JWT_SECRET', 'stylebridge-super-secret-key-change-in-production')
+JWT_SECRET = os.environ.get('JWT_SECRET')
+if not JWT_SECRET:
+    raise RuntimeError("JWT_SECRET must be set in .env")
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRE_HOURS = 24 * 7  # 7 days
 
@@ -1401,10 +1403,12 @@ async def get_status_checks():
 # Include the router in the main app
 app.include_router(api_router)
 
+ALLOWED_ORIGINS = os.environ.get("ALLOWED_ORIGINS", "http://localhost:8081,http://localhost:3000").split(",")
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
