@@ -14,8 +14,8 @@ Triggered via:   POST /api/scraper/trigger
 
 import asyncio
 import logging
-import uuid
 import re
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -249,19 +249,41 @@ GBP_TO_PKR = 357
 
 # Category inference from Shopify tags/type
 CATEGORY_INFERENCE: List[tuple] = [
-    (["kurta", "kameez", "top", "shirt", "blouse", "kurti", "pret", "lawn suit"], "Tops"),
+    (
+        ["kurta", "kameez", "top", "shirt", "blouse", "kurti", "pret", "lawn suit"],
+        "Tops",
+    ),
     (["trouser", "bottom", "pant", "shalwar", "legging", "capri"], "Bottoms"),
     (["dupatta", "scarf", "hijab", "stole"], "Accessories"),
-    (["dress", "frock", "maxi", "gown", "co-ord", "suit", "shalwar kameez", "3-piece", "2-piece"], "Dresses"),
+    (
+        [
+            "dress",
+            "frock",
+            "maxi",
+            "gown",
+            "co-ord",
+            "suit",
+            "shalwar kameez",
+            "3-piece",
+            "2-piece",
+        ],
+        "Dresses",
+    ),
     (["jacket", "coat", "shawl", "cardigan", "sweater", "hoodie"], "Outerwear"),
     (["sandal", "heel", "shoe", "flat", "pump", "khussa", "footwear"], "Shoes"),
     (["bag", "clutch", "handbag", "purse", "tote"], "Accessories"),
-    (["jewellery", "jewelry", "earring", "necklace", "ring", "bracelet"], "Accessories"),
+    (
+        ["jewellery", "jewelry", "earring", "necklace", "ring", "bracelet"],
+        "Accessories",
+    ),
 ]
 
 OCCASION_KEYWORDS: List[tuple] = [
     (["wedding", "bridal", "baraat", "walima", "nikah"], "wedding"),
-    (["festive", "eid", "party", "formal", "embroidered", "chikankari", "zardozi"], "festive"),
+    (
+        ["festive", "eid", "party", "formal", "embroidered", "chikankari", "zardozi"],
+        "festive",
+    ),
     (["office", "work", "formal", "professional", "business"], "work"),
     (["casual", "everyday", "daily", "lawn", "pret", "basic", "summer"], "casual"),
     (["travel", "comfort", "relaxed", "loungewear"], "travel"),
@@ -270,23 +292,62 @@ OCCASION_KEYWORDS: List[tuple] = [
 
 # Colour name → hex mapping for common Pakistani fashion colours
 COLOUR_MAP: Dict[str, str] = {
-    "white": "#FFFFFF", "off white": "#FAF7F0", "ivory": "#FFFFF0", "cream": "#FFFDD0",
-    "black": "#1A1A1A", "navy": "#2E4057", "navy blue": "#2E4057", "dark blue": "#1B2A4A",
-    "blue": "#4A7BC4", "sky blue": "#87CEEB", "light blue": "#ADD8E6", "powder blue": "#B0E0E6",
-    "red": "#C0392B", "maroon": "#800000", "burgundy": "#800020", "wine": "#722F37",
-    "pink": "#FFB6C1", "hot pink": "#FF69B4", "rose": "#FF007F", "blush": "#FFB7B2",
-    "green": "#2D6A4F", "olive": "#556B2F", "sage": "#87A888", "mint": "#98FF98",
-    "yellow": "#FFD700", "mustard": "#FFDB58", "gold": "#C9A96E", "beige": "#F5F5DC",
-    "camel": "#C19A6B", "tan": "#D2B48C", "brown": "#8B4513", "chocolate": "#7B3F00",
-    "grey": "#808080", "gray": "#808080", "silver": "#C0C0C0", "charcoal": "#4A4947",
-    "orange": "#FF8C00", "peach": "#FFCBA4", "coral": "#FF7F7F", "terracotta": "#B17457",
-    "purple": "#800080", "lavender": "#967BB6", "lilac": "#C8A2C8", "violet": "#EE82EE",
-    "teal": "#008080", "turquoise": "#40E0D0", "aqua": "#00FFFF", "cyan": "#00BCD4",
-    "multicolor": "#C9A96E", "multi": "#C9A96E", "printed": "#C9A96E",
+    "white": "#FFFFFF",
+    "off white": "#FAF7F0",
+    "ivory": "#FFFFF0",
+    "cream": "#FFFDD0",
+    "black": "#1A1A1A",
+    "navy": "#2E4057",
+    "navy blue": "#2E4057",
+    "dark blue": "#1B2A4A",
+    "blue": "#4A7BC4",
+    "sky blue": "#87CEEB",
+    "light blue": "#ADD8E6",
+    "powder blue": "#B0E0E6",
+    "red": "#C0392B",
+    "maroon": "#800000",
+    "burgundy": "#800020",
+    "wine": "#722F37",
+    "pink": "#FFB6C1",
+    "hot pink": "#FF69B4",
+    "rose": "#FF007F",
+    "blush": "#FFB7B2",
+    "green": "#2D6A4F",
+    "olive": "#556B2F",
+    "sage": "#87A888",
+    "mint": "#98FF98",
+    "yellow": "#FFD700",
+    "mustard": "#FFDB58",
+    "gold": "#C9A96E",
+    "beige": "#F5F5DC",
+    "camel": "#C19A6B",
+    "tan": "#D2B48C",
+    "brown": "#8B4513",
+    "chocolate": "#7B3F00",
+    "grey": "#808080",
+    "gray": "#808080",
+    "silver": "#C0C0C0",
+    "charcoal": "#4A4947",
+    "orange": "#FF8C00",
+    "peach": "#FFCBA4",
+    "coral": "#FF7F7F",
+    "terracotta": "#B17457",
+    "purple": "#800080",
+    "lavender": "#967BB6",
+    "lilac": "#C8A2C8",
+    "violet": "#EE82EE",
+    "teal": "#008080",
+    "turquoise": "#40E0D0",
+    "aqua": "#00FFFF",
+    "cyan": "#00BCD4",
+    "multicolor": "#C9A96E",
+    "multi": "#C9A96E",
+    "printed": "#C9A96E",
 }
 
 
 # ── Utilities ──────────────────────────────────────────────────────────────────
+
 
 def gbp_to_pkr(gbp: float) -> float:
     return round(gbp * GBP_TO_PKR)
@@ -370,9 +431,18 @@ def shopify_product_to_doc(
     # Fabric inference from tags
     fabric = "Cotton"
     fabric_keywords = {
-        "lawn": "Lawn", "silk": "Silk", "chiffon": "Chiffon", "linen": "Linen",
-        "cotton": "Cotton", "denim": "Denim", "velvet": "Velvet", "georgette": "Georgette",
-        "net": "Net", "organza": "Organza", "khaddar": "Khaddar", "karandi": "Karandi",
+        "lawn": "Lawn",
+        "silk": "Silk",
+        "chiffon": "Chiffon",
+        "linen": "Linen",
+        "cotton": "Cotton",
+        "denim": "Denim",
+        "velvet": "Velvet",
+        "georgette": "Georgette",
+        "net": "Net",
+        "organza": "Organza",
+        "khaddar": "Khaddar",
+        "karandi": "Karandi",
     }
     combined_text = (title + " " + " ".join(tags)).lower()
     for kw, fab in fabric_keywords.items():
@@ -395,7 +465,7 @@ def shopify_product_to_doc(
         "color_hex": colour_hex,
         "color_name": next(
             (name for name, hex_val in COLOUR_MAP.items() if hex_val == colour_hex),
-            "Mixed"
+            "Mixed",
         ),
         "fabric": fabric,
         "occasion_tags": occasion_tags,
@@ -413,53 +483,102 @@ def shopify_product_to_doc(
 
 FALLBACK_PRODUCTS: List[Dict] = [
     {
-        "id": str(uuid.uuid4()), "shopify_id": "seed_001", "brand_id": "burooj",
-        "brand_name": "Burooj", "brand_tier": 1, "name": "Embroidered Chiffon Suit",
-        "category": "Dresses", "subcategory": "Suit", "tags": ["embroidered", "chiffon", "festive"],
-        "color_hex": "#967BB6", "color_name": "lavender", "fabric": "Chiffon",
+        "id": str(uuid.uuid4()),
+        "shopify_id": "seed_001",
+        "brand_id": "burooj",
+        "brand_name": "Burooj",
+        "brand_tier": 1,
+        "name": "Embroidered Chiffon Suit",
+        "category": "Dresses",
+        "subcategory": "Suit",
+        "tags": ["embroidered", "chiffon", "festive"],
+        "color_hex": "#967BB6",
+        "color_name": "lavender",
+        "fabric": "Chiffon",
         "occasion_tags": ["festive", "wedding"],
-        "price_gbp": 23205.0, "price_raw": "Rs. 23,205",
-        "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/burooj-embroidered-suit.jpg"],
-        "shop_url": "https://burooj.co.uk/products/embroidered-chiffon-suit", "in_stock": True,
+        "price_gbp": 23205.0,
+        "price_raw": "Rs. 23,205",
+        "images": [
+            "https://cdn.shopify.com/s/files/1/0571/7101/5537/products/burooj-embroidered-suit.jpg"
+        ],
+        "shop_url": "https://burooj.co.uk/products/embroidered-chiffon-suit",
+        "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
     {
-        "id": str(uuid.uuid4()), "shopify_id": "seed_002", "brand_id": "janan",
-        "brand_name": "Janan", "brand_tier": 1, "name": "Lawn Printed Kurta",
-        "category": "Tops", "subcategory": "Kurta", "tags": ["lawn", "printed", "casual"],
-        "color_hex": "#87CEEB", "color_name": "sky blue", "fabric": "Lawn",
+        "id": str(uuid.uuid4()),
+        "shopify_id": "seed_002",
+        "brand_id": "janan",
+        "brand_name": "Janan",
+        "brand_tier": 1,
+        "name": "Lawn Printed Kurta",
+        "category": "Tops",
+        "subcategory": "Kurta",
+        "tags": ["lawn", "printed", "casual"],
+        "color_hex": "#87CEEB",
+        "color_name": "sky blue",
+        "fabric": "Lawn",
         "occasion_tags": ["casual", "daily"],
-        "price_gbp": 9996.0, "price_raw": "Rs. 9,996",
-        "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/janan-lawn-kurta.jpg"],
-        "shop_url": "https://janan.com/products/lawn-printed-kurta", "in_stock": True,
+        "price_gbp": 9996.0,
+        "price_raw": "Rs. 9,996",
+        "images": [
+            "https://cdn.shopify.com/s/files/1/0571/7101/5537/products/janan-lawn-kurta.jpg"
+        ],
+        "shop_url": "https://janan.com/products/lawn-printed-kurta",
+        "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
     {
-        "id": str(uuid.uuid4()), "shopify_id": "seed_003", "brand_id": "burooj",
-        "brand_name": "Burooj", "brand_tier": 1, "name": "Straight Shalwar Trousers",
-        "category": "Bottoms", "subcategory": "Shalwar", "tags": ["shalwar", "cotton", "casual"],
-        "color_hex": "#FAF7F0", "color_name": "off white", "fabric": "Cotton",
+        "id": str(uuid.uuid4()),
+        "shopify_id": "seed_003",
+        "brand_id": "burooj",
+        "brand_name": "Burooj",
+        "brand_tier": 1,
+        "name": "Straight Shalwar Trousers",
+        "category": "Bottoms",
+        "subcategory": "Shalwar",
+        "tags": ["shalwar", "cotton", "casual"],
+        "color_hex": "#FAF7F0",
+        "color_name": "off white",
+        "fabric": "Cotton",
         "occasion_tags": ["casual", "work"],
-        "price_gbp": 7854.0, "price_raw": "Rs. 7,854",
-        "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/burooj-shalwar.jpg"],
-        "shop_url": "https://burooj.co.uk/products/straight-shalwar-trousers", "in_stock": True,
+        "price_gbp": 7854.0,
+        "price_raw": "Rs. 7,854",
+        "images": [
+            "https://cdn.shopify.com/s/files/1/0571/7101/5537/products/burooj-shalwar.jpg"
+        ],
+        "shop_url": "https://burooj.co.uk/products/straight-shalwar-trousers",
+        "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
     {
-        "id": str(uuid.uuid4()), "shopify_id": "seed_004", "brand_id": "janan",
-        "brand_name": "Janan", "brand_tier": 1, "name": "Embroidered Dupatta",
-        "category": "Accessories", "subcategory": "Dupatta", "tags": ["dupatta", "embroidered"],
-        "color_hex": "#C9A96E", "color_name": "gold", "fabric": "Chiffon",
+        "id": str(uuid.uuid4()),
+        "shopify_id": "seed_004",
+        "brand_id": "janan",
+        "brand_name": "Janan",
+        "brand_tier": 1,
+        "name": "Embroidered Dupatta",
+        "category": "Accessories",
+        "subcategory": "Dupatta",
+        "tags": ["dupatta", "embroidered"],
+        "color_hex": "#C9A96E",
+        "color_name": "gold",
+        "fabric": "Chiffon",
         "occasion_tags": ["festive", "wedding"],
-        "price_gbp": 6426.0, "price_raw": "Rs. 6,426",
-        "images": ["https://cdn.shopify.com/s/files/1/0571/7101/5537/products/janan-dupatta.jpg"],
-        "shop_url": "https://janan.com/products/embroidered-dupatta", "in_stock": True,
+        "price_gbp": 6426.0,
+        "price_raw": "Rs. 6,426",
+        "images": [
+            "https://cdn.shopify.com/s/files/1/0571/7101/5537/products/janan-dupatta.jpg"
+        ],
+        "shop_url": "https://janan.com/products/embroidered-dupatta",
+        "in_stock": True,
         "scraped_at": datetime.utcnow().isoformat(),
     },
 ]
 
 
 # ── Pre-flight check ──────────────────────────────────────────────────────────
+
 
 async def check_brand_accessible(client: httpx.AsyncClient, brand: Dict) -> bool:
     """HEAD request to /products.json?limit=1 — returns True only if HTTP 200."""
@@ -468,7 +587,9 @@ async def check_brand_accessible(client: httpx.AsyncClient, brand: Dict) -> bool
         resp = await client.head(url, timeout=10.0)
         accessible = resp.status_code == 200
         if not accessible:
-            logger.warning(f"[{brand['brand_id']}] Pre-flight failed: HTTP {resp.status_code} — skipping")
+            logger.warning(
+                f"[{brand['brand_id']}] Pre-flight failed: HTTP {resp.status_code} — skipping"
+            )
         return accessible
     except Exception as e:
         logger.warning(f"[{brand['brand_id']}] Pre-flight error: {e} — skipping")
@@ -476,6 +597,7 @@ async def check_brand_accessible(client: httpx.AsyncClient, brand: Dict) -> bool
 
 
 # ── Scraper core ──────────────────────────────────────────────────────────────
+
 
 async def scrape_shopify_brand(
     client: httpx.AsyncClient,
@@ -492,7 +614,9 @@ async def scrape_shopify_brand(
         try:
             resp = await client.get(url, timeout=30.0)
             if resp.status_code != 200:
-                logger.warning(f"[{brand['brand_id']}] HTTP {resp.status_code} on page {page}")
+                logger.warning(
+                    f"[{brand['brand_id']}] HTTP {resp.status_code} on page {page}"
+                )
                 break
             data = resp.json()
             raw_products = data.get("products", [])
@@ -504,7 +628,9 @@ async def scrape_shopify_brand(
                     products.append(doc)
                 except Exception as e:
                     logger.warning(f"[{brand['brand_id']}] Skipping product: {e}")
-            logger.info(f"[{brand['brand_id']}] Page {page}: fetched {len(raw_products)} products")
+            logger.info(
+                f"[{brand['brand_id']}] Page {page}: fetched {len(raw_products)} products"
+            )
             if len(raw_products) < 250:
                 break
             page += 1
@@ -518,18 +644,24 @@ async def scrape_shopify_brand(
     return products
 
 
-def _upsert_products_sync(sb, products: List[Dict]) -> int:
-    """Synchronous Supabase bulk upsert — called via asyncio.to_thread."""
+async def _upsert_products_async(sb, products: List[Dict]) -> int:
+    """Asynchronous Supabase bulk upsert using gather for concurrency."""
     if not products:
         return 0
-    # Supabase upsert in batches of 100
+
     batch_size = 100
-    upserted = 0
+    tasks = []
+
+    def _upsert_batch(batch: List[Dict]) -> int:
+        sb.table("products").upsert(batch, on_conflict="shopify_id,brand_id").execute()
+        return len(batch)
+
     for i in range(0, len(products), batch_size):
-        batch = products[i:i + batch_size]
-        sb.table('products').upsert(batch, on_conflict='shopify_id,brand_id').execute()
-        upserted += len(batch)
-    return upserted
+        batch = products[i : i + batch_size]
+        tasks.append(asyncio.to_thread(_upsert_batch, batch))
+
+    results = await asyncio.gather(*tasks)
+    return sum(results)
 
 
 async def run_scraper(sb, brand_ids: Optional[List[str]] = None) -> Dict:
@@ -566,7 +698,7 @@ async def run_scraper(sb, brand_ids: Optional[List[str]] = None) -> Dict:
                     results[brand["brand_id"]] = 0
                     continue
 
-                upserted = await asyncio.to_thread(_upsert_products_sync, sb, products)
+                upserted = await _upsert_products_async(sb, products)
                 total_upserted += upserted
                 results[brand["brand_id"]] = upserted
                 logger.info(f"[{brand['brand_id']}] Upserted {upserted} products")
@@ -579,7 +711,7 @@ async def run_scraper(sb, brand_ids: Optional[List[str]] = None) -> Dict:
     if total_upserted == 0:
         logger.warning("All scrapes returned 0 products — seeding fallback catalogue")
         try:
-            seeded = await asyncio.to_thread(_upsert_products_sync, sb, FALLBACK_PRODUCTS)
+            seeded = await _upsert_products_async(sb, FALLBACK_PRODUCTS)
             total_upserted = seeded
             results["__fallback_seed"] = seeded
             logger.info(f"Seeded {seeded} fallback products")
@@ -594,6 +726,7 @@ async def run_scraper(sb, brand_ids: Optional[List[str]] = None) -> Dict:
 
 if __name__ == "__main__":
     import os
+
     from dotenv import load_dotenv
     from supabase import create_client
 
