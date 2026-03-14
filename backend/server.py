@@ -1179,18 +1179,27 @@ async def generate_outfit(request: GenerateOutfitRequest):
         if json_match:
             data = json.loads(json_match.group())
             products = data.get("products", [])
-            # Ensure all product ids are set + attach real imageUrl from DB
+            # Ensure all product ids are set
             for p in products:
                 if not p.get("id"):
                     p["id"] = str(uuid.uuid4())
-                if not p.get("imageUrl"):
-                    # Try to find a real product image from scraped catalogue
-                    brand_id_guess = p.get("brand", "").lower().replace(" ", "_").replace(".", "")
-                    sb = get_supabase()
-                    bres = await _sb(lambda bg=brand_id_guess: sb.table('products').select('images').ilike('brand_id', f'%{bg}%').limit(1).execute())
-                    if bres.data and bres.data[0].get('images'):
-                        imgs = bres.data[0]['images']
-                        p['imageUrl'] = imgs[0] if isinstance(imgs, list) else imgs
+
+            # Gather products that need an image
+            needs_image = [p for p in products if not p.get("imageUrl")]
+            if needs_image:
+                sb = get_supabase()
+
+                async def fetch_image_for_product(prod):
+                    bg = prod.get("brand", "").lower().replace(" ", "_").replace(".", "")
+                    if bg:
+                        bres = await _sb(lambda: sb.table('products').select('images').ilike('brand_id', f'%{bg}%').limit(1).execute())
+                        if bres.data and bres.data[0].get('images'):
+                            imgs = bres.data[0]['images']
+                            prod['imageUrl'] = imgs[0] if isinstance(imgs, list) else imgs
+
+                # Execute all image fetches concurrently to eliminate N+1 latency
+                await asyncio.gather(*(fetch_image_for_product(p) for p in needs_image))
+
             return {"success": True, "outfit": {
                 "id": str(uuid.uuid4()),
                 "occasion": request.occasion,
