@@ -1,7 +1,6 @@
 // components/ui/GlassChip.tsx
 import React from 'react';
 import { StyleSheet, Pressable, Text, ViewStyle, StyleProp, View } from 'react-native';
-import { BlurView } from 'expo-blur';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
