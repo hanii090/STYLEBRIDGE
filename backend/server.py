@@ -354,15 +354,19 @@ CATEGORY_SEARCH_MAP = {
 
 def _fetch_products_by_category(cat_terms: List[str], exclude_ids: List[str]) -> List[Dict]:
     """Synchronous Supabase fetch — called via asyncio.to_thread."""
+    if not cat_terms:
+        return []
     sb = get_supabase()
     seen: set = set(exclude_ids)
     products: List[Dict] = []
-    for field in ('category', 'subcategory'):
-        res = sb.table('products').select('*').in_(field, cat_terms).limit(300).execute()
-        for p in (res.data or []):
-            if p['id'] not in seen:
-                seen.add(p['id'])
-                products.append(p)
+    # Combined query using or_ to search both category and subcategory in one request
+    terms_str = ",".join(f'"{t}"' for t in cat_terms)
+    or_filter = f"category.in.({terms_str}),subcategory.in.({terms_str})"
+    res = sb.table('products').select('*').or_(or_filter).limit(300).execute()
+    for p in (res.data or []):
+        if p['id'] not in seen:
+            seen.add(p['id'])
+            products.append(p)
     return products
 
 
@@ -445,12 +449,15 @@ async def get_three_tier_matches(
             sb = get_supabase()
             seen: set = set(ui)
             results: List[Dict] = []
-            for field in ('category', 'subcategory'):
-                res = sb.table('products').select('*').in_('brand_id', tb).in_(field, ct).limit(100).execute()
-                for p in (res.data or []):
-                    if p['id'] not in seen:
-                        seen.add(p['id'])
-                        results.append(p)
+            if not ct:
+                return []
+            terms_str = ",".join(f'"{t}"' for t in ct)
+            or_filter = f"category.in.({terms_str}),subcategory.in.({terms_str})"
+            res = sb.table('products').select('*').in_('brand_id', tb).or_(or_filter).limit(100).execute()
+            for p in (res.data or []):
+                if p['id'] not in seen:
+                    seen.add(p['id'])
+                    results.append(p)
             return results
         candidates = await _sb(_fetch_tier)
         if candidates:
