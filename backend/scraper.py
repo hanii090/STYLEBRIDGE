@@ -328,6 +328,35 @@ def infer_colour_hex(title: str, tags: List[str], options: List[Dict]) -> str:
     return "#C9A96E"  # warm gold default
 
 
+def infer_fabric(title: str, tags: List[str]) -> str:
+    """Infer the primary fabric from the product title and tags."""
+    fabric_keywords = {
+        "lawn": "Lawn", "silk": "Silk", "chiffon": "Chiffon", "linen": "Linen",
+        "cotton": "Cotton", "denim": "Denim", "velvet": "Velvet", "georgette": "Georgette",
+        "net": "Net", "organza": "Organza", "khaddar": "Khaddar", "karandi": "Karandi",
+    }
+    combined_text = (title + " " + " ".join(tags)).lower()
+    for kw, fab in fabric_keywords.items():
+        if kw in combined_text:
+            return fab
+    return "Cotton"
+
+
+def get_colour_name(colour_hex: str) -> str:
+    """Find the color name for a given hex code."""
+    return next(
+        (name for name, hex_val in COLOUR_MAP.items() if hex_val == colour_hex),
+        "Mixed"
+    )
+
+
+def parse_tags(tags: Any) -> List[str]:
+    """Parse tags into a list of strings, handling comma-separated strings."""
+    if isinstance(tags, str):
+        return [t.strip() for t in tags.split(",")]
+    return tags if isinstance(tags, list) else []
+
+
 def extract_price_pkr(variant: Optional[Dict], currency: str) -> float:
     """Extract price and return as PKR (rounded to nearest rupee)."""
     if not variant:
@@ -353,9 +382,7 @@ def shopify_product_to_doc(
     product_id = str(uuid.uuid4())
     title = raw.get("title", "")
     product_type = raw.get("product_type", "")
-    tags = raw.get("tags", [])
-    if isinstance(tags, str):
-        tags = [t.strip() for t in tags.split(",")]
+    tags = parse_tags(raw.get("tags", []))
     handle = raw.get("handle", "")
     variants = raw.get("variants") or []
     first_variant = variants[0] if variants else None
@@ -366,20 +393,7 @@ def shopify_product_to_doc(
     occasion_tags = infer_occasions(product_type, tags, title)
     colour_hex = infer_colour_hex(title, tags, options)
     price_pkr = extract_price_pkr(first_variant, brand["currency"])
-
-    # Fabric inference from tags
-    fabric = "Cotton"
-    fabric_keywords = {
-        "lawn": "Lawn", "silk": "Silk", "chiffon": "Chiffon", "linen": "Linen",
-        "cotton": "Cotton", "denim": "Denim", "velvet": "Velvet", "georgette": "Georgette",
-        "net": "Net", "organza": "Organza", "khaddar": "Khaddar", "karandi": "Karandi",
-    }
-    combined_text = (title + " " + " ".join(tags)).lower()
-    for kw, fab in fabric_keywords.items():
-        if kw in combined_text:
-            fabric = fab
-            break
-
+    fabric = infer_fabric(title, tags)
     shop_url = f"{brand['shop_base']}/products/{handle}"
 
     return {
@@ -393,10 +407,7 @@ def shopify_product_to_doc(
         "subcategory": product_type or category,
         "tags": tags,
         "color_hex": colour_hex,
-        "color_name": next(
-            (name for name, hex_val in COLOUR_MAP.items() if hex_val == colour_hex),
-            "Mixed"
-        ),
+        "color_name": get_colour_name(colour_hex),
         "fabric": fabric,
         "occasion_tags": occasion_tags,
         "price_gbp": price_pkr,
