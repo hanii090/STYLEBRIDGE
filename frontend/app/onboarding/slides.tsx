@@ -1,7 +1,7 @@
-// app/onboarding/slides.tsx — Full-bleed feature slides with Unsplash photos
+// app/onboarding/slides.tsx — 3 focused try-on slides
 import React, { useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, Image, useWindowDimensions, ImageSourcePropType,
+  View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
 } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
@@ -10,49 +10,35 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 
 const SLIDES = [
   {
     id: 1,
-    title: 'Screenshot Any Look',
-    subtitle: 'Spot an outfit on Instagram, TikTok or Pinterest? Screenshot it — StyleBridge does the rest.',
-    photo: require('../../public/slide1.png') as ImageSourcePropType,
-    accent: '#C9864A',
     tag: 'DISCOVER',
+    emoji: '📸',
+    title: 'Screenshot\nAny Look',
+    subtitle: 'See an outfit on TikTok, Instagram or Pinterest? Screenshot it and upload it in seconds.',
+    gradientColors: ['#1A0F0A', '#3D1F10'] as const,
+    accent: '#C9864A',
   },
   {
     id: 2,
-    title: 'AI Translates Your Style',
-    subtitle: 'Western to South Asian. Desi to Western. Or beautiful fusion — your choice.',
-    photo: require('../../public/slide2.png') as ImageSourcePropType,
+    tag: 'TRY ON',
+    emoji: '✨',
+    title: 'Try It On\nYourself',
+    subtitle: 'Upload your own photo — AI swaps the exact clothes from the screenshot onto you. Your face, your body, new outfit.',
+    gradientColors: ['#0A1A14', '#1A3D2C'] as const,
     accent: '#5B9E8A',
-    tag: 'TRANSLATE',
   },
   {
     id: 3,
-    title: 'Shop Pakistani Brands',
-    subtitle: 'Khaadi, Limelight, Alkaram & more — all prices in PKR, with direct shop links.',
-    photo: require('../../public/slide3.png') as ImageSourcePropType,
+    tag: 'GO PRO',
+    emoji: '👑',
+    title: 'Unlimited Looks,\nOne Subscription',
+    subtitle: 'Get 1 free try-on per day. Go Pro for unlimited AI try-ons, priority processing, and no ads — ever.',
+    gradientColors: ['#150A1A', '#2E1040'] as const,
     accent: '#C9A96E',
-    tag: 'SHOP PKR',
-  },
-  {
-    id: 4,
-    title: 'Virtual Try-On',
-    subtitle: 'Upload your photo and see exactly how any outfit looks on you before buying.',
-    photo: require('../../public/slide4.png') as ImageSourcePropType,
-    accent: '#C47AB0',
-    tag: 'TRY ON',
-  },
-  {
-    id: 5,
-    title: 'Your Digital Wardrobe',
-    subtitle: 'Build your closet, generate daily outfits and track every look you own.',
-    photo: require('../../public/slide5.png') as ImageSourcePropType,
-    accent: '#6A9EC5',
-    tag: 'WARDROBE',
   },
 ];
 
@@ -82,9 +68,11 @@ export default function SlidesScreen() {
     }
   };
 
+  const slide = SLIDES[current];
+
   return (
     <View style={styles.container}>
-      {/* Full-bleed slides */}
+      {/* Full-bleed gradient slides */}
       <Animated.ScrollView
         ref={scrollRef as any}
         horizontal
@@ -95,31 +83,27 @@ export default function SlidesScreen() {
         scrollEventThrottle={16}
         style={StyleSheet.absoluteFillObject}
       >
-        {SLIDES.map((slide) => (
-          <View key={slide.id} style={{ width: W, height: H }}>
-            {/* Fallback dark background */}
-            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#0A0806' }]} />
-            {/* Full image without crop */}
-            <View style={styles.slideImageWrap}>
-              <Image
-                source={slide.photo}
-                style={styles.slideImage}
-                resizeMode="contain"
-              />
-            </View>
-            {/* Gradient overlay */}
+        {SLIDES.map((s) => (
+          <View key={s.id} style={{ width: W, height: H }}>
             <LinearGradient
-              colors={['rgba(0,0,0,0.06)', 'rgba(0,0,0,0.02)', 'rgba(0,0,0,0.28)', 'rgba(0,0,0,0.56)']}
-              locations={[0, 0.45, 0.76, 1]}
+              colors={[...s.gradientColors]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
               style={StyleSheet.absoluteFillObject}
             />
+            {/* Large central emoji */}
+            <View style={styles.emojiContainer}>
+              <View style={[styles.emojiRing, { borderColor: s.accent + '40' }]}>
+                <Text style={styles.emoji}>{s.emoji}</Text>
+              </View>
+            </View>
           </View>
         ))}
       </Animated.ScrollView>
 
       {/* Tag pill */}
-      <View style={[styles.tagPill, { top: insets.top + 20 }]}>
-        <Text style={styles.tagText}>{SLIDES[current].tag}</Text>
+      <View style={[styles.tagPill, { top: insets.top + 20, borderColor: slide.accent + '50', backgroundColor: slide.accent + '20' }]}>
+        <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
       </View>
 
       {/* Skip */}
@@ -140,8 +124,8 @@ export default function SlidesScreen() {
               style={[
                 styles.dot,
                 i === current
-                  ? { width: 24, backgroundColor: SLIDES[current].accent }
-                  : { width: 8, backgroundColor: colors.neutral.sand },
+                  ? { width: 24, backgroundColor: slide.accent }
+                  : { width: 8, backgroundColor: 'rgba(255,255,255,0.25)' },
               ]}
             />
           ))}
@@ -153,7 +137,7 @@ export default function SlidesScreen() {
             { fontSize: isSmall ? 26 : isLarge ? 34 : 30, lineHeight: isSmall ? 32 : isLarge ? 42 : 38 },
           ]}
         >
-          {SLIDES[current].title}
+          {slide.title}
         </Text>
         <Text
           style={[
@@ -161,15 +145,15 @@ export default function SlidesScreen() {
             { fontSize: isSmall ? 15 : 17, lineHeight: isSmall ? 23 : 26, marginBottom: isSmall ? 24 : 32 },
           ]}
         >
-          {SLIDES[current].subtitle}
+          {slide.subtitle}
         </Text>
 
         <Pressable
-          style={[styles.nextBtn, { backgroundColor: SLIDES[current].accent }]}
+          style={[styles.nextBtn, { backgroundColor: slide.accent }]}
           onPress={goNext}
         >
           <Text style={styles.nextText}>
-            {current === SLIDES.length - 1 ? 'Continue' : 'Next'}
+            {current === SLIDES.length - 1 ? 'Get Started →' : 'Next'}
           </Text>
         </Pressable>
       </View>
@@ -179,22 +163,36 @@ export default function SlidesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#1E160F' },
+  emojiContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 200,
+  },
+  emojiRing: {
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  emoji: { fontSize: 72 },
   tagPill: {
     position: 'absolute',
     left: 24,
     zIndex: 10,
-    backgroundColor: 'rgba(255,255,255,0.15)',
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
   },
   tagText: {
     ...typography.labelSmall,
-    color: '#FFF',
     letterSpacing: 2,
     fontSize: 10,
+    fontWeight: '700',
   },
   skipBtn: {
     position: 'absolute',
@@ -202,7 +200,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     padding: 8,
   },
-  skipText: { ...typography.bodyMedium, color: 'rgba(255,255,255,0.7)' },
+  skipText: { ...typography.bodyMedium, color: 'rgba(255,255,255,0.6)' },
   card: {
     position: 'absolute',
     bottom: 0,
@@ -213,17 +211,6 @@ const styles = StyleSheet.create({
   },
   dots: { flexDirection: 'row', gap: 6, marginBottom: 20 },
   dot: { height: 4, borderRadius: 2 },
-  slideImageWrap: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  slideImage: {
-    width: '125%',
-    height: '125%',
-    backgroundColor: '#0A0806',
-  },
   title: {
     ...typography.displayMedium,
     color: '#FAF7F0',

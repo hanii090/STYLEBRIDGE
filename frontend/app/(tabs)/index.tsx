@@ -1,281 +1,200 @@
-// app/(tabs)/index.tsx - Home screen with clean design
-import React, { useState, useEffect } from 'react';
+// app/(tabs)/index.tsx - Screenshot Try-On home screen
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   Pressable,
   Image,
-  RefreshControl,
-  Modal,
   Alert,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInRight, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import {
-  Camera,
-  GalleryIcon,
-  ArrowRight,
-} from '../../icons';
-import { pickFromGallery, pickFromCamera, isImageError } from '../../services/imageUtils';
+import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
-import { Chip, OutfitCard, OutfitCardSkeleton, OccasionBanner } from '../../components/ui';
-import { useStore, Direction } from '../../store/useStore';
-import { getRecentTranslations } from '../../services/api';
+import { useStore } from '../../store/useStore';
+import { usePurchases } from '../../hooks/usePurchases';
+import { requestMediaLibraryPermission, requestCameraPermission } from '../../services/imageUtils';
+
+async function pickBase64(useCamera: boolean): Promise<string | null> {
+  const ok = useCamera
+    ? await requestCameraPermission()
+    : await requestMediaLibraryPermission();
+  if (!ok) return null;
+  const result = useCamera
+    ? await ImagePicker.launchCameraAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.85, base64: true })
+    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.85, base64: true });
+  return (!result.canceled && result.assets[0].base64) ? result.assets[0].base64 : null;
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const {
-    selectedDirection,
-    setSelectedDirection,
-    recentTranslations,
-    addRecentTranslation,
-    currentUser,
-  } = useStore();
-  const [refreshing, setRefreshing] = useState(false);
-  const [apiTranslations, setApiTranslations] = useState<any[]>([]);
-  const [loadingRecent, setLoadingRecent] = useState(true);
+  const { setPendingTryOn } = useStore();
+  const { canTryOn, isPro, dailyUsed, recordUsage } = usePurchases();
 
-  const fetchRecent = async () => {
-    try {
-      const res = await getRecentTranslations(6);
-      if (res.translations && res.translations.length > 0) {
-        setApiTranslations(res.translations);
-        res.translations.forEach((t: any) => addRecentTranslation(t));
-      }
-    } catch {
-      // fall back to local store
-    } finally {
-      setLoadingRecent(false);
-    }
-  };
+  const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
+  const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
 
-  useEffect(() => { fetchRecent(); }, []);
+  const canGenerate = !!(screenshotB64 && userPhotoB64);
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good morning';
-    if (hour < 18) return 'Good afternoon';
-    return 'Good evening';
-  };
-
-  const [showUploadModal, setShowUploadModal] = useState(false);
-
-  const handleUpload = () => {
+  const pickScreenshot = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setShowUploadModal(true);
+    const b64 = await pickBase64(useCamera);
+    if (b64) setScreenshotB64(b64);
   };
 
-  const pickImage = async (source: 'gallery' | 'camera') => {
-    setShowUploadModal(false);
-    await new Promise(r => setTimeout(r, 200));
-    const result = source === 'gallery' ? await pickFromGallery() : await pickFromCamera();
-    if (isImageError(result)) {
-      if (result.code !== 'CANCELLED') {
-        Alert.alert('Upload failed', result.message);
-      }
+  const pickYourPhoto = async (useCamera = false) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const b64 = await pickBase64(useCamera);
+    if (b64) setUserPhotoB64(b64);
+  };
+
+  const handleTryItOn = async () => {
+    if (!canGenerate) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+
+    if (!canTryOn) {
+      router.push('/paywall' as any);
       return;
     }
-    router.push({
-      pathname: '/translate/analyzing',
-      params: { imageBase64: result.base64 },
-    });
+
+    await recordUsage();
+    setPendingTryOn({ userPhoto: userPhotoB64!, outfitPhoto: screenshotB64! });
+    router.push('/tryon/processing' as any);
   };
 
-  const handleDirectionChange = (direction: Direction) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedDirection(direction);
-  };
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchRecent().then(() => setRefreshing(false)).catch(() => setRefreshing(false));
-  };
-
-  const displayTranslations = apiTranslations.length > 0
-    ? apiTranslations
-    : recentTranslations;
-
-  const greetingName = currentUser?.name?.split(' ')[0] || '';
+  const freeRemaining = isPro ? null : Math.max(0, 1 - dailyUsed);
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.accent.primary}
-          />
-        }
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      {/* Header */}
+      <Animated.View
+        entering={FadeInDown.delay(60).duration(320).easing(Easing.out(Easing.cubic))}
+        style={styles.header}
       >
-        {/* Header */}
-        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
-          <Text style={styles.greeting}>
-            {getGreeting()}{greetingName ? `, ${greetingName}` : ''}
-          </Text>
-          <Text style={styles.subtitle}>
-            What outfit are you translating today?
-          </Text>
-        </Animated.View>
-
-        {/* Upload Zone */}
-        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
-          <Pressable
-            onPress={handleUpload}
-            style={({ pressed }) => [styles.uploadZone, pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }]}
-          >
-            <View style={styles.uploadContent}>
-              <View style={styles.uploadIconRow}>
-                <View style={[styles.uploadIconBtn, styles.uploadIconBtnPrimary]}>
-                  <Camera size={22} color="#FFF" weight="fill" />
-                  <Text style={styles.uploadIconLabel}>Camera</Text>
-                </View>
-                <View style={styles.uploadIconBtn}>
-                  <GalleryIcon size={22} color={colors.accent.primary} weight="regular" />
-                  <Text style={[styles.uploadIconLabel, { color: colors.accent.primary }]}>Gallery</Text>
-                </View>
-              </View>
-              <Text style={styles.uploadTitle}>Translate an outfit</Text>
-              <Text style={styles.uploadSubtitle}>
-                Tap to upload or take a photo — AI does the rest
-              </Text>
-            </View>
+        <Text style={styles.headerTitle}>StyleBridge</Text>
+        {!isPro && (
+          <Pressable style={styles.proBadge} onPress={() => router.push('/paywall' as any)}>
+            <Text style={styles.proBadgeText}>
+              {freeRemaining === 0 ? 'Upgrade' : `${freeRemaining} free left`}
+            </Text>
           </Pressable>
-        </Animated.View>
+        )}
+      </Animated.View>
 
-        {/* Upload source modal */}
-        <Modal
-          visible={showUploadModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowUploadModal(false)}
-        >
-          <Pressable style={styles.modalBackdrop} onPress={() => setShowUploadModal(false)}>
-            <Animated.View entering={FadeIn.duration(320).easing(Easing.out(Easing.cubic))} style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Add an outfit photo</Text>
-              <Pressable
-                style={styles.modalOption}
-                onPress={() => pickImage('camera')}
-              >
-                <View style={styles.modalOptionIcon}>
-                  <Camera size={22} color={colors.accent.primary} weight="fill" />
-                </View>
-                <View style={styles.modalOptionText}>
-                  <Text style={styles.modalOptionTitle}>Take a Photo</Text>
-                  <Text style={styles.modalOptionSub}>Open camera now</Text>
-                </View>
-              </Pressable>
-              <Pressable
-                style={styles.modalOption}
-                onPress={() => pickImage('gallery')}
-              >
-                <View style={styles.modalOptionIcon}>
-                  <GalleryIcon size={22} color={colors.accent.primary} />
-                </View>
-                <View style={styles.modalOptionText}>
-                  <Text style={styles.modalOptionTitle}>Choose from Gallery</Text>
-                  <Text style={styles.modalOptionSub}>Pick from your camera roll</Text>
-                </View>
-              </Pressable>
-              <Pressable style={styles.modalCancel} onPress={() => setShowUploadModal(false)}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </Pressable>
-            </Animated.View>
-          </Pressable>
-        </Modal>
+      {/* Hero label */}
+      <Animated.View
+        entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}
+        style={styles.hero}
+      >
+        <Text style={styles.heroTitle}>Try on any outfit{'\n'}from any screenshot</Text>
+        <Text style={styles.heroSub}>
+          Upload a TikTok or Instagram screenshot, then upload your photo — AI swaps the clothes onto you.
+        </Text>
+      </Animated.View>
 
-        {/* Pakistan Occasion Banner */}
-        <OccasionBanner
-          onShopNow={(tag) => router.push({ pathname: '/explore', params: { occasion: tag } })}
+      {/* Upload zones */}
+      <Animated.View
+        entering={FadeInDown.delay(160).duration(320).easing(Easing.out(Easing.cubic))}
+        style={styles.zonesRow}
+      >
+        {/* Screenshot zone */}
+        <UploadZone
+          label="Screenshot"
+          hint="TikTok · Instagram · Pinterest"
+          imageB64={screenshotB64}
+          onGallery={() => pickScreenshot(false)}
+          onCamera={() => pickScreenshot(true)}
         />
+        {/* Your photo zone */}
+        <UploadZone
+          label="Your Photo"
+          hint="Front-facing, full body"
+          imageB64={userPhotoB64}
+          onGallery={() => pickYourPhoto(false)}
+          onCamera={() => pickYourPhoto(true)}
+        />
+      </Animated.View>
 
-        {/* Direction Selector */}
-        <Animated.View
-          entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))}
-          style={styles.directionSection}
+      {/* CTA */}
+      <Animated.View
+        entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))}
+        style={[styles.ctaContainer, { paddingBottom: insets.bottom + 16 }]}
+      >
+        <Pressable
+          style={[styles.ctaBtn, !canGenerate && styles.ctaBtnDisabled]}
+          onPress={handleTryItOn}
+          disabled={!canGenerate}
         >
-          <Text style={styles.sectionLabel}>Translation Direction</Text>
-          <View style={styles.directionContainer}>
-            <Chip
-              label="Western → Desi"
-              selected={selectedDirection === 'westernToDesi'}
-              variant="terracotta"
-              onPress={() => handleDirectionChange('westernToDesi')}
-            />
-            <Chip
-              label="Desi → Western"
-              selected={selectedDirection === 'desiToWestern'}
-              variant="sage"
-              onPress={() => handleDirectionChange('desiToWestern')}
-            />
-            <Chip
-              label="Fusion"
-              selected={selectedDirection === 'fusion'}
-              variant="sand"
-              onPress={() => handleDirectionChange('fusion')}
-            />
-          </View>
-        </Animated.View>
-
-        {/* Recent Translations */}
-        <Animated.View entering={FadeInDown.delay(400).duration(320).easing(Easing.out(Easing.cubic))}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Translations</Text>
-            <Pressable onPress={() => router.push('/explore')}>
-              <Text style={styles.seeAllText}>See all</Text>
-            </Pressable>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.recentScroll}
+          <LinearGradient
+            colors={canGenerate
+              ? [colors.accent.gradient1, colors.accent.gradient2]
+              : [colors.bg.tertiary, colors.bg.tertiary]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.ctaGradient}
           >
-            {loadingRecent ? (
-              [1, 2, 3].map((i) => (
-                <Animated.View key={i} entering={FadeInRight.delay(450 + i * 80).duration(320).easing(Easing.out(Easing.cubic))}>
-                  <OutfitCardSkeleton />
-                </Animated.View>
-              ))
-            ) : displayTranslations.length === 0 ? (
-              <Animated.View entering={FadeInRight.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyRecent}>
-                <Text style={styles.emptyRecentText}>No translations yet.</Text>
-                <Text style={styles.emptyRecentSub}>Upload an outfit photo to get started!</Text>
-              </Animated.View>
-            ) : (
-              displayTranslations.slice(0, 4).map((item: any, index: number) => (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInRight.delay(450 + index * 80).duration(320).easing(Easing.out(Easing.cubic))}
-                >
-                  <OutfitCard
-                    id={item.id}
-                    title={item.title}
-                    image={item.sourceImage || ''}
-                    direction={item.direction}
-                    onPress={() => { router.push(`/translate/${item.id}`); }}
-                    size="medium"
-                  />
-                </Animated.View>
-              ))
-            )}
-          </ScrollView>
-        </Animated.View>
+            <Text style={[styles.ctaText, !canGenerate && styles.ctaTextDisabled]}>
+              {canGenerate ? 'Try It On  →' : 'Upload both photos to continue'}
+            </Text>
+          </LinearGradient>
+        </Pressable>
 
-      </ScrollView>
+        {!isPro && freeRemaining !== null && freeRemaining > 0 && (
+          <Text style={styles.freeNote}>
+            {freeRemaining} free try-on left today · <Text style={styles.freeNoteLink} onPress={() => router.push('/paywall' as any)}>Go Pro for unlimited</Text>
+          </Text>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
+function UploadZone({
+  label,
+  hint,
+  imageB64,
+  onGallery,
+  onCamera,
+}: {
+  label: string;
+  hint: string;
+  imageB64: string | null;
+  onGallery: () => void;
+  onCamera: () => void;
+}) {
+  return (
+    <View style={styles.zoneWrapper}>
+      <Text style={styles.zoneLabel}>{label}</Text>
+      <Pressable style={[styles.zoneCard, imageB64 && styles.zoneCardFilled]} onPress={onGallery}>
+        {imageB64 ? (
+          <>
+            <Image
+              source={{ uri: `data:image/jpeg;base64,${imageB64}` }}
+              style={styles.zoneImage}
+              resizeMode="cover"
+            />
+            <View style={styles.zoneCheck}>
+              <Text style={styles.zoneCheckText}>✓</Text>
+            </View>
+          </>
+        ) : (
+          <View style={styles.zonePlaceholder}>
+            <Text style={styles.zonePlaceholderIcon}>📷</Text>
+            <Text style={styles.zonePlaceholderText}>Gallery</Text>
+          </View>
+        )}
+      </Pressable>
+      <Pressable style={styles.zoneCameraBtn} onPress={onCamera}>
+        <Text style={styles.zoneCameraBtnText}>Use Camera</Text>
+      </Pressable>
+      <Text style={styles.zoneHint}>{hint}</Text>
     </View>
   );
 }
@@ -284,163 +203,159 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.primary,
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
     paddingHorizontal: 20,
   },
-  greeting: {
-    ...typography.displaySmall,
-    color: colors.text.primary,
-    marginBottom: 4,
-  },
-  subtitle: {
-    ...typography.bodyMedium,
-    color: colors.text.secondary,
-    marginBottom: 24,
-  },
-  uploadZone: {
-    marginBottom: 28,
-    backgroundColor: colors.card.bg,
-    borderRadius: radius.xl,
-    borderWidth: 1.5,
-    borderColor: colors.accent.primary + '30',
-    borderStyle: 'dashed',
-    padding: 20,
-  },
-  uploadContent: {
+  header: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 24,
+    paddingTop: 8,
+  },
+  headerTitle: {
+    ...typography.headlineLarge,
+    color: colors.text.primary,
+    letterSpacing: -0.5,
+  },
+  proBadge: {
+    backgroundColor: colors.accent.muted,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '40',
+  },
+  proBadgeText: {
+    ...typography.labelSmall,
+    color: colors.accent.primary,
+    fontWeight: '600',
+  },
+  hero: {
+    marginBottom: 28,
     gap: 8,
   },
-  uploadIconRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 4,
+  heroTitle: {
+    ...typography.displaySmall,
+    color: colors.text.primary,
+    lineHeight: 36,
   },
-  uploadIconBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: radius.lg,
-    backgroundColor: colors.bg.tertiary,
+  heroSub: {
+    ...typography.bodyMedium,
+    color: colors.text.secondary,
+    lineHeight: 22,
+  },
+  zonesRow: {
+    flexDirection: 'row',
+    gap: 14,
+    flex: 1,
+    marginBottom: 20,
+  },
+  zoneWrapper: {
+    flex: 1,
+    gap: 6,
+  },
+  zoneLabel: {
+    ...typography.labelMedium,
+    color: colors.text.primary,
+  },
+  zoneCard: {
+    flex: 1,
+    maxHeight: 260,
+    borderRadius: radius.xl,
+    backgroundColor: colors.card.bg,
+    borderWidth: 2,
+    borderColor: colors.card.border,
+    borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  zoneCardFilled: {
+    borderStyle: 'solid',
+    borderColor: colors.accent.primary,
+  },
+  zoneImage: {
+    width: '100%',
+    height: '100%',
+  },
+  zoneCheck: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.accent.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  zoneCheckText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  zonePlaceholder: {
+    alignItems: 'center',
     gap: 6,
+  },
+  zonePlaceholderIcon: {
+    fontSize: 28,
+  },
+  zonePlaceholderText: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+  },
+  zoneCameraBtn: {
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.md,
+    paddingVertical: 8,
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.card.border,
   },
-  uploadIconBtnPrimary: {
-    backgroundColor: colors.accent.primary,
-    borderColor: colors.accent.primary,
-  },
-  uploadIconLabel: {
+  zoneCameraBtnText: {
     ...typography.labelSmall,
+    color: colors.text.secondary,
+  },
+  zoneHint: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+    fontSize: 10,
+    textAlign: 'center',
+  },
+  ctaContainer: {
+    gap: 10,
+    alignItems: 'center',
+  },
+  ctaBtn: {
+    width: '100%',
+    borderRadius: radius.full,
+    overflow: 'hidden',
+  },
+  ctaBtnDisabled: {
+    opacity: 0.7,
+  },
+  ctaGradient: {
+    paddingVertical: 18,
+    alignItems: 'center',
+  },
+  ctaText: {
+    ...typography.labelLarge,
     color: '#FFF',
+    fontSize: 16,
     letterSpacing: 0.3,
   },
-  uploadTitle: {
-    ...typography.headlineMedium,
-    color: colors.text.primary,
+  ctaTextDisabled: {
+    color: colors.text.tertiary,
   },
-  uploadSubtitle: {
+  freeNote: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
     textAlign: 'center',
+    fontSize: 11,
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(74,73,71,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: colors.bg.primary,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: 40,
-    gap: 4,
-  },
-  modalTitle: {
-    ...typography.headlineLarge,
-    color: colors.text.primary,
-    marginBottom: 16,
-  },
-  modalOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    borderRadius: radius.lg,
-    backgroundColor: colors.bg.secondary,
-    marginBottom: 10,
-  },
-  modalOptionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: colors.accent.muted,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalOptionText: { flex: 1 },
-  modalOptionTitle: { ...typography.headlineSmall, color: colors.text.primary },
-  modalOptionSub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 2 },
-  modalCancel: {
-    alignItems: 'center',
-    paddingVertical: 14,
-    marginTop: 4,
-  },
-  modalCancelText: { ...typography.bodyMedium, color: colors.text.secondary },
-  directionSection: {
-    marginBottom: 32,
-  },
-  sectionLabel: {
-    ...typography.labelMedium,
-    color: colors.text.tertiary,
-    marginBottom: 12,
-  },
-  directionContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  sectionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    ...typography.headlineMedium,
-    color: colors.text.primary,
-  },
-  seeAllText: {
-    ...typography.labelLarge,
+  freeNoteLink: {
     color: colors.accent.primary,
-  },
-  recentScroll: {
-    gap: 12,
-    paddingRight: 20,
-    marginBottom: 32,
-  },
-  emptyRecent: {
-    paddingVertical: 24,
-    paddingHorizontal: 8,
-    gap: 4,
-  },
-  emptyRecentText: {
-    ...typography.headlineSmall,
-    color: colors.text.secondary,
-  },
-  emptyRecentSub: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
+    textDecorationLine: 'underline',
   },
 });

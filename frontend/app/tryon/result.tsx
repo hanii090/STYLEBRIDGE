@@ -1,10 +1,9 @@
-// app/tryon/result.tsx - Try-on result modal with warm design
+// app/tryon/result.tsx - Try-on result screen
 import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   Pressable,
   Image,
   Alert,
@@ -14,187 +13,149 @@ import Animated, { FadeIn, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { openShopUrl } from '../../services/api';
-import {
-  X,
-  ShoppingBag,
-  Heart,
-  ArrowsClockwise,
-  Check,
-  Warning,
-} from '../../icons';
+import { X, Heart, ArrowsClockwise, Warning, ShareNetwork } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
-import { Card, Button } from '../../components/ui';
-import { useStore } from '../../store/useStore';
+import { Button } from '../../components/ui';
+import { useStore, type SavedLook } from '../../store/useStore';
 
 export default function TryOnResultScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { tryOnResult, tryOnOutfit, setTryOnResult, setUserPhoto, tryOnAssessment } = useStore();
-  const [isSaving, setIsSaving] = useState(false);
+  const { tryOnResult, setTryOnResult, tryOnAssessment, addSavedLook } = useStore();
+  const [saved, setSaved] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const hasResult = !!(tryOnResult && tryOnResult.length > 0);
 
   const handleClose = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setTryOnResult(null);
-    setUserPhoto(null);
-    router.back();
+    router.replace('/');
   };
 
-  const handleShopLook = () => {
+  const handleSave = () => {
+    if (!hasResult || saved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const shopUrl = tryOnOutfit?.translatedItems?.[0]?.shopUrl;
-    openShopUrl(shopUrl);
+    const look: SavedLook = {
+      id: Date.now().toString(),
+      imageBase64: tryOnResult!,
+      createdAt: new Date().toISOString(),
+    };
+    addSavedLook(look);
+    setSaved(true);
   };
 
-  const handleSave = async () => {
+  const handleShare = async () => {
     if (!hasResult) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setIsSaving(true);
+    setSharing(true);
     try {
       await Share.share({
-        message: 'Check out my virtual try-on from StyleBridge!',
+        message: 'Check out my virtual try-on from StyleBridge! ✨',
         url: `data:image/jpeg;base64,${tryOnResult}`,
       });
-    } catch (err) {
-      console.error('[result] share error:', err);
-      Alert.alert('Could not share image. Please try again.');
+    } catch {
+      Alert.alert('Could not share', 'Unable to open the share sheet.');
     } finally {
-      setIsSaving(false);
+      setSharing(false);
     }
   };
 
   const handleTryAnother = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setTryOnResult(null);
-    router.back();
+    router.replace('/');
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Close button */}
-      <Pressable
-        style={[styles.closeButton, { top: insets.top + 16 }]}
-        onPress={handleClose}
-      >
-        <X size={24} color={colors.text.primary} weight="bold" />
+      <Pressable style={styles.closeButton} onPress={handleClose}>
+        <X size={22} color={colors.text.primary} weight="bold" />
       </Pressable>
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 32 },
-        ]}
-        showsVerticalScrollIndicator={false}
+      {/* Result image */}
+      <Animated.View
+        entering={FadeIn.delay(80).duration(360).easing(Easing.out(Easing.cubic))}
+        style={styles.imageContainer}
       >
-        {/* Result image */}
-        <Animated.View entering={FadeIn.delay(100).duration(320).easing(Easing.out(Easing.cubic))} style={styles.imageContainer}>
-          {hasResult ? (
+        {hasResult ? (
+          <>
             <Image
               source={{ uri: `data:image/jpeg;base64,${tryOnResult}` }}
               style={styles.resultImage}
               resizeMode="cover"
             />
-          ) : (
-            <View style={[styles.resultImage, styles.placeholderImage]}>
-              <Warning size={48} color={colors.text.tertiary} weight="thin" />
-              <Text style={styles.placeholderText}>Try-on generation failed</Text>
-              <Text style={styles.placeholderSub}>AI image generation may be unavailable.</Text>
-              <Text style={styles.placeholderSub}>Try again with a clearer full-body photo.</Text>
-            </View>
-          )}
-          {hasResult && <View style={styles.imageBorder} />}
-        </Animated.View>
-
-        {/* Match assessment — only shown when we have a real result */}
-        {hasResult && (
-          <Animated.View entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
-            <Card variant="elevated" style={styles.assessmentCard}>
-              <View style={styles.assessmentHeader}>
-                <View style={styles.matchBadge}>
-                  <Check size={16} color="#FFF" weight="bold" />
-                </View>
-                <Text style={styles.assessmentTitle}>Great match!</Text>
-              </View>
-              <Text style={styles.assessmentText}>
-                {(tryOnAssessment as string | undefined) ||
-                  'This outfit complements your style beautifully. The colors and silhouette work well with your look.'}
-              </Text>
-            </Card>
-          </Animated.View>
-        )}
-
-        {/* Outfit items */}
-        {tryOnOutfit && (
-          <Animated.View entering={FadeInUp.delay(300).duration(320).easing(Easing.out(Easing.cubic))}>
-            <Text style={styles.sectionTitle}>In This Look</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.itemsScroll}
-            >
-              {tryOnOutfit.translatedItems.map((item: any) => (
-                <Pressable key={item.id} style={styles.itemCard}>
-                  {item.imageUrl ? (
-                    <Image
-                      source={{ uri: item.imageUrl }}
-                      style={styles.itemThumb}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <View style={[styles.itemThumb, styles.itemThumbPlaceholder, { backgroundColor: item.color + '28' }]}>
-                      <Text style={[styles.itemInitial, { color: item.color }]}>
-                        {(item.brand || item.name || 'S').charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <Text style={styles.itemName} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text style={styles.itemBrand} numberOfLines={1}>
-                    {item.brand}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </Animated.View>
-        )}
-
-        {/* Action buttons */}
-        <Animated.View entering={FadeInUp.delay(400).duration(320).easing(Easing.out(Easing.cubic))} style={styles.actions}>
-          {hasResult && (
-            <Button
-              title="Shop This Look"
-              onPress={handleShopLook}
-              icon={<ShoppingBag size={18} color={colors.text.inverse} />}
-              fullWidth
-            />
-          )}
-          <View style={styles.secondaryActions}>
-            {hasResult && (
-              <Button
-                title={isSaving ? 'Saving...' : 'Save'}
-                variant="outline"
-                onPress={handleSave}
-                disabled={isSaving}
-                icon={<Heart size={18} color={colors.accent.primary} />}
-                style={styles.secondaryButton}
-              />
-            )}
-            <Button
-              title="Try Another"
-              variant="outline"
-              onPress={handleTryAnother}
-              icon={<ArrowsClockwise size={18} color={colors.accent.primary} />}
-              style={hasResult ? styles.secondaryButton : styles.fullButton}
-            />
+            <View style={styles.imageBorder} />
+          </>
+        ) : (
+          <View style={[styles.resultImage, styles.placeholderImage]}>
+            <Warning size={44} color={colors.text.tertiary} weight="thin" />
+            <Text style={styles.placeholderText}>Generation failed</Text>
+            <Text style={styles.placeholderSub}>
+              Try again with a clearer full-body photo and a screenshot with a visible outfit.
+            </Text>
           </View>
+        )}
+      </Animated.View>
+
+      {/* Assessment pill */}
+      {hasResult && (
+        <Animated.View
+          entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))}
+          style={styles.assessmentPill}
+        >
+          <View style={styles.assessmentDot} />
+          <Text style={styles.assessmentText} numberOfLines={2}>
+            {(tryOnAssessment as string | undefined) || 'Looking great — outfit fits your style!'}
+          </Text>
         </Animated.View>
-      </ScrollView>
+      )}
+
+      {/* Actions */}
+      <Animated.View
+        entering={FadeInUp.delay(260).duration(320).easing(Easing.out(Easing.cubic))}
+        style={[styles.actions, { paddingBottom: insets.bottom + 20 }]}
+      >
+        {hasResult && (
+          <View style={styles.actionsRow}>
+            <Pressable
+              style={[styles.actionBtn, saved && styles.actionBtnSaved]}
+              onPress={handleSave}
+            >
+              <Heart
+                size={20}
+                color={saved ? '#FFF' : colors.accent.primary}
+                weight={saved ? 'fill' : 'regular'}
+              />
+              <Text style={[styles.actionBtnText, saved && styles.actionBtnTextSaved]}>
+                {saved ? 'Saved!' : 'Save'}
+              </Text>
+            </Pressable>
+
+            <Pressable style={styles.actionBtn} onPress={handleShare} disabled={sharing}>
+              <ShareNetwork size={20} color={colors.accent.primary} />
+              <Text style={styles.actionBtnText}>Share</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <Button
+          title="Try Another Outfit"
+          variant={hasResult ? 'outline' : 'primary'}
+          onPress={handleTryAnother}
+          icon={<ArrowsClockwise size={18} color={hasResult ? colors.accent.primary : colors.text.inverse} />}
+          fullWidth
+        />
+
+        {hasResult && saved && (
+          <Pressable onPress={() => router.replace('/wardrobe')}>
+            <Text style={styles.viewSavedLink}>View Saved Looks →</Text>
+          </Pressable>
+        )}
+      </Animated.View>
     </View>
   );
 }
@@ -203,32 +164,33 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.primary,
+    alignItems: 'center',
+    paddingHorizontal: 20,
   },
   closeButton: {
-    position: 'absolute',
-    right: 20,
-    zIndex: 10,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    marginBottom: 16,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: colors.card.bg,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: 20,
+    borderWidth: 1,
+    borderColor: colors.card.border,
   },
   imageContainer: {
+    flex: 1,
+    width: '100%',
     alignItems: 'center',
-    marginBottom: 24,
+    justifyContent: 'center',
     position: 'relative',
+    marginBottom: 16,
   },
   resultImage: {
-    width: 280,
-    height: 380,
+    width: 260,
+    height: 360,
     borderRadius: radius.xl,
     zIndex: 2,
   },
@@ -237,110 +199,93 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 12,
+    paddingHorizontal: 24,
   },
   placeholderText: {
-    ...typography.bodyMedium,
-    color: colors.text.tertiary,
+    ...typography.headlineSmall,
+    color: colors.text.secondary,
     textAlign: 'center',
   },
   placeholderSub: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
     textAlign: 'center',
-    opacity: 0.7,
+    lineHeight: 18,
   },
   imageBorder: {
     position: 'absolute',
     top: -3,
     left: '50%',
-    marginLeft: -143,
-    width: 286,
-    height: 386,
+    marginLeft: -133,
+    width: 266,
+    height: 366,
     borderRadius: radius.xl + 3,
     backgroundColor: colors.accent.primary,
-    opacity: 0.3,
+    opacity: 0.25,
     zIndex: 1,
   },
-  assessmentCard: {
-    marginBottom: 24,
-    backgroundColor: colors.semantic.success + '15',
-  },
-  assessmentHeader: {
+  assessmentPill: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  },
-  matchBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.semantic.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  assessmentTitle: {
-    ...typography.headlineMedium,
-    color: colors.semantic.success,
-  },
-  assessmentText: {
-    ...typography.bodyMedium,
-    color: colors.text.secondary,
-    lineHeight: 22,
-  },
-  sectionTitle: {
-    ...typography.labelMedium,
-    color: colors.text.tertiary,
-    marginBottom: 12,
-  },
-  itemsScroll: {
-    gap: 12,
-    marginBottom: 32,
-  },
-  itemCard: {
-    width: 100,
-    padding: 12,
-    backgroundColor: colors.card.bg,
-    borderRadius: radius.lg,
     alignItems: 'center',
     gap: 8,
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.full,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: colors.card.border,
+    marginBottom: 16,
+    maxWidth: '90%',
   },
-  itemThumb: {
-    width: 60,
-    height: 60,
-    borderRadius: radius.md,
+  assessmentDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.accent.primary,
+    flexShrink: 0,
   },
-  itemThumbPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  itemInitial: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  itemName: {
+  assessmentText: {
     ...typography.bodySmall,
-    color: colors.text.primary,
-    textAlign: 'center',
-  },
-  itemBrand: {
-    ...typography.labelSmall,
-    color: colors.text.tertiary,
-    textAlign: 'center',
+    color: colors.text.secondary,
+    flex: 1,
   },
   actions: {
-    gap: 12,
+    width: '100%',
+    gap: 10,
+    alignItems: 'center',
   },
-  secondaryActions: {
+  actionsRow: {
     flexDirection: 'row',
     gap: 12,
+    width: '100%',
   },
-  secondaryButton: {
+  actionBtn: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: radius.lg,
+    backgroundColor: colors.card.bg,
+    borderWidth: 1.5,
+    borderColor: colors.accent.primary + '50',
   },
-  fullButton: {
-    flex: 1,
+  actionBtnSaved: {
+    backgroundColor: colors.accent.primary,
+    borderColor: colors.accent.primary,
+  },
+  actionBtnText: {
+    ...typography.labelMedium,
+    color: colors.accent.primary,
+  },
+  actionBtnTextSaved: {
+    color: '#FFF',
+  },
+  viewSavedLink: {
+    ...typography.bodySmall,
+    color: colors.accent.primary,
+    textDecorationLine: 'underline',
+    paddingVertical: 4,
   },
 });

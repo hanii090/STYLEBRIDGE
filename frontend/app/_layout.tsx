@@ -25,6 +25,7 @@ import { colors } from '../theme/colors';
 import { getMe } from '../services/api';
 import { getAuthToken, hydrateStorage } from '../services/storage';
 import { useStore } from '../store/useStore';
+import { initRevenueCat, identifyUser } from '../services/revenuecat';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -32,12 +33,18 @@ function AuthGuard() {
   const { setCurrentUser } = useStore();
 
   useEffect(() => {
+    // Init RevenueCat (anonymous until user logs in)
+    initRevenueCat();
+
     const checkAuth = async () => {
       const token = getAuthToken();
       if (!token) return;
       try {
         const res = await getMe();
-        if (res.user) setCurrentUser(res.user);
+        if (res.user) {
+          setCurrentUser(res.user);
+          identifyUser(res.user.id);
+        }
       } catch {
         // Token expired / invalid — leave as guest
       }
@@ -95,14 +102,6 @@ export default function RootLayout() {
           <Stack.Screen name="auth/register" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="(tabs)" />
           <Stack.Screen
-            name="translate/analyzing"
-            options={{ presentation: 'fullScreenModal', animation: 'fade' }}
-          />
-          <Stack.Screen
-            name="translate/[id]"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
             name="tryon/index"
             options={{ animation: 'slide_from_right' }}
           />
@@ -133,6 +132,14 @@ export default function RootLayout() {
           <Stack.Screen
             name="subscription"
             options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+          />
+          <Stack.Screen
+            name="paywall"
+            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+          />
+          <Stack.Screen
+            name="tryon/processing"
+            options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
           />
         </Stack>
       </View>

@@ -133,6 +133,18 @@ export interface UserAvatar {
   skinTone?: string;
 }
 
+export interface PendingTryOn {
+  userPhoto: string;
+  outfitPhoto: string;
+}
+
+export interface SavedLook {
+  id: string;
+  imageBase64: string;
+  createdAt: string;
+  thumbnail?: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -225,6 +237,15 @@ interface AppState {
   // Chat session tracking (for FAB pulse)
   chatSessionCount: number;
   incrementChatSessionCount: () => void;
+
+  // Screenshot try-on pipeline
+  pendingTryOn: PendingTryOn | null;
+  setPendingTryOn: (data: PendingTryOn | null) => void;
+
+  // Saved looks (try-on results)
+  savedLooks: SavedLook[];
+  addSavedLook: (look: SavedLook) => void;
+  removeSavedLook: (id: string) => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -352,4 +373,15 @@ export const useStore = create<AppState>((set, get) => ({
   chatSessionCount: 0,
   incrementChatSessionCount: () =>
     set((state) => ({ chatSessionCount: state.chatSessionCount + 1 })),
+
+  // Screenshot try-on pipeline
+  pendingTryOn: null,
+  setPendingTryOn: (data) => set({ pendingTryOn: data }),
+
+  // Saved looks
+  savedLooks: [],
+  addSavedLook: (look) =>
+    set((state) => ({ savedLooks: [look, ...state.savedLooks.slice(0, 99)] })),
+  removeSavedLook: (id) =>
+    set((state) => ({ savedLooks: state.savedLooks.filter((l) => l.id !== id) })),
 }));
