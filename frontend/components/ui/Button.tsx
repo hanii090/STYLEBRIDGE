@@ -12,7 +12,7 @@ import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';
 
 interface ButtonProps {
-  title: string;
+  title?: string;
   onPress: () => void;
   style?: StyleProp<ViewStyle>;
   variant?: 'primary' | 'secondary' | 'outline' | 'ghost';
@@ -20,6 +20,7 @@ interface ButtonProps {
   disabled?: boolean;
   icon?: React.ReactNode;
   fullWidth?: boolean;
+  accessibilityLabel?: string;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -33,6 +34,7 @@ export const Button: React.FC<ButtonProps> = ({
   disabled = false,
   icon,
   fullWidth = false,
+  accessibilityLabel,
 }) => {
   const scale = useSharedValue(1);
 
@@ -103,11 +105,16 @@ export const Button: React.FC<ButtonProps> = ({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      accessibilityLabel={accessibilityLabel || title || 'Button'}
     >
       {icon && <View style={styles.iconContainer}>{icon}</View>}
-      <Text style={[getTextStyle(), size === 'small' && styles.textSmall]}>
-        {title}
-      </Text>
+      {title ? (
+        <Text style={[getTextStyle(), size === 'small' && styles.textSmall]}>
+          {title}
+        </Text>
+      ) : null}
     </AnimatedPressable>
   );
 };

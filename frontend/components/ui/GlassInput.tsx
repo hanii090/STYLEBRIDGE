@@ -74,6 +74,7 @@ export const GlassInput: React.FC<GlassInputProps> = ({
           placeholderTextColor={colors.text.tertiary}
           onFocus={handleFocus}
           onBlur={handleBlur}
+          accessibilityLabel={props.placeholder || 'Text input'}
           {...props}
         />
         {rightIcon && <View style={styles.iconContainer}>{rightIcon}</View>}
