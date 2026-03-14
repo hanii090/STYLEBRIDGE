@@ -1,5 +1,5 @@
 // app/(tabs)/profile.tsx - Profile screen with warm design
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,8 @@ import {
   Image,
   Switch,
   AppState,
+  Clipboard,
+  Share,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -46,7 +48,7 @@ import { radius } from '../../theme/spacing';
 import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
-import { logout as apiLogout } from '../../services/api';
+import api, { logout as apiLogout } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
 
 const settingsItems = [
@@ -85,6 +87,42 @@ export default function ProfileScreen() {
     wardrobeItems, setHasCompletedOnboarding, logoutUser,
   } = useStore();
   const quiz = getOnboardingQuiz();
+
+  // Referral code state
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+  const [referralClaims, setReferralClaims] = useState(0);
+  const [referralCopied, setReferralCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (currentUser) {
+      api.get('/referral/code')
+        .then((res: { data: { referral_code: string; claims: number } }) => {
+          setReferralCode(res.data.referral_code);
+          setReferralClaims(res.data.claims || 0);
+        })
+        .catch(() => {});
+    }
+  }, [currentUser]);
+
+  const handleCopyCode = useCallback(() => {
+    if (!referralCode) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    Clipboard.setString(referralCode);
+    setReferralCopied(true);
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setReferralCopied(false), 2000);
+  }, [referralCode]);
+
+  const handleShareCode = useCallback(async () => {
+    if (!referralCode) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      await Share.share({
+        message: `Join me on StyleBridge — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started. ✨`,
+      });
+    } catch {}
+  }, [referralCode]);
 
   // Permission status state
   const [cameraStatus, setCameraStatus] = useState<PermissionStatus>({ granted: false, canAskAgain: true });
@@ -198,6 +236,30 @@ export default function ProfileScreen() {
             </View>
           ))}
         </Animated.View>
+
+        {/* Referral Card */}
+        {referralCode && (
+          <Animated.View entering={FadeInDown.delay(160).duration(320).easing(Easing.out(Easing.cubic))} style={styles.referralCard}>
+            <View style={styles.referralHeader}>
+              <Text style={styles.referralTitle}>Invite Friends</Text>
+              {referralClaims > 0 && (
+                <View style={styles.referralBadge}>
+                  <Text style={styles.referralBadgeText}>{referralClaims} joined</Text>
+                </View>
+              )}
+            </View>
+            <Text style={styles.referralSub}>Share your code and grow the StyleBridge community</Text>
+            <View style={styles.referralCodeRow}>
+              <Text style={styles.referralCodeText}>{referralCode}</Text>
+              <Pressable style={styles.referralCopyBtn} onPress={handleCopyCode}>
+                <Text style={styles.referralCopyText}>{referralCopied ? '✓ Copied' : 'Copy'}</Text>
+              </Pressable>
+            </View>
+            <Pressable style={styles.referralShareBtn} onPress={handleShareCode}>
+              <Text style={styles.referralShareText}>Share via WhatsApp / iMessage</Text>
+            </Pressable>
+          </Animated.View>
+        )}
 
         {/* Style Preferences */}
         {quiz && (
@@ -477,6 +539,7 @@ const styles = StyleSheet.create({
   memberSince: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
+    marginTop: 2,
   },
   statsContainer: {
     flexDirection: 'row',
@@ -658,6 +721,77 @@ const styles = StyleSheet.create({
   },
   prefChipText: {
     ...typography.bodySmall,
+    color: colors.text.secondary,
+  },
+  referralCard: {
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '30',
+    padding: 16,
+    marginBottom: 20,
+    gap: 10,
+  },
+  referralHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  referralTitle: {
+    ...typography.headlineMedium,
+    color: colors.text.primary,
+  },
+  referralBadge: {
+    backgroundColor: colors.accent.muted,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  referralBadgeText: {
+    ...typography.labelSmall,
+    color: colors.accent.primary,
+    fontSize: 11,
+  },
+  referralSub: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+    lineHeight: 18,
+  },
+  referralCodeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    justifyContent: 'space-between',
+  },
+  referralCodeText: {
+    ...typography.headlineLarge,
+    color: colors.text.primary,
+    letterSpacing: 4,
+  },
+  referralCopyBtn: {
+    backgroundColor: colors.accent.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: radius.md,
+  },
+  referralCopyText: {
+    ...typography.labelSmall,
+    color: '#FFF',
+    fontWeight: '600',
+  },
+  referralShareBtn: {
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.lg,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.card.border,
+  },
+  referralShareText: {
+    ...typography.labelMedium,
     color: colors.text.secondary,
   },
 });

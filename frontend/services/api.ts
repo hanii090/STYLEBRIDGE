@@ -236,29 +236,49 @@ export const analyzeColorProfile = async (image_base64: string) => {
 };
 
 // ── Shop URL helper ───────────────────────────────────────────────────────────
-export const openShopUrl = async (url?: string | null): Promise<void> => {
-  if (!url || url.trim() === '') {
-    Alert.alert('No shop link', 'This product does not have a shop link yet.');
+export const openShopUrl = async (
+  url?: string | null,
+  meta?: { productId?: string; brandId?: string; productName?: string },
+): Promise<void> => {
+  const trimmed = url?.trim() ?? '';
+  const isValid = trimmed.startsWith('http://') || trimmed.startsWith('https://');
+
+  if (!trimmed || !isValid) {
+    Alert.alert('No shop link', 'A direct shop link isn\'t available for this item yet.');
     return;
   }
+
+  let finalUrl = trimmed;
+  // Fire-and-forget affiliate click tracking — append UTM params
+  if (meta?.brandId) {
+    try {
+      const res = await api.post('/affiliate/track', {
+        product_id: meta.productId || null,
+        brand_id: meta.brandId,
+        shop_url: trimmed,
+        product_name: meta.productName || null,
+      });
+      if (res.data?.url) finalUrl = res.data.url;
+    } catch {
+      // Tracking failed — continue with original URL
+    }
+  }
+
   try {
-    const encoded = encodeURI(url.trim());
-    const result = await WebBrowser.openBrowserAsync(encoded, {
+    await WebBrowser.openBrowserAsync(finalUrl, {
       dismissButtonStyle: 'close',
       presentationStyle: WebBrowser.WebBrowserPresentationStyle.AUTOMATIC,
     });
-    if (result.type === 'cancel' || result.type === 'dismiss') return;
   } catch {
-    // Fall back to Linking if WebBrowser fails
     try {
-      const canOpen = await Linking.canOpenURL(url);
+      const canOpen = await Linking.canOpenURL(finalUrl);
       if (canOpen) {
-        await Linking.openURL(url);
+        await Linking.openURL(finalUrl);
       } else {
-        Alert.alert('Cannot open link', 'The shop link could not be opened on this device.');
+        Alert.alert('Cannot open link', 'This shop link could not be opened. Try visiting the brand website directly.');
       }
     } catch {
-      Alert.alert('Cannot open link', 'The shop link could not be opened on this device.');
+      Alert.alert('Cannot open link', 'This shop link could not be opened on your device.');
     }
   }
 };

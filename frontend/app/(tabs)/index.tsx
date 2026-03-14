@@ -24,7 +24,7 @@ import { pickFromGallery, pickFromCamera, isImageError } from '../../services/im
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
-import { Chip, OutfitCard, OutfitCardSkeleton } from '../../components/ui';
+import { Chip, OutfitCard, OutfitCardSkeleton, OccasionBanner } from '../../components/ui';
 import { useStore, Direction } from '../../store/useStore';
 import { getRecentTranslations } from '../../services/api';
 
@@ -197,6 +197,11 @@ export default function HomeScreen() {
           </Pressable>
         </Modal>
 
+        {/* Pakistan Occasion Banner */}
+        <OccasionBanner
+          onShopNow={(tag) => router.push({ pathname: '/explore', params: { occasion: tag } })}
+        />
+
         {/* Direction Selector */}
         <Animated.View
           entering={FadeInDown.delay(300).duration(320).easing(Easing.out(Easing.cubic))}
@@ -229,7 +234,7 @@ export default function HomeScreen() {
         <Animated.View entering={FadeInDown.delay(400).duration(320).easing(Easing.out(Easing.cubic))}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Recent Translations</Text>
-            <Pressable>
+            <Pressable onPress={() => router.push('/explore')}>
               <Text style={styles.seeAllText}>See all</Text>
             </Pressable>
           </View>

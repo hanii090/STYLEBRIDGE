@@ -1,5 +1,5 @@
 // app/_layout.tsx - Root layout with auth guard + custom fonts
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -23,7 +23,7 @@ import {
 } from '@expo-google-fonts/dm-sans';
 import { colors } from '../theme/colors';
 import { getMe } from '../services/api';
-import { getAuthToken } from '../services/storage';
+import { getAuthToken, hydrateStorage } from '../services/storage';
 import { useStore } from '../store/useStore';
 
 SplashScreen.preventAutoHideAsync();
@@ -49,6 +49,7 @@ function AuthGuard() {
 }
 
 export default function RootLayout() {
+  const [storageReady, setStorageReady] = useState(false);
   const [fontsLoaded] = useFonts({
     CormorantGaramond_400Regular,
     CormorantGaramond_400Regular_Italic,
@@ -63,19 +64,24 @@ export default function RootLayout() {
     DMSans_700Bold,
   });
 
-  const onLayoutRootView = useCallback(async () => {
-    if (fontsLoaded) {
-      await SplashScreen.hideAsync();
+  useEffect(() => {
+    if (fontsLoaded && !storageReady) {
+      hydrateStorage().then(() => {
+        setStorageReady(true);
+        SplashScreen.hideAsync();
+      });
     }
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) return null;
+  const onLayoutRootView = useCallback(() => {}, []);
+
+  if (!fontsLoaded || !storageReady) return null;
 
   return (
     <GestureHandlerRootView style={styles.container} onLayout={onLayoutRootView}>
       <View style={styles.container}>
         <StatusBar style="dark" />
-        <AuthGuard />
+        {storageReady && <AuthGuard />}
         <Stack
           screenOptions={{
             headerShown: false,

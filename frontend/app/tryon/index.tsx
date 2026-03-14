@@ -13,6 +13,7 @@ import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { requestCameraPermission, requestMediaLibraryPermission } from '../../services/imageUtils';
 import * as Haptics from 'expo-haptics';
 import {
@@ -87,16 +88,12 @@ export default function TryOnScreen() {
 
   const fetchUrlAsBase64 = async (url: string): Promise<string | null> => {
     try {
-      const resp = await fetch(url);
-      const blob = await resp.blob();
-      return await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const result = reader.result as string;
-          resolve(result.split(',')[1] || null);
-        };
-        reader.readAsDataURL(blob);
-      });
+      const result = await ImageManipulator.manipulateAsync(
+        url,
+        [{ resize: { width: 1024 } }],
+        { format: ImageManipulator.SaveFormat.JPEG, base64: true, compress: 0.8 }
+      );
+      return result.base64 ?? null;
     } catch {
       return null;
     }
@@ -105,9 +102,18 @@ export default function TryOnScreen() {
   const handleGenerate = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsGenerating(true);
+
+    const TIMEOUT_MS = 90_000;
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      setIsGenerating(false);
+      Alert.alert('Taking too long', 'The try-on is taking longer than expected. Please try again.');
+    }, TIMEOUT_MS);
+
     try {
       if (mode === 'translation') {
-        if (!userPhoto || !tryOnOutfit) return;
+        if (!userPhoto || !tryOnOutfit) { clearTimeout(timeoutId); setIsGenerating(false); return; }
         const outfitDescription = tryOnOutfit.translatedItems
           .map((item) => `${item.name} in color ${item.color}, by ${item.brand}`)
           .join('; ');
@@ -116,6 +122,7 @@ export default function TryOnScreen() {
           outfit_description: `${outfitDescription}. Body type: ${selectedBodyType}.`,
           outfit_items: tryOnOutfit.translatedItems.map((item) => item.name),
         });
+        if (timedOut) return;
         setTryOnResult(response.generated_image_base64 || null);
         setTryOnAssessment(response.match_assessment || null);
       } else {
@@ -123,22 +130,26 @@ export default function TryOnScreen() {
         if (!outfitB64 && outfitRefUrl) {
           outfitB64 = await fetchUrlAsBase64(outfitRefUrl);
         }
-        if (!userPhotoLocal || !outfitB64) return;
+        if (!userPhotoLocal || !outfitB64) { clearTimeout(timeoutId); setIsGenerating(false); return; }
         const response = await generateTryOnFromImage({
           user_photo_base64: userPhotoLocal,
           outfit_image_base64: outfitB64,
         });
+        if (timedOut) return;
         setTryOnResult(response.generated_image_base64 || null);
         setTryOnAssessment(response.match_assessment || null);
       }
-      router.push('/tryon/result');
+      clearTimeout(timeoutId);
+      if (!timedOut) router.push('/tryon/result');
     } catch (error) {
-      console.error('Try-on error:', error);
-      setTryOnResult(null);
-      setTryOnAssessment(null);
-      router.push('/tryon/result');
+      clearTimeout(timeoutId);
+      if (!timedOut) {
+        setTryOnResult(null);
+        setTryOnAssessment(null);
+        router.push('/tryon/result');
+      }
     } finally {
-      setIsGenerating(false);
+      if (!timedOut) setIsGenerating(false);
     }
   };
 
@@ -319,6 +330,17 @@ export default function TryOnScreen() {
           fullWidth
         />
       </Animated.View>
+
+      {/* Generating overlay */}
+      {isGenerating && (
+        <Animated.View entering={FadeInDown.duration(220)} style={styles.generatingOverlay}>
+          <View style={styles.generatingCard}>
+            <Sparkle size={36} color={colors.accent.primary} weight="fill" />
+            <Text style={styles.generatingTitle}>Creating your look…</Text>
+            <Text style={styles.generatingSubtitle}>AI is styling your virtual try-on</Text>
+          </View>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -392,5 +414,28 @@ const styles = StyleSheet.create({
     position: 'absolute', bottom: 0, left: 0, right: 0,
     paddingHorizontal: 20, paddingTop: 16,
     backgroundColor: colors.bg.primary, borderTopWidth: 1, borderTopColor: colors.card.border,
+  },
+  generatingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(250,247,240,0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 100,
+  },
+  generatingCard: {
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 40,
+  },
+  generatingTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  generatingSubtitle: {
+    fontSize: 14,
+    color: colors.text.tertiary,
+    textAlign: 'center',
   },
 });

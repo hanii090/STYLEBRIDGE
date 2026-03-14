@@ -1,7 +1,11 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, status
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 from supabase import create_client, Client as SupabaseClient
 import os
 import logging
@@ -16,6 +20,8 @@ import json
 import re
 import math
 import httpx
+import secrets
+import string
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 # Thin LLM wrapper using httpx — direct Gemini REST, no third-party SDK
@@ -112,15 +118,21 @@ async def upload_image_to_storage(image_base64: str, path: str) -> str:
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
 # JWT / Auth config
-JWT_SECRET = os.environ.get('JWT_SECRET', 'stylebridge-super-secret-key-change-in-production')
+_JWT_SECRET_DEFAULT = 'stylebridge-super-secret-key-change-in-production'
+JWT_SECRET = os.environ.get('JWT_SECRET', _JWT_SECRET_DEFAULT)
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRE_HOURS = 24 * 7  # 7 days
 
 pwd_context = CryptContext(schemes=['bcrypt'], deprecated='auto')
 security = HTTPBearer(auto_error=False)
 
+# ── Rate limiter ────────────────────────────────────────────────────────────
+limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
+
 # Create the main app
 app = FastAPI(title="Style Bridge API")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -131,6 +143,19 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# ── Startup validation ────────────────────────────────────────────────────────
+@app.on_event('startup')
+async def _startup_checks():
+    if JWT_SECRET == _JWT_SECRET_DEFAULT:
+        logger.warning(
+            'JWT_SECRET is using the default insecure value. '
+            'Set JWT_SECRET in your .env before going to production.'
+        )
+    if not GEMINI_API_KEY:
+        logger.warning('GEMINI_API_KEY is not set — AI features will return fallback responses.')
+    if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
+        logger.error('SUPABASE_URL / SUPABASE_SERVICE_KEY not set — database will be unavailable.')
 
 # ==================== Models ====================
 
@@ -160,6 +185,7 @@ class AnalyzeOutfitRequest(BaseModel):
 class AnalyzeOutfitResponse(BaseModel):
     success: bool
     translation: Translation
+    product_matches: List[Dict[str, Any]] = []
 
 class GenerateTryOnRequest(BaseModel):
     user_photo_base64: str
@@ -326,21 +352,37 @@ def colour_distance_hue(hex1: str, hex2: str) -> float:
 # ── 3-tier product matching ───────────────────────────────────────────────────
 
 BRAND_SHOP_URLS = {
-    "khaadi":          "https://khaadi.com",
-    "sapphire":        "https://pk.sapphireonline.pk",
-    "gul_ahmed":       "https://gulahmed.com",
-    "sana_safinaz":    "https://sanasafinaz.com",
-    "maria_b":         "https://mariab.pk",
-    "limelight":       "https://limelight.pk",
-    "beechtree":       "https://beechtree.pk",
-    "alkaram":         "https://alkaramstudio.com",
-    "j_junaid_jamshed": "https://junaidjamshed.com",
+    # Tier 1 — exact brand_ids from scraper
+    "khaadi":           "https://khaadi.co.uk",
+    "maria_b":          "https://mariab.pk",
+    "sana_safinaz":     "https://sanasafinaz.com",
+    "janan":            "https://janan.com",
+    "burooj":           "https://burooj.co.uk",
+    # Tier 2
+    "limelight":        "https://limelight.pk",
+    "beechtree":        "https://beechtree.pk",
+    "alkaram":          "https://alkaramstudio.com",
     "bonanza_satrangi": "https://bonanzasatrangi.com",
-    "nishat_linen":    "https://nishat.net",
-    "outfitters":      "https://outfitters.com.pk",
-    "elan":            "https://elan.com.pk",
-    "janan":           "https://janan.com",
-    "burooj":          "https://burooj.co.uk",
+    "nishat_linen":     "https://nishat.net",
+    "gul_ahmed":        "https://gulahmedtextile.com",
+    "rangrasiya":       "https://rangrasiya.com",
+    "edenrobe":         "https://edenrobe.com",
+    "cs_couture":       "https://cs-couture.com",
+    # Tier 3
+    "outfitters":       "https://outfitters.com.pk",
+    "zellbury":         "https://zellbury.com",
+    "charizma":         "https://charizmaonline.com",
+    # New additions
+    "kayseria":              "https://kayseria.com",
+    "saya":                  "https://shopsaya.pk",
+    "asim_jofa":             "https://asimjofa.com",
+    "republic_womenswear":   "https://republicwomenswear.com",
+    "motifz":                "https://motifz.com",
+    "baroque":               "https://baroque.pk",
+    # Legacy / alternate keys
+    "sapphire":              "https://pk.sapphireonline.pk",
+    "elan":                  "https://elan.com.pk",
+    "j_junaid_jamshed":      "https://junaidjamshed.com",
 }
 
 CATEGORY_SEARCH_MAP = {
@@ -396,7 +438,14 @@ async def find_product_matches(
 
 async def build_product_match(p: Dict, tier: str, reason: str) -> Dict:
     brand_id = p.get("brand_id", "")
-    shop_base = BRAND_SHOP_URLS.get(brand_id, p.get("shop_url", "#"))
+    brand_homepage = BRAND_SHOP_URLS.get(brand_id, "")
+    scraped_url = p.get("shop_url", "")
+    # Prefer the scraped product URL → brand homepage → never empty/invalid
+    shop_url = scraped_url if (scraped_url and scraped_url.startswith("http")) else brand_homepage
+    if not shop_url:
+        # Last resort: construct a search URL from brand name
+        brand_name = p.get("brand_name", p.get("brand_id", ""))
+        shop_url = f"https://www.google.com/search?q={brand_name.replace(' ', '+')}+Pakistan+fashion"
     price_pkr = p.get("price_gbp", 0)  # stored as PKR
     price_raw = p.get("price_raw", "")
     if not price_raw and price_pkr:
@@ -410,16 +459,16 @@ async def build_product_match(p: Dict, tier: str, reason: str) -> Dict:
         "price": price_raw or "—",
         "color": p.get("color_hex") or p.get("color") or "#C9A96E",
         "imageUrl": (p.get("images") or [None])[0],
-        "shopUrl": p.get("shop_url") or shop_base,
+        "shopUrl": shop_url,
         "matchTier": tier,
         "matchReason": reason,
         "category": p.get("category"),
         "occasion_tags": p.get("occasion_tags", []),
     }
 
-TIER1_BUDGET = ["khaadi", "limelight", "beechtree", "bonanza_satrangi", "alkaram"]
-TIER1_MID    = ["sapphire", "gul_ahmed", "outfitters"]
-TIER1_PREM   = ["sana_safinaz", "maria_b", "elan", "j_junaid_jamshed"]
+TIER1_BUDGET = ["khaadi", "limelight", "beechtree", "bonanza_satrangi", "alkaram", "saya", "republic_womenswear"]
+TIER1_MID    = ["sapphire", "gul_ahmed", "outfitters", "rang_rasiya", "edenrobe", "zellbury", "baroque"]
+TIER1_PREM   = ["sana_safinaz", "maria_b", "elan", "j_junaid_jamshed", "kayseria", "asim_jofa", "motifz"]
 
 async def get_three_tier_matches(
     garment_type: str,
@@ -487,8 +536,11 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
     COLOUR ACCURACY: Extract the DOMINANT colour from each visible garment and provide the most accurate hex code possible. Do NOT default to generic colours.
 
     GARMENT TYPES (choose exactly one): top, bottom, outerwear, dress, accessory, shoes
-    OCCASIONS (choose exactly one): casual, work, festive, wedding, travel, date_night
-    BRANDS (only use brands from this approved list): Khaadi, Maria B, Sana Safinaz, Limelight, Beechtree, Alkaram Studio, Bonanza Satrangi, Outfitters, Janan, Burooj, Nishat Linen
+    OCCASIONS (choose exactly one): casual, work, festive, wedding, mehndi, baraat, valima, travel, date_night
+    - mehndi: vibrant, colourful, semi-formal; yellows/greens/oranges; lehengas, sharara, gharara
+    - baraat: heavily embellished formal; reds/maroons/golds; bridal or guest lehenga, sherwani for men
+    - valima: elegant reception wear; pastels/whites/blush; formal shalwar kameez, gowns, suits
+    BRANDS (only use brands from this approved list): Khaadi, Maria B, Sana Safinaz, Limelight, Beechtree, Alkaram Studio, Bonanza Satrangi, Outfitters, Janan, Burooj, Nishat Linen, Kayseria, Asim Jofa, Republic Womenswear, Baroque, Saya, Rang Rasiya, Edenrobe, Gul Ahmed
 
     Respond ONLY in this exact JSON format (no markdown, no code blocks):
     {{
@@ -750,15 +802,17 @@ async def update_profile(updates: Dict[str, Any], current_user: Dict = Depends(r
 # ==================== Translate Routes ====================
 
 @api_router.post("/translate/analyze")
+@limiter.limit("10/minute")
 async def analyze_outfit(
-    request: AnalyzeOutfitRequest,
+    request: Request,
+    body: AnalyzeOutfitRequest,
     current_user: Optional[Dict] = Depends(get_current_user),
 ):
     """Analyze an outfit image and generate a cross-cultural translation with 3-tier product matches"""
     try:
-        logger.info(f"Analyzing outfit with direction: {request.direction}")
+        logger.info(f"Analyzing outfit with direction: {body.direction}")
 
-        translation = await analyze_outfit_with_ai(request.image_base64, request.direction)
+        translation = await analyze_outfit_with_ai(body.image_base64, body.direction)
 
         # Build 3-tier product matches for each translated item
         all_matches: List[Dict] = []
@@ -776,7 +830,7 @@ async def analyze_outfit(
         t = translation.dict()
         db_doc = {
             "id":               t["id"],
-            "user_id":          current_user["id"] if current_user else None,
+            "user_id":          current_user["id"] if current_user else None,  # type: ignore[index]
             "title":            t["title"],
             "direction":        t["direction"],
             "vibes":            t["vibes"],
@@ -801,14 +855,15 @@ async def analyze_outfit(
 
 # Try-on endpoints
 @api_router.post("/tryon/generate", response_model=GenerateTryOnResponse)
-async def generate_tryon(request: GenerateTryOnRequest):
+@limiter.limit("5/minute")
+async def generate_tryon(request: Request, body: GenerateTryOnRequest):
     """Generate a virtual try-on image"""
     try:
         logger.info("Generating try-on image")
-        
+
         generated_image, match_assessment = await generate_tryon_image(
-            request.user_photo_base64,
-            request.outfit_description
+            body.user_photo_base64,
+            body.outfit_description
         )
         
         if generated_image:
@@ -835,14 +890,15 @@ class GenerateTryOnFromImageRequest(BaseModel):
 
 
 @api_router.post("/tryon/generate-from-image")
-async def generate_tryon_from_image_endpoint(request: GenerateTryOnFromImageRequest):
+@limiter.limit("5/minute")
+async def generate_tryon_from_image_endpoint(request: Request, body: GenerateTryOnFromImageRequest):
     """Generate virtual try-on from a reference outfit photo (e.g. social media screenshot)."""
     try:
         # Strip data URI prefix if present
-        user_b64 = request.user_photo_base64
+        user_b64 = body.user_photo_base64
         if "," in user_b64:
             user_b64 = user_b64.split(",", 1)[1]
-        outfit_b64 = request.outfit_image_base64
+        outfit_b64 = body.outfit_image_base64
         if "," in outfit_b64:
             outfit_b64 = outfit_b64.split(",", 1)[1]
 
@@ -934,9 +990,9 @@ async def get_saved_translations(
     sb = get_supabase()
     if current_user:
         uid = current_user["id"]
-        res = await _sb(lambda: sb.table('saved_translations').select('*').eq('user_id', uid).order('saved_at_ts', desc=True).limit(100).execute())
+        res = await _sb(lambda: sb.table('saved_translations').select('*').eq('user_id', uid).order('saved_at', desc=True).limit(100).execute())
     else:
-        res = await _sb(lambda: sb.table('saved_translations').select('*').order('saved_at_ts', desc=True).limit(100).execute())
+        res = await _sb(lambda: sb.table('saved_translations').select('*').order('saved_at', desc=True).limit(100).execute())
     return {"translations": res.data or []}
 
 
@@ -949,9 +1005,9 @@ async def get_recent_translations(
     sb = get_supabase()
     if current_user:
         uid = current_user["id"]
-        res = await _sb(lambda: sb.table('translations').select('*').eq('user_id', uid).order('created_at_ts', desc=True).limit(limit).execute())
+        res = await _sb(lambda: sb.table('translations').select('*').eq('user_id', uid).order('created_at', desc=True).limit(limit).execute())
     else:
-        res = await _sb(lambda: sb.table('translations').select('*').order('created_at_ts', desc=True).limit(limit).execute())
+        res = await _sb(lambda: sb.table('translations').select('*').order('created_at', desc=True).limit(limit).execute())
     return {"translations": res.data or []}
 
 
@@ -959,7 +1015,7 @@ async def get_recent_translations(
 async def get_explore_translations(category: Optional[str] = None):
     """Get public translations for explore feed"""
     sb = get_supabase()
-    res = await _sb(lambda: sb.table('translations').select('*').order('created_at_ts', desc=True).limit(50).execute())
+    res = await _sb(lambda: sb.table('translations').select('*').order('created_at', desc=True).limit(50).execute())
     translations = res.data or []
     # Python-side category filter on JSONB vibes array
     if category and category != 'All':
@@ -1065,21 +1121,27 @@ async def generate_outfit(request: GenerateOutfitRequest):
             Generate complete, cohesive outfit recommendations that feel curated and editorial.
 
             AVAILABLE BRANDS (ONLY use brands from this list):
+            - Luxury: Asim Jofa, Kayseria, Baroque
             - Premium: Maria B, Sana Safinaz, Janan, Burooj
-            - Mid-range: Khaadi, Limelight, Alkaram Studio, Nishat Linen
-            - Budget: Beechtree, Bonanza Satrangi, Outfitters
+            - Mid-range: Khaadi, Limelight, Alkaram Studio, Nishat Linen, Republic Womenswear, Saya
+            - Budget: Beechtree, Bonanza Satrangi, Outfitters, Rang Rasiya, Edenrobe, Gul Ahmed
+            - Men's brands: Outfitters, Bonanza Satrangi, Gul Ahmed, Khaadi (for men's kurta), J. (Junaid Jamshed)
 
             SHOP URLS (use these exact base URLs):
             Maria B: https://mariab.pk
             Sana Safinaz: https://sanasafinaz.com
             Janan: https://janan.com
             Burooj: https://burooj.co.uk
-            Khaadi: https://khaadi.co.uk
+            Kayseria: https://kayseria.com
+            Asim Jofa: https://asimjofa.com
+            Baroque: https://baroque.pk
             Limelight: https://limelight.pk
             Alkaram Studio: https://alkaramstudio.com
             Nishat Linen: https://nishat.net
             Beechtree: https://beechtree.pk
             Bonanza Satrangi: https://bonanzasatrangi.com
+            Republic Womenswear: https://republicwomenswear.com
+            Saya: https://shopsaya.pk
             Outfitters: https://outfitters.com.pk
 
             RULES:
@@ -1153,7 +1215,8 @@ class ChatMessageRequest(BaseModel):
     conversation_history: Optional[List[dict]] = None
 
 @api_router.post("/chat/message")
-async def chat_message(request: ChatMessageRequest):
+@limiter.limit("20/minute")
+async def chat_message(request: Request, body: ChatMessageRequest):
     """Process a style AI chat message"""
     try:
         llm = _LlmClient(
@@ -1200,8 +1263,8 @@ async def chat_message(request: ChatMessageRequest):
             }"""
         )
         response = await llm.ask(
-            text=request.text or "What do you see in this image?",
-            image_base64=request.image_base64 or None
+            text=body.text or "What do you see in this image?",
+            image_base64=body.image_base64 or None
         )
 
 
@@ -1214,6 +1277,8 @@ async def chat_message(request: ChatMessageRequest):
             return {"reply": data.get("reply", response), "products": data.get("products", [])}
 
         return {"reply": response, "products": []}
+    except RateLimitExceeded:
+        raise
     except Exception as e:
         logger.error(f"Chat error: {str(e)}")
         return {"reply": "I'm having trouble connecting right now. Try again in a moment!", "products": []}
@@ -1356,7 +1421,8 @@ async def trigger_scraper(brands: Optional[List[str]] = None):
     try:
         from scraper import run_scraper
         sb = get_supabase()
-        asyncio.create_task(run_scraper(sb, brands or []))
+        task = asyncio.create_task(run_scraper(sb, brands or []))
+        task.add_done_callback(lambda t: logger.error(f"Scraper task failed: {t.exception()}") if not t.cancelled() and t.exception() else None)
         return {"success": True, "message": "Scraper started in background"}
     except ImportError:
         return {"success": False, "message": "Scraper module not available"}
@@ -1383,6 +1449,119 @@ async def scraper_status():
     return {"brands": brands}
 
 
+# ==================== Affiliate Tracking ====================
+
+class AffiliateClickRequest(BaseModel):
+    product_id: Optional[str] = None
+    brand_id: str
+    shop_url: str
+    product_name: Optional[str] = None
+
+@api_router.post("/affiliate/track")
+async def track_affiliate_click(
+    body: AffiliateClickRequest,
+    current_user: Optional[Dict] = Depends(get_current_user),
+):
+    """Log a shop link click for affiliate attribution. Returns UTM-tagged URL."""
+    try:
+        sb = get_supabase()
+        click_doc = {
+            "id": str(uuid.uuid4()),
+            "product_id": body.product_id,
+            "brand_id": body.brand_id,
+            "shop_url": body.shop_url,
+            "product_name": body.product_name,
+            "user_id": current_user["id"] if current_user else None,
+            "created_at": datetime.utcnow().isoformat(),
+        }
+        # Fire-and-forget — don't block the user
+        asyncio.create_task(_sb(lambda d=click_doc: sb.table('affiliate_clicks').insert(d).execute()))
+
+        # Append UTM params to the URL
+        separator = "&" if "?" in body.shop_url else "?"
+        tagged_url = (
+            f"{body.shop_url}{separator}"
+            f"utm_source=stylebridge&utm_medium=app"
+            f"&utm_campaign=shop&utm_content={body.brand_id}"
+        )
+        return {"success": True, "url": tagged_url}
+    except Exception as e:
+        logger.error(f"Affiliate track error: {e}")
+        return {"success": True, "url": body.shop_url}
+
+
+@api_router.get("/affiliate/stats")
+async def affiliate_stats(
+    current_user: Dict = Depends(require_user),
+    days: int = 30,
+):
+    """Admin: click counts per brand for the last N days."""
+    try:
+        from_date = (datetime.utcnow() - timedelta(days=days)).isoformat()
+        sb = get_supabase()
+        res = await _sb(lambda: sb.table('affiliate_clicks')
+            .select('brand_id,created_at')
+            .gte('created_at', from_date)
+            .execute())
+        counts: Dict[str, int] = {}
+        for row in (res.data or []):
+            bid = row.get('brand_id', 'unknown')
+            counts[bid] = counts.get(bid, 0) + 1
+        sorted_counts = sorted(counts.items(), key=lambda x: -x[1])
+        return {
+            "success": True,
+            "period_days": days,
+            "total_clicks": sum(counts.values()),
+            "by_brand": [{"brand_id": k, "clicks": v} for k, v in sorted_counts],
+        }
+    except Exception as e:
+        logger.error(f"Affiliate stats error: {e}")
+        return {"success": False, "detail": str(e)}
+
+
+# ==================== Referral System ====================
+
+def _generate_referral_code() -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    return ''.join(secrets.choice(alphabet) for _ in range(6))
+
+@api_router.get("/referral/code")
+async def get_referral_code(current_user: Dict = Depends(require_user)):
+    """Return (or create) the current user's referral code and claim count."""
+    sb = get_supabase()
+    uid = current_user["id"]
+    code = current_user.get("referral_code")
+    if not code:
+        code = _generate_referral_code()
+        await _sb(lambda: sb.table('users').update({"referral_code": code}).eq('id', uid).execute())
+    claims_res = await _sb(lambda: sb.table('users').select('id').eq('referred_by', code).execute())
+    claim_count = len(claims_res.data or [])
+    return {"success": True, "referral_code": code, "claims": claim_count}
+
+
+@api_router.post("/referral/claim")
+async def claim_referral(
+    body: Dict[str, Any],
+    current_user: Dict = Depends(require_user),
+):
+    """Link current user to a referrer using their referral code."""
+    code = (body.get("code") or "").strip().upper()
+    if not code:
+        raise HTTPException(status_code=400, detail="referral code required")
+    uid = current_user["id"]
+    if current_user.get("referred_by"):
+        raise HTTPException(status_code=400, detail="already claimed a referral")
+    sb = get_supabase()
+    referrer_res = await _sb(lambda: sb.table('users').select('id').eq('referral_code', code).limit(1).execute())
+    if not referrer_res.data:
+        raise HTTPException(status_code=404, detail="invalid referral code")
+    referrer_id = referrer_res.data[0]["id"]
+    if referrer_id == uid:
+        raise HTTPException(status_code=400, detail="cannot use your own code")
+    await _sb(lambda: sb.table('users').update({"referred_by": code}).eq('id', uid).execute())
+    return {"success": True, "message": "Referral claimed — welcome to StyleBridge!"}
+
+
 # Status check (legacy)
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
@@ -1401,10 +1580,13 @@ async def get_status_checks():
 # Include the router in the main app
 app.include_router(api_router)
 
+_raw_origins = os.environ.get('ALLOWED_ORIGINS', '*')
+_allowed_origins: list = ['*'] if _raw_origins == '*' else [o.strip() for o in _raw_origins.split(',')]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=["*"],
+    allow_credentials=_raw_origins != '*',
+    allow_origins=_allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -55,6 +55,7 @@ export default function WardrobeScreen() {
     toggleWardrobeSelection,
     clearWardrobeSelection,
     addWardrobeItem,
+    removeWardrobeItem,
     toggleWishlist,
     ownItemsOnly,
     setOwnItemsOnly,
@@ -100,7 +101,7 @@ export default function WardrobeScreen() {
       [
         { text: 'Build Outfit Around This', onPress: () => router.push(`/outfits/generate?anchorId=${id}`) },
         { text: 'Try On', onPress: () => router.push('/tryon') },
-        { text: 'Remove', style: 'destructive', onPress: () => {} },
+        { text: 'Remove', style: 'destructive', onPress: () => removeWardrobeItem(id) },
         { text: 'Cancel', style: 'cancel' },
       ]
     );

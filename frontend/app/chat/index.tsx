@@ -31,6 +31,7 @@ import { GlassInput } from '../../components/ui';
 import { ChatBubble, ChatBubbleShimmer } from '../../components/chat/ChatBubble';
 import { useStore } from '../../store/useStore';
 import type { ChatMessage, ProductMatch } from '../../store/useStore';
+import { getAuthToken } from '../../services/storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
 
@@ -68,9 +69,13 @@ export default function ChatScreen() {
     incrementChatSessionCount();
 
     try {
+      const token = getAuthToken();
       const res = await fetch(`${BACKEND_URL}/api/chat/message`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ text, image_base64: imageBase64 }),
       });
       const data = await res.json();

@@ -1,14 +1,9 @@
 // services/storage.ts — typed key-value storage wrapper
-// react-native-mmkv v4 uses NitroModules which is incompatible with Expo Go.
-// Using an in-memory Map here (works in Expo Go + web).
-// For EAS native builds, swap _store for an MMKV instance.
+// Uses an in-memory Map as a synchronous cache, backed by AsyncStorage for
+// persistence across app restarts. Call hydrateStorage() at app boot to
+// load persisted values into the cache before any reads occur.
 
-const _map = new Map<string, string>();
-const _store = {
-  getString: (k: string): string | undefined => _map.get(k),
-  set: (k: string, v: string): void => { _map.set(k, v); },
-  delete: (k: string): void => { _map.delete(k); },
-};
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // ── Typed keys ───────────────────────────────────────────────────────────────
 
@@ -18,6 +13,34 @@ export const STORAGE_KEYS = {
   ONBOARDING_QUIZ: 'onboarding_quiz',
   USER_PROFILE: 'user_profile',
 } as const;
+
+const _map = new Map<string, string>();
+
+// Hydrate all known keys from AsyncStorage into the in-memory cache.
+// Call this once in the root layout before the app renders.
+export async function hydrateStorage(): Promise<void> {
+  try {
+    const keys = Object.values(STORAGE_KEYS) as string[];
+    const pairs = await AsyncStorage.multiGet(keys);
+    for (const [key, value] of pairs) {
+      if (value !== null) _map.set(key, value);
+    }
+  } catch {
+    // Storage unavailable — app continues with empty cache
+  }
+}
+
+const _store = {
+  getString: (k: string): string | undefined => _map.get(k),
+  set: (k: string, v: string): void => {
+    _map.set(k, v);
+    AsyncStorage.setItem(k, v).catch(() => {});
+  },
+  delete: (k: string): void => {
+    _map.delete(k);
+    AsyncStorage.removeItem(k).catch(() => {});
+  },
+};
 
 // ── Generic helpers ───────────────────────────────────────────────────────────
 

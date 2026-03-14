@@ -71,7 +71,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0, on
 
   const handleShop = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    openShopUrl(product.shopUrl);
+    openShopUrl(product.shopUrl, {
+      productId: product.id,
+      brandId: (product.brand || '').toLowerCase().replace(/\s+/g, '_'),
+      productName: product.name,
+    });
   };
 
   const handleTryOn = () => {

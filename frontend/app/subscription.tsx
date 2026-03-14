@@ -6,6 +6,8 @@ import {
   StyleSheet,
   ScrollView,
   Pressable,
+  Alert,
+  Linking,
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,7 +44,22 @@ export default function SubscriptionScreen() {
 
   const handleSubscribe = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    router.back();
+    const price = isYearly ? 'Rs. 9,999/year' : 'Rs. 999/month';
+    Alert.alert(
+      'Join the Pro Waitlist',
+      `StyleBridge Pro (${price}) is launching soon! Message us on WhatsApp to get early access and a launch discount.`,
+      [
+        { text: 'Message on WhatsApp', onPress: () => {
+          const msg = encodeURIComponent(
+            `Hi! I want early access to StyleBridge Pro (${price}). Please add me to the waitlist.`
+          );
+          Linking.openURL(`whatsapp://send?phone=&text=${msg}`).catch(() =>
+            Linking.openURL('https://stylebridge.app')
+          );
+        }},
+        { text: 'Maybe Later', style: 'cancel' },
+      ]
+    );
   };
 
   return (

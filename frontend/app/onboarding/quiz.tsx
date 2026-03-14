@@ -17,7 +17,10 @@ const OCCASIONS = [
   { label: 'Casual Daily', emoji: '☕' },
   { label: 'Work / Office', emoji: '💼' },
   { label: 'Festive / Eid', emoji: '🌙' },
-  { label: 'Wedding Guest', emoji: '💍' },
+  { label: 'Mehndi', emoji: '🪷' },
+  { label: 'Baraat', emoji: '💍' },
+  { label: 'Valima', emoji: '🌹' },
+  { label: 'Wedding Guest', emoji: '�' },
   { label: 'Date Night', emoji: '✨' },
   { label: 'Travel', emoji: '✈️' },
 ];

@@ -108,19 +108,33 @@ export default function ExploreScreen() {
 
       setRawTranslations(rawMap);
 
+      const BRAND_HOMEPAGES: Record<string, string> = {
+        khaadi: 'https://khaadi.co.uk', maria_b: 'https://mariab.pk',
+        sana_safinaz: 'https://sanasafinaz.com', limelight: 'https://limelight.pk',
+        beechtree: 'https://beechtree.pk', alkaram: 'https://alkaramstudio.com',
+        bonanza_satrangi: 'https://bonanzasatrangi.com', nishat_linen: 'https://nishat.net',
+        outfitters: 'https://outfitters.com.pk', janan: 'https://janan.com',
+        burooj: 'https://burooj.co.uk', gul_ahmed: 'https://gulahmedtextile.com',
+        edenrobe: 'https://edenrobe.com', zellbury: 'https://zellbury.com',
+        charizma: 'https://charizmaonline.com',
+      };
+
       let products: ExploreItem[] =
         productsRes.status === 'fulfilled'
           ? (productsRes.value.products || [])
-              .filter((p: any) => p.images && p.images[0])
-              .map((p: any) => ({
-                id: p.id,
-                title: p.name,
-                direction: 'fusion' as const,
-                sourceImage: p.images[0],
-                vibes: p.occasion_tags || ['Stylish'],
-                isProduct: true,
-                shopUrl: p.shop_url || '',
-              }))
+              .map((p: any) => {
+                const rawShop = p.shop_url || '';
+                const fallback = BRAND_HOMEPAGES[p.brand_id] || '';
+                return {
+                  id: p.id,
+                  title: p.name,
+                  direction: 'fusion' as const,
+                  sourceImage: (p.images && p.images[0]) ? p.images[0] : undefined,
+                  vibes: p.occasion_tags || ['Stylish'],
+                  isProduct: true,
+                  shopUrl: (rawShop && rawShop.startsWith('http')) ? rawShop : fallback,
+                };
+              })
           : [];
 
       if (gender) {

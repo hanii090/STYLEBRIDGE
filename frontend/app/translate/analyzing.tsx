@@ -170,7 +170,7 @@ export default function AnalyzingScreen() {
             product_matches: response.product_matches || [],
           };
           setCurrentTranslation(translationWithMatches as any);
-          addRecentTranslation(response.translation);
+          addRecentTranslation(translationWithMatches as any);
 
           setTimeout(() => {
             router.replace(`/translate/${response.translation.id}`);
