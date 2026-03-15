@@ -47,7 +47,8 @@ export default function AuthChoiceScreen() {
   const markSeenAndGo = (path: string) => {
     setHasSeenOnboarding();
     setHasCompletedOnboarding(true);
-    router.replace(path as any);
+    // navigate() bubbles across navigator boundaries; replace() does not
+    router.navigate(path as any);
   };
 
   return (

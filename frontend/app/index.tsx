@@ -59,7 +59,7 @@ export default function SplashScreen() {
         }
       }
 
-      router.replace('/onboarding/auth-choice' as any);
+      router.replace('/auth/login' as any);
     };
 
     const timer = setTimeout(decide, 1800);

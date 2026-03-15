@@ -773,37 +773,37 @@ async def health_check():
 
 @api_router.post("/auth/register", response_model=TokenResponse)
 @limiter.limit("5/minute")
-async def register(req: Request, request: RegisterRequest):
+async def register(request: Request, body: RegisterRequest):
     """Register a new user with email + password"""
     sb = get_supabase()
-    existing = await _sb(lambda: sb.table('users').select('id').eq('email', request.email.lower()).limit(1).execute())
+    existing = await _sb(lambda: sb.table('users').select('id').eq('email', body.email.lower()).limit(1).execute())
     if existing and existing.data and len(existing.data) > 0:
         raise HTTPException(status_code=400, detail="Email already registered")
     user_id = str(uuid.uuid4())
     now = datetime.utcnow().isoformat()
     user_doc = {
         "id": user_id,
-        "email": request.email.lower(),
-        "name": request.name,
-        "password_hash": hash_password(request.password),
+        "email": body.email.lower(),
+        "name": body.name,
+        "password_hash": hash_password(body.password),
         "style_preferences": [],
         "size": None,
         "member_since": now,
     }
     await _sb(lambda: sb.table('users').insert(user_doc).execute())
-    token = create_token(user_id, request.email.lower())
+    token = create_token(user_id, body.email.lower())
     safe_user = {k: v for k, v in user_doc.items() if k != "password_hash"}
     return TokenResponse(token=token, user=safe_user)
 
 
 @api_router.post("/auth/login", response_model=TokenResponse)
 @limiter.limit("10/minute")
-async def login(req: Request, request: LoginRequest):
+async def login(request: Request, body: LoginRequest):
     """Login with email + password, returns JWT"""
     sb = get_supabase()
-    res = await _sb(lambda: sb.table('users').select('*').eq('email', request.email.lower()).limit(1).execute())
+    res = await _sb(lambda: sb.table('users').select('*').eq('email', body.email.lower()).limit(1).execute())
     user = res.data[0] if res and res.data and len(res.data) > 0 else None
-    if not user or not verify_password(request.password, user.get("password_hash", "")):
+    if not user or not verify_password(body.password, user.get("password_hash", "")):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     token = create_token(user["id"], user["email"])
     safe_user = {k: v for k, v in user.items() if k != "password_hash"}
