@@ -118,9 +118,13 @@ async def upload_image_to_storage(image_base64: str, path: str) -> str:
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
 # JWT / Auth config
-JWT_SECRET = os.environ.get('JWT_SECRET', '')
-if not JWT_SECRET:
-    raise RuntimeError("JWT_SECRET environment variable is required — set it in your .env file")
+_JWT_SECRET_DEFAULT = 'change-me-in-production-please'
+JWT_SECRET = os.environ.get('JWT_SECRET', _JWT_SECRET_DEFAULT)
+if JWT_SECRET == _JWT_SECRET_DEFAULT:
+    logger.warning(
+        'JWT_SECRET is using the default insecure value. '
+        'Set JWT_SECRET in your .env before going to production.'
+    )
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRE_HOURS = 24 * 7  # 7 days
 
@@ -148,11 +152,7 @@ logger = logging.getLogger(__name__)
 # ── Startup validation ────────────────────────────────────────────────────────
 @app.on_event('startup')
 async def _startup_checks():
-    if JWT_SECRET == _JWT_SECRET_DEFAULT:
-        logger.warning(
-            'JWT_SECRET is using the default insecure value. '
-            'Set JWT_SECRET in your .env before going to production.'
-        )
+    logger.info("StyleBridge API starting up...")
     if not GEMINI_API_KEY:
         logger.warning('GEMINI_API_KEY is not set — AI features will return fallback responses.')
     if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:

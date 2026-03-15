@@ -106,7 +106,7 @@ export default function GenerateOutfitScreen() {
                 label={o}
                 selected={selectedOccasion === o}
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setSelectedOccasion(o); }}
-                icon={o === 'Festive' || o === 'Wedding' ? <CalendarBlank size={13} color={selectedOccasion === o ? '#FFF' : colors.text.tertiary} /> : undefined}
+                icon={o === 'Festive' || o === 'Wedding' ? <CalendarBlank size={13} color={selectedOccasion === o ? colors.text.inverse : colors.text.tertiary} /> : undefined}
               />
             ))}
           </ScrollView>
@@ -135,8 +135,8 @@ export default function GenerateOutfitScreen() {
             disabled={isGenerating}
             variant="primary"
             icon={isGenerating
-              ? <ActivityIndicator size="small" color="#FFF" />
-              : <Sparkle size={18} color="#FFF" weight="fill" />}
+              ? <ActivityIndicator size="small" color={colors.text.inverse} />
+              : <Sparkle size={18} color={colors.text.inverse} weight="fill" />}
           />
           {outfit && (
             <Pressable

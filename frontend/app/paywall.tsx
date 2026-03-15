@@ -198,7 +198,7 @@ export default function PaywallScreen() {
           disabled={!selectedPkg || purchasing}
         >
           {purchasing ? (
-            <ActivityIndicator color="#FFF" />
+            <ActivityIndicator color={colors.text.inverse} />
           ) : (
             <Text style={styles.ctaBtnText}>
               {selectedPkg ? `Subscribe — ${formatPrice(selectedPkg)}/${periodLabel(selectedPkg)}` : 'Subscribe'}
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   },
   saveBadgeText: {
     fontSize: 9,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontFamily: 'DMSans_700Bold',
     letterSpacing: 0.8,
   },
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
   },
   ctaBtnText: {
     ...typography.labelLarge,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontSize: 16,
   },
   restoreBtn: {

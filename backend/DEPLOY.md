@@ -71,13 +71,147 @@ uvicorn server:app --host 0.0.0.0 --port 8001 --reload
 
 ---
 
-## Docker (optional)
+## Docker (Local)
 
 ```bash
+# Option A: docker-compose (recommended — from project root)
+docker compose up --build
+
+# Option B: standalone
 cd backend
 docker build -t stylebridge-api .
 docker run -p 8001:8001 --env-file .env stylebridge-api
 ```
+
+The API will be at `http://localhost:8001`.
+
+---
+
+## Free Cloud Hosting with Docker
+
+### Option 1: Fly.io (recommended — free tier: 3 shared VMs)
+
+**1. Install the CLI**
+```bash
+# macOS
+brew install flyctl
+
+# Linux / WSL
+curl -L https://fly.io/install.sh | sh
+```
+
+**2. Sign up & login**
+```bash
+fly auth signup   # or: fly auth login
+```
+
+**3. Launch from the backend folder**
+```bash
+cd backend
+fly launch --name stylebridge-api --region lhr --no-deploy
+```
+- Pick **Yes** when asked to copy the Dockerfile
+- Pick **No** for Postgres (we use Supabase)
+- This creates a `fly.toml` config file
+
+**4. Set environment variables (secrets)**
+```bash
+fly secrets set \
+  GEMINI_API_KEY="your_key" \
+  JWT_SECRET="$(openssl rand -hex 32)" \
+  SUPABASE_URL="https://xxxxx.supabase.co" \
+  SUPABASE_SERVICE_KEY="your_service_key" \
+  ALLOWED_ORIGINS="*"
+```
+
+**5. Deploy**
+```bash
+fly deploy
+```
+
+**6. Your API is live at:**
+```
+https://stylebridge-api.fly.dev
+```
+
+**7. Update frontend `.env`:**
+```
+EXPO_PUBLIC_BACKEND_URL=https://stylebridge-api.fly.dev
+```
+
+> **Fly.io free tier:** 3 shared-cpu-1x VMs, 256 MB RAM each, 3 GB persistent storage.
+> The app auto-stops after idle and cold-starts in ~5s (much faster than Render).
+
+---
+
+### Option 2: Railway (free trial: $5 credit/month)
+
+**1. Install CLI**
+```bash
+npm install -g @railway/cli
+railway login
+```
+
+**2. Init & deploy**
+```bash
+cd backend
+railway init
+railway up
+```
+
+**3. Set env vars in Railway dashboard**
+Go to [railway.app](https://railway.app) → your project → Variables tab. Add the same env vars as above.
+
+**4. Get your URL**
+```bash
+railway domain
+```
+This gives you a `*.up.railway.app` URL.
+
+---
+
+### Option 3: Google Cloud Run (free tier: 2M requests/month)
+
+**1. Install gcloud CLI**
+```bash
+brew install google-cloud-sdk
+gcloud auth login
+gcloud config set project YOUR_PROJECT_ID
+```
+
+**2. Build & push to Artifact Registry**
+```bash
+cd backend
+gcloud builds submit --tag gcr.io/YOUR_PROJECT_ID/stylebridge-api
+```
+
+**3. Deploy**
+```bash
+gcloud run deploy stylebridge-api \
+  --image gcr.io/YOUR_PROJECT_ID/stylebridge-api \
+  --platform managed \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --set-env-vars "GEMINI_API_KEY=xxx,JWT_SECRET=xxx,SUPABASE_URL=xxx,SUPABASE_SERVICE_KEY=xxx,ALLOWED_ORIGINS=*" \
+  --port 8001 \
+  --memory 512Mi \
+  --max-instances 1
+```
+
+> **Cloud Run free tier:** 2M requests, 360k vCPU-seconds, 180k GiB-seconds per month.
+
+---
+
+### Quick Comparison
+
+| Platform | Free Tier | Cold Start | Setup Difficulty |
+|----------|-----------|------------|------------------|
+| **Fly.io** | 3 VMs, 256MB each | ~5s | Easy (CLI) |
+| **Railway** | $5/mo credit | ~3s | Very Easy |
+| **Cloud Run** | 2M req/mo | ~8s | Medium (gcloud) |
+| **Render** | 1 service | ~30s | Very Easy (GUI) |
+
+**Recommendation:** Use **Fly.io** for the best free-tier experience. It has the fastest cold starts and the most generous free resources.
 
 ---
 

@@ -143,6 +143,7 @@ export interface SavedLook {
   imageBase64: string;
   createdAt: string;
   thumbnail?: string;
+  fileUri?: string;
 }
 
 export interface AuthUser {

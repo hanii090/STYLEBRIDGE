@@ -1,5 +1,5 @@
 // app/(tabs)/wardrobe.tsx — Saved Looks grid (try-on results)
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useStore, type SavedLook } from '../../store/useStore';
+import { removeLookFromDisk, getLookUri } from '../../services/lookStorage';
 
 const { width: W } = Dimensions.get('window');
 const CARD_W = (W - 52) / 2;
@@ -27,6 +28,10 @@ export default function SavedLooksScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { savedLooks, removeSavedLook } = useStore();
+  const hasAnimated = useRef(false);
+  const entering = hasAnimated.current ? undefined : FadeInDown.delay(50).duration(320).easing(Easing.out(Easing.cubic));
+  const enteringUp = hasAnimated.current ? undefined : FadeInUp.delay(120).duration(320).easing(Easing.out(Easing.cubic));
+  if (!hasAnimated.current) hasAnimated.current = true;
 
   const handleDelete = (look: SavedLook) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -35,7 +40,10 @@ export default function SavedLooksScreen() {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => removeSavedLook(look.id),
+        onPress: () => {
+          removeLookFromDisk(look.id);
+          removeSavedLook(look.id);
+        },
       },
     ]);
   };
@@ -49,7 +57,7 @@ export default function SavedLooksScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <Animated.View
-        entering={FadeInDown.delay(50).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={entering}
         style={styles.header}
       >
         <Text style={styles.title}>Saved Looks</Text>
@@ -58,7 +66,7 @@ export default function SavedLooksScreen() {
 
       {savedLooks.length === 0 ? (
         <Animated.View
-          entering={FadeInUp.delay(120).duration(320).easing(Easing.out(Easing.cubic))}
+          entering={enteringUp}
           style={styles.emptyState}
         >
           <Heart size={56} color={colors.bg.tertiary} weight="thin" />
@@ -90,7 +98,7 @@ export default function SavedLooksScreen() {
           renderItem={({ item: look }) => (
             <View style={styles.card}>
               <Image
-                source={{ uri: `data:image/jpeg;base64,${look.imageBase64}` }}
+                source={{ uri: look.fileUri || (look.imageBase64 ? `data:image/jpeg;base64,${look.imageBase64}` : getLookUri(look.id)) }}
                 style={styles.cardImage}
                 resizeMode="cover"
               />
@@ -154,7 +162,7 @@ const styles = StyleSheet.create({
   },
   emptyBtnText: {
     ...typography.labelLarge,
-    color: '#FFF',
+    color: colors.text.inverse,
   },
   grid: {
     paddingHorizontal: 16,

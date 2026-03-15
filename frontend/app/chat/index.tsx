@@ -216,9 +216,9 @@ export default function ChatScreen() {
           disabled={!inputText.trim() || isLoading}
         >
           {isLoading ? (
-            <ActivityIndicator size="small" color="#FFF" />
+            <ActivityIndicator size="small" color={colors.text.inverse} />
           ) : (
-            <PaperPlaneTilt size={18} color="#FFF" weight="fill" />
+            <PaperPlaneTilt size={18} color={colors.text.inverse} weight="fill" />
           )}
         </Pressable>
       </View>

@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
   logoLetters: {
     fontSize: 16,
     fontFamily: 'DMSans_700Bold',
-    color: '#FFF',
+    color: colors.text.inverse,
     letterSpacing: 0.5,
   },
   brandLabel: {
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     ...typography.labelLarge,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontSize: 16,
     letterSpacing: 0.3,
   },

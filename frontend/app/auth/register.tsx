@@ -163,7 +163,7 @@ export default function RegisterScreen() {
             onPress={handleRegister}
             variant="primary"
             disabled={isSubmitting}
-            icon={!isSubmitting ? <ArrowRight size={18} color="#FFF" weight="bold" /> : undefined}
+            icon={!isSubmitting ? <ArrowRight size={18} color={colors.text.inverse} weight="bold" /> : undefined}
             style={styles.submitBtn}
           />
         </Animated.View>

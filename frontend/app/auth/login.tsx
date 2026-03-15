@@ -146,7 +146,7 @@ export default function LoginScreen() {
             onPress={handleLogin}
             variant="primary"
             disabled={isSubmitting}
-            icon={!isSubmitting ? <ArrowRight size={18} color="#FFF" weight="bold" /> : undefined}
+            icon={!isSubmitting ? <ArrowRight size={18} color={colors.text.inverse} weight="bold" /> : undefined}
             style={styles.submitBtn}
           />
         </Animated.View>

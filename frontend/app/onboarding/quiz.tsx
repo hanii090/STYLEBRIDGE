@@ -13,6 +13,7 @@ import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { setOnboardingQuiz } from '../../services/storage';
 import { useStore } from '../../store/useStore';
+import { updateProfile } from '../../services/api';
 
 const OCCASIONS = [
   { label: 'Casual Daily', emoji: '☕' },
@@ -73,7 +74,7 @@ export default function QuizScreen() {
     return budget !== '';
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step < 3) { setStep(step + 1); return; }
     const quiz = { occasions, aesthetics, budget, gender };
     setOnboardingQuiz(quiz);
@@ -83,6 +84,12 @@ export default function QuizScreen() {
       stylePreferences: [...aesthetics, ...occasions],
       savedTranslations: [],
     });
+    // Sync quiz data to backend (fire-and-forget — user may not be authed yet)
+    try {
+      await updateProfile({
+        style_preferences: [...aesthetics, ...occasions],
+      } as any);
+    } catch {}
     router.push('/onboarding/auth-choice');
   };
 
@@ -187,7 +194,7 @@ export default function QuizScreen() {
                   </View>
                   {budget === b.label && (
                     <View style={[styles.budgetCheck, { backgroundColor: b.color }]}>
-                      <Check size={13} color="#FFF" weight="bold" />
+                      <Check size={13} color={colors.text.inverse} weight="bold" />
                     </View>
                   )}
                 </Pressable>
@@ -335,7 +342,7 @@ const styles = StyleSheet.create({
   nextBtn: { borderRadius: 16, overflow: 'hidden' },
   nextBtnDisabled: { opacity: 0.6 },
   nextGrad: { paddingVertical: 18, alignItems: 'center', borderRadius: 16 },
-  nextText: { ...typography.labelLarge, color: '#FFF', fontSize: 16 },
+  nextText: { ...typography.labelLarge, color: colors.text.inverse, fontSize: 16 },
   skipBtn: { alignItems: 'center', paddingVertical: 6 },
   skipText: { ...typography.bodyMedium, color: colors.text.tertiary },
 });

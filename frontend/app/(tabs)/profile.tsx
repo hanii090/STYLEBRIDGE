@@ -577,7 +577,7 @@ const styles = StyleSheet.create({
   },
   avatarInitials: {
     ...typography.displaySmall,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontFamily: 'DMSans_700Bold',
     fontSize: 22,
   },
@@ -832,7 +832,7 @@ const styles = StyleSheet.create({
   },
   referralCopyText: {
     ...typography.labelSmall,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontFamily: 'DMSans_600SemiBold',
   },
   referralShareBtn: {
@@ -883,7 +883,7 @@ const styles = StyleSheet.create({
   },
   claimBtnText: {
     ...typography.labelMedium,
-    color: '#FFF',
+    color: colors.text.inverse,
   },
   claimDone: {
     ...typography.bodySmall,

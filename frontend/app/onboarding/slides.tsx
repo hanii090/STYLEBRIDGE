@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { typography } from '../../theme/typography';
+import { colors } from '../../theme/colors';
 import { Camera, Sparkle, Crown } from '../../icons';
 
 const SLIDES = [
@@ -230,7 +231,7 @@ const styles = StyleSheet.create({
   },
   nextText: {
     ...typography.labelLarge,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontSize: 16,
   },
 });

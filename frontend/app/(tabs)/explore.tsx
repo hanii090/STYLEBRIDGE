@@ -329,7 +329,7 @@ export default function ExploreScreen() {
               style={styles.sheetBtn}
               onPress={() => handleTryOn(actionSheet!.item)}
             >
-              <UserFocus size={20} color="#FFF" weight="fill" />
+              <UserFocus size={20} color={colors.text.inverse} weight="fill" />
               <Text style={styles.sheetBtnText}>Try On Yourself</Text>
             </Pressable>
             <Pressable
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   },
   sheetBtnText: {
     ...typography.headlineSmall,
-    color: '#FFF',
+    color: colors.text.inverse,
   },
   sheetBtnOutline: {
     flexDirection: 'row',

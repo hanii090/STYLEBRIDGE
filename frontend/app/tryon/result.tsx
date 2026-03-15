@@ -21,6 +21,7 @@ import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { Button } from '../../components/ui';
 import { useStore, type SavedLook } from '../../store/useStore';
+import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 
 export default function TryOnResultScreen() {
   const insets = useSafeAreaInsets();
@@ -37,13 +38,17 @@ export default function TryOnResultScreen() {
     router.replace('/');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!hasResult || saved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const id = Date.now().toString();
+    // Save base64 to file system
+    const meta = await saveLookToDisk(id, tryOnResult!);
     const look: SavedLook = {
-      id: Date.now().toString(),
-      imageBase64: tryOnResult!,
-      createdAt: new Date().toISOString(),
+      id: meta.id,
+      imageBase64: '',
+      createdAt: meta.createdAt,
+      fileUri: getLookUri(meta.id),
     };
     addSavedLook(look);
     setSaved(true);
@@ -76,7 +81,7 @@ export default function TryOnResultScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Close button */}
-      <Pressable style={styles.closeButton} onPress={handleClose}>
+      <Pressable style={styles.closeButton} onPress={handleClose} accessibilityLabel="Close" accessibilityRole="button">
         <X size={22} color={colors.text.primary} weight="bold" />
       </Pressable>
 
@@ -128,10 +133,12 @@ export default function TryOnResultScreen() {
             <Pressable
               style={[styles.actionBtn, saved && styles.actionBtnSaved]}
               onPress={handleSave}
+              accessibilityLabel={saved ? 'Look saved' : 'Save this look'}
+              accessibilityRole="button"
             >
               <Heart
                 size={20}
-                color={saved ? '#FFF' : colors.accent.primary}
+                color={saved ? colors.text.inverse : colors.accent.primary}
                 weight={saved ? 'fill' : 'regular'}
               />
               <Text style={[styles.actionBtnText, saved && styles.actionBtnTextSaved]}>
@@ -139,7 +146,7 @@ export default function TryOnResultScreen() {
               </Text>
             </Pressable>
 
-            <Pressable style={styles.actionBtn} onPress={handleShare} disabled={sharing}>
+            <Pressable style={styles.actionBtn} onPress={handleShare} disabled={sharing} accessibilityLabel="Share this look" accessibilityRole="button">
               <ShareNetwork size={20} color={colors.accent.primary} />
               <Text style={styles.actionBtnText}>Share</Text>
             </Pressable>
@@ -284,7 +291,7 @@ const styles = StyleSheet.create({
     color: colors.accent.primary,
   },
   actionBtnTextSaved: {
-    color: '#FFF',
+    color: colors.text.inverse,
   },
   viewSavedLink: {
     ...typography.bodySmall,

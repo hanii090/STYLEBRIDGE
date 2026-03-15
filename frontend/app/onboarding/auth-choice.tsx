@@ -82,7 +82,7 @@ export default function AuthChoiceScreen() {
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
             >
-              <View style={styles.primaryIcon}><Sparkle size={22} color="#FFF" /></View>
+              <View style={styles.primaryIcon}><Sparkle size={22} color={colors.text.inverse} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.primaryLabel}>Create Free Account</Text>
                 <Text style={styles.primarySub}>Save looks, wardrobe & more</Text>
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  logoText: { fontSize: 30, fontFamily: 'DMSans_700Bold', color: '#FFF' },
+  logoText: { fontSize: 30, fontFamily: 'DMSans_700Bold', color: colors.text.inverse },
   heroTitle: {
     ...typography.displaySmall,
     color: colors.text.primary,
@@ -164,9 +164,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
   },
   primaryIcon: { width: 28, alignItems: 'center' as const },
-  primaryLabel: { ...typography.headlineSmall, color: '#FFF' },
+  primaryLabel: { ...typography.headlineSmall, color: colors.text.inverse },
   primarySub: { ...typography.bodySmall, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
-  arrow: { fontSize: 20, color: '#FFF', fontFamily: 'DMSans_700Bold' },
+  arrow: { fontSize: 20, color: colors.text.inverse, fontFamily: 'DMSans_700Bold' },
   secondaryCard: {
     flexDirection: 'row',
     alignItems: 'center',

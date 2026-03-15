@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS products (
     color_name   TEXT,
     fabric       TEXT,
     occasion_tags JSONB DEFAULT '[]'::jsonb,
-    price_gbp    DECIMAL(10,2),
+    price_gbp    DECIMAL(10,2),  -- NOTE: stores PKR despite legacy name; use price_raw for display
     price_raw    TEXT,
     images       JSONB DEFAULT '[]'::jsonb,
     shop_url     TEXT,
@@ -104,11 +104,41 @@ CREATE TABLE IF NOT EXISTS status_checks (
     timestamp    TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ── Row Level Security (disabled for server-side service key access) ──────────
--- The backend uses the service role key which bypasses RLS.
--- If you want RLS for client-side access, enable it per table and add policies.
-ALTER TABLE users              DISABLE ROW LEVEL SECURITY;
-ALTER TABLE translations       DISABLE ROW LEVEL SECURITY;
-ALTER TABLE saved_translations DISABLE ROW LEVEL SECURITY;
-ALTER TABLE products           DISABLE ROW LEVEL SECURITY;
-ALTER TABLE status_checks      DISABLE ROW LEVEL SECURITY;
+-- ── Row Level Security ───────────────────────────────────────────────────────
+-- The backend uses the service role key which bypasses RLS automatically.
+-- Enabling RLS protects against accidental anon-key exposure or direct
+-- client-side Supabase calls.
+
+ALTER TABLE users              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE translations       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE saved_translations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE products           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE status_checks      ENABLE ROW LEVEL SECURITY;
+
+-- Users: can only read/update their own row
+CREATE POLICY IF NOT EXISTS users_select_own ON users
+  FOR SELECT USING (auth.uid()::text = id);
+CREATE POLICY IF NOT EXISTS users_update_own ON users
+  FOR UPDATE USING (auth.uid()::text = id);
+
+-- Translations: owner access only
+CREATE POLICY IF NOT EXISTS translations_select_own ON translations
+  FOR SELECT USING (auth.uid()::text = user_id);
+CREATE POLICY IF NOT EXISTS translations_insert_own ON translations
+  FOR INSERT WITH CHECK (auth.uid()::text = user_id);
+
+-- Saved translations: owner access only
+CREATE POLICY IF NOT EXISTS saved_select_own ON saved_translations
+  FOR SELECT USING (auth.uid()::text = user_id);
+CREATE POLICY IF NOT EXISTS saved_insert_own ON saved_translations
+  FOR INSERT WITH CHECK (auth.uid()::text = user_id);
+CREATE POLICY IF NOT EXISTS saved_delete_own ON saved_translations
+  FOR DELETE USING (auth.uid()::text = user_id);
+
+-- Products: publicly readable (catalogue), no client writes
+CREATE POLICY IF NOT EXISTS products_select_all ON products
+  FOR SELECT USING (true);
+
+-- Status checks: publicly readable
+CREATE POLICY IF NOT EXISTS status_select_all ON status_checks
+  FOR SELECT USING (true);

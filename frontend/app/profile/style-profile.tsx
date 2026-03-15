@@ -18,6 +18,7 @@ import { radius } from '../../theme/spacing';
 import { GlassCard, GlassButton, GlassChip } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import type { StyleProfile } from '../../store/useStore';
+import { updateProfile } from '../../services/api';
 
 const STYLE_ARCHETYPES = [
   { id: 'classic', label: 'Classic', emoji: '👗', desc: 'Timeless, polished, investment pieces' },
@@ -67,7 +68,7 @@ export default function StyleProfileScreen() {
     );
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const profile: StyleProfile = {
       style_archetypes: selectedArchetypes,
@@ -77,6 +78,10 @@ export default function StyleProfileScreen() {
     };
     setStyleProfile(profile);
     setSaved(true);
+    // Persist to backend
+    try {
+      await updateProfile({ style_profile: profile } as any);
+    } catch {}
     setTimeout(() => router.back(), 800);
   };
 
@@ -112,7 +117,7 @@ export default function StyleProfileScreen() {
                   <Text style={styles.archetypeDesc}>{a.desc}</Text>
                   {isSelected && (
                     <View style={styles.archetypeCheck}>
-                      <Check size={12} color="#FFF" weight="bold" />
+                      <Check size={12} color={colors.text.inverse} weight="bold" />
                     </View>
                   )}
                 </Pressable>
@@ -197,7 +202,7 @@ export default function StyleProfileScreen() {
           onPress={handleSave}
           variant="primary"
           disabled={saved || selectedArchetypes.length === 0}
-          icon={saved ? <Check size={18} color="#FFF" weight="bold" /> : <Sparkle size={18} color="#FFF" weight="fill" />}
+          icon={saved ? <Check size={18} color={colors.text.inverse} weight="bold" /> : <Sparkle size={18} color={colors.text.inverse} weight="fill" />}
         />
       </Animated.View>
     </View>

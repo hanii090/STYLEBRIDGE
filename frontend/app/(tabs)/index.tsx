@@ -1,5 +1,5 @@
 // app/(tabs)/index.tsx - Screenshot Try-On home screen
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -41,6 +41,10 @@ export default function HomeScreen() {
 
   const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
   const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
+  const hasAnimated = useRef(false);
+  const entering = hasAnimated.current ? undefined : FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic));
+  const enteringUp = hasAnimated.current ? undefined : FadeInUp.delay(500).duration(600).easing(Easing.out(Easing.cubic));
+  if (!hasAnimated.current) hasAnimated.current = true;
 
   const canGenerate = !!(screenshotB64 && userPhotoB64);
 
@@ -76,12 +80,12 @@ export default function HomeScreen() {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Header */}
       <Animated.View
-        entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))}
+        entering={entering}
         style={styles.header}
       >
         <Text style={styles.headerTitle}>StyleBridge</Text>
         {!isPro && (
-          <Pressable style={styles.proBadge} onPress={() => router.push('/paywall' as any)}>
+          <Pressable style={styles.proBadge} onPress={() => router.push('/paywall' as any)} accessibilityLabel="Upgrade to Pro" accessibilityRole="button">
             <Text style={styles.proBadgeText}>
               {freeRemaining === 0 ? 'Upgrade' : `${freeRemaining} free left`}
             </Text>
@@ -91,7 +95,7 @@ export default function HomeScreen() {
 
       {/* Hero label */}
       <Animated.View
-        entering={FadeInDown.delay(200).duration(600).easing(Easing.out(Easing.cubic))}
+        entering={entering}
         style={styles.hero}
       >
         <Text style={styles.heroTitle}>Try on any outfit{'\n'}from any screenshot</Text>
@@ -102,7 +106,7 @@ export default function HomeScreen() {
 
       {/* Upload zones */}
       <Animated.View
-        entering={FadeInDown.delay(350).duration(600).easing(Easing.out(Easing.cubic))}
+        entering={entering}
         style={styles.zonesRow}
       >
         {/* Screenshot zone */}
@@ -125,13 +129,15 @@ export default function HomeScreen() {
 
       {/* CTA */}
       <Animated.View
-        entering={FadeInUp.delay(500).duration(600).easing(Easing.out(Easing.cubic))}
+        entering={enteringUp}
         style={[styles.ctaContainer, { paddingBottom: insets.bottom + 16 }]}
       >
         <Pressable
           style={[styles.ctaBtn, !canGenerate && styles.ctaBtnDisabled]}
           onPress={handleTryItOn}
           disabled={!canGenerate}
+          accessibilityLabel={canGenerate ? 'Try it on' : 'Upload both photos to continue'}
+          accessibilityRole="button"
         >
           <LinearGradient
             colors={canGenerate
@@ -157,7 +163,7 @@ export default function HomeScreen() {
   );
 }
 
-function UploadZone({
+const UploadZone = React.memo(function UploadZone({
   label,
   hint,
   imageB64,
@@ -173,7 +179,7 @@ function UploadZone({
   return (
     <View style={styles.zoneWrapper}>
       <Text style={styles.zoneLabel}>{label}</Text>
-      <Pressable style={[styles.zoneCard, imageB64 && styles.zoneCardFilled]} onPress={onGallery}>
+      <Pressable style={[styles.zoneCard, imageB64 && styles.zoneCardFilled]} onPress={onGallery} accessibilityLabel={`Pick ${label} from gallery`} accessibilityRole="button">
         {imageB64 ? (
           <>
             <Image
@@ -182,7 +188,7 @@ function UploadZone({
               resizeMode="cover"
             />
             <View style={styles.zoneCheck}>
-              <Check size={14} color="#FFF" weight="bold" />
+              <Check size={14} color={colors.text.inverse} weight="bold" />
             </View>
           </>
         ) : (
@@ -192,13 +198,13 @@ function UploadZone({
           </View>
         )}
       </Pressable>
-      <Pressable style={styles.zoneCameraBtn} onPress={onCamera}>
+      <Pressable style={styles.zoneCameraBtn} onPress={onCamera} accessibilityLabel={`Take ${label} with camera`} accessibilityRole="button">
         <Text style={styles.zoneCameraBtnText}>Use Camera</Text>
       </Pressable>
       <Text style={styles.zoneHint}>{hint}</Text>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -334,7 +340,7 @@ const styles = StyleSheet.create({
   },
   ctaText: {
     ...typography.labelLarge,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontSize: 16,
     letterSpacing: 0.3,
   },
