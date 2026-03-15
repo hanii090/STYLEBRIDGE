@@ -1,4 +1,4 @@
-// app/(tabs)/wardrobe.tsx — Saved Looks grid (try-on results)
+// app/(tabs)/wardrobe.tsx — Jhalak Saved Looks grid (try-on results)
 import React, { useRef } from 'react';
 import {
   View,

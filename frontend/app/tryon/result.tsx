@@ -87,7 +87,7 @@ export default function TryOnResultScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSharing(true);
     try {
-      const file = new File(Paths.cache, `stylebridge_tryon_${Date.now()}.jpg`);
+      const file = new File(Paths.cache, `jhalak_tryon_${Date.now()}.jpg`);
       file.write(tryOnResult!, { encoding: 'base64' });
       await Sharing.shareAsync(file.uri, {
         mimeType: 'image/jpeg',

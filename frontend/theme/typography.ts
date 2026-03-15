@@ -17,6 +17,9 @@ export const fonts = {
     bold: 'DMSans_700Bold',
     italic: 'DMSans_400Regular_Italic',
   },
+  logo: {
+    regular: 'Meghan-Regular',
+  },
 } as const;
 
 export const typography = {

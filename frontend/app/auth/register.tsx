@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EnvelopeSimple, LockSimple, ArrowRight, User, Eye, EyeSlash, ArrowLeft, StyleBridgeLogo } from '../../icons';
+import { EnvelopeSimple, LockSimple, ArrowRight, User, Eye, EyeSlash, ArrowLeft } from '../../icons';
+import { JhalakLogoMark } from '../../icons/JhalakLogo';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -91,7 +92,7 @@ export default function RegisterScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(180).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
-          <StyleBridgeLogo size={52} color={colors.accent.primary} />
+          <JhalakLogoMark size={52} />
           <Text style={styles.brandName}>Create your account</Text>
           <Text style={styles.tagline}>Join thousands of style explorers</Text>
         </Animated.View>

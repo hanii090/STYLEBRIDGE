@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EnvelopeSimple, LockSimple, ArrowRight, Eye, EyeSlash, StyleBridgeLogo } from '../../icons';
+import { EnvelopeSimple, LockSimple, ArrowRight, Eye, EyeSlash } from '../../icons';
+import { JhalakLogoMark, JhalakLogo } from '../../icons/JhalakLogo';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -83,8 +84,8 @@ export default function LoginScreen() {
       >
         {/* Brand logo */}
         <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
-          <StyleBridgeLogo size={64} color={colors.accent.primary} />
-          <Text style={styles.brandName}>STYLEBRIDGE</Text>
+          <JhalakLogoMark size={64} />
+          <JhalakLogo size={28} style={{ marginTop: 14 }} />
           <Text style={styles.tagline}>AI-powered virtual try-on</Text>
         </Animated.View>
 

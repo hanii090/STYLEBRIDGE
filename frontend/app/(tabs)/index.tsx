@@ -18,7 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Camera, GalleryIcon, Check } from '../../icons';
 import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { typography, fonts } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useStore } from '../../store/useStore';
 import { usePurchases } from '../../hooks/usePurchases';
@@ -112,7 +112,7 @@ export default function HomeScreen() {
         entering={entering}
         style={styles.header}
       >
-        <Text style={styles.headerTitle}>StyleBridge</Text>
+        <Text style={styles.headerTitle}>Jhalak</Text>
         {!isPro && (
           <Pressable style={styles.proBadge} onPress={() => router.push('/paywall' as any)} accessibilityLabel="Upgrade to Pro" accessibilityRole="button">
             <Text style={styles.proBadgeText}>
@@ -252,9 +252,10 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   headerTitle: {
-    ...typography.headlineLarge,
-    color: colors.text.primary,
-    letterSpacing: -0.5,
+    fontFamily: fonts.logo.regular,
+    fontSize: 24,
+    color: colors.accent.primary,
+    letterSpacing: 0.5,
   },
   proBadge: {
     backgroundColor: colors.accent.muted,

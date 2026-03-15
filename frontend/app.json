@@ -1,25 +1,25 @@
 {
   "expo": {
-    "name": "Style Bridge",
-    "slug": "style-bridge",
+    "name": "Jhalak",
+    "slug": "jhalak",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "stylebridge",
+    "scheme": "jhalak",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.stylebridge.app",
+      "bundleIdentifier": "com.jhalak.app",
       "buildNumber": "1",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "StyleBridge uses your photos to translate and style outfits.",
-        "NSCameraUsageDescription": "StyleBridge uses your camera to capture outfit photos for style translation.",
-        "NSPhotoLibraryAddUsageDescription": "StyleBridge saves your styled outfit images to your photo library."
+        "NSPhotoLibraryUsageDescription": "Jhalak uses your photos for AI virtual try-on and styling.",
+        "NSCameraUsageDescription": "Jhalak uses your camera to capture outfit photos for virtual try-on.",
+        "NSPhotoLibraryAddUsageDescription": "Jhalak saves your styled outfit images to your photo library."
       }
     },
     "android": {
-      "package": "com.stylebridge.app",
+      "package": "com.jhalak.app",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
@@ -52,8 +52,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "StyleBridge uses your photos to translate outfit styles.",
-          "cameraPermission": "StyleBridge uses your camera to capture outfit photos."
+          "photosPermission": "Jhalak uses your photos for AI virtual try-on.",
+          "cameraPermission": "Jhalak uses your camera to capture outfit photos."
         }
       ],
       [

@@ -7,6 +7,7 @@ import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import { Check } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -54,7 +55,7 @@ const STEPS = ['Your Style', 'Occasions', 'Aesthetic', 'Budget'];
 export default function QuizScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { setUserProfile } = useStore();
+  const { setUserProfile, setSelectedGender } = useStore();
   const [step, setStep] = useState(0);
   const [gender, setGender] = useState('');
   const [occasions, setOccasions] = useState<string[]>([]);
@@ -64,6 +65,7 @@ export default function QuizScreen() {
   const toggleItem = (
     list: string[], setList: (v: string[]) => void, item: string,
   ) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setList(list.includes(item) ? list.filter(i => i !== item) : [...list, item]);
   };
 
@@ -78,6 +80,7 @@ export default function QuizScreen() {
     if (step < 3) { setStep(step + 1); return; }
     const quiz = { occasions, aesthetics, budget, gender };
     setOnboardingQuiz(quiz);
+    setSelectedGender(gender);
     setUserProfile({
       name: 'Style Explorer',
       memberSince: new Date().toISOString(),
@@ -131,7 +134,7 @@ export default function QuizScreen() {
                 <Pressable
                   key={g.label}
                   style={[styles.genderCard, gender === g.label && styles.genderCardActive]}
-                  onPress={() => setGender(g.label)}
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setGender(g.label); }}
                 >
                   <Text style={styles.genderEmoji}>{g.emoji}</Text>
                   <Text style={[styles.genderLabel, gender === g.label && styles.genderLabelActive]}>
@@ -185,7 +188,7 @@ export default function QuizScreen() {
                     styles.budgetCard,
                     budget === b.label && { borderColor: b.color, borderWidth: 2 },
                   ]}
-                  onPress={() => setBudget(b.label)}
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setBudget(b.label); }}
                 >
                   <View style={[styles.budgetDot, { backgroundColor: b.color }]} />
                   <View style={{ flex: 1 }}>

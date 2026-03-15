@@ -1,4 +1,4 @@
-// icons/index.tsx — STYLEBRIDGE Custom SVG Icon Set
+// icons/index.tsx — JHALAK Custom SVG Icon Set
 // Brand identity: warm editorial, terracotta-inspired, clean geometric
 // Replaces phosphor-react-native entirely
 import React from 'react';
@@ -550,7 +550,7 @@ export function AvatarIcon({ size = 24, color = '#4A4947', weight = 'regular', s
   );
 }
 
-// ─── Brand Logo ──────────────────────────────────────────────────────────────
+// ─── Brand Logo (legacy — use JhalakLogo.tsx for new code) ───────────────────
 
 export function StyleBridgeLogo({ size = 40, color = '#B17457', style }: { size?: number; color?: string; style?: object }) {
   return (

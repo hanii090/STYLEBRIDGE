@@ -1,4 +1,4 @@
-// app/(tabs)/_layout.tsx - Clean 3-tab layout: Try On | Saved | Profile
+// app/(tabs)/_layout.tsx - Jhalak 4-tab layout: Try On | Explore | Saved | Profile
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
@@ -72,7 +72,7 @@ function TabPill({ tab, active, onPress }: { tab: TabItem; active: boolean; onPr
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   React.useEffect(() => {
-    scale.value = withSpring(active ? 1.05 : 1, { damping: 18, stiffness: 140, mass: 0.8 });
+    scale.value = withSpring(active ? 1.08 : 1, { damping: 14, stiffness: 180, mass: 0.6 });
   }, [active]);
 
   const Icon = tab.icon;

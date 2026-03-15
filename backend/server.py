@@ -116,8 +116,9 @@ async def upload_image_to_storage(image_base64: str, path: str) -> str:
         logger.warning(f"Image upload to storage failed ({e}), using data URI")
         return f"data:image/jpeg;base64,{image_base64}"
 
-# Get Gemini API key
+# Get API keys
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+TOGETHER_API_KEY = os.environ.get('TOGETHER_API_KEY', '')
 
 # JWT / Auth config
 _JWT_SECRET_DEFAULT = 'change-me-in-production-please'
@@ -137,7 +138,7 @@ security = HTTPBearer(auto_error=False)
 limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
 
 # Create the main app
-app = FastAPI(title="Style Bridge API")
+app = FastAPI(title="Jhalak API")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore
 
@@ -154,9 +155,11 @@ logger = logging.getLogger(__name__)
 # ── Startup validation ────────────────────────────────────────────────────────
 @app.on_event('startup')
 async def _startup_checks():
-    logger.info("StyleBridge API starting up...")
+    logger.info("Jhalak API starting up...")
+    if not TOGETHER_API_KEY:
+        logger.warning('TOGETHER_API_KEY is not set — Together AI (primary) disabled.')
     if not GEMINI_API_KEY:
-        logger.warning('GEMINI_API_KEY is not set — AI features will return fallback responses.')
+        logger.warning('GEMINI_API_KEY is not set — Gemini (fallback) disabled.')
     if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
         logger.error('SUPABASE_URL / SUPABASE_SERVICE_KEY not set — database will be unavailable.')
 
@@ -695,12 +698,95 @@ def _resize_base64_image(b64: str, max_dim: int = 1024, quality: int = 80) -> st
         return b64
 
 
+async def _together_image_edit(
+    parts: list,
+    prompt: str,
+    max_retries: int = 2,
+) -> Optional[str]:
+    """Call Together AI (google/gemini-3-pro-image) for image generation; return base64 or None."""
+    if not TOGETHER_API_KEY:
+        logger.warning("TOGETHER_API_KEY not set — skipping Together AI")
+        return None
+
+    # Build message content with text + images
+    content: list = [{"type": "text", "text": prompt}]
+    for p in parts:
+        if "inline_data" in p:
+            mime = p["inline_data"].get("mime_type", "image/jpeg")
+            data = p["inline_data"]["data"]
+            content.append({
+                "type": "image_url",
+                "image_url": {"url": f"data:{mime};base64,{data}"},
+            })
+
+    payload = {
+        "model": "google/gemini-3-pro-image",
+        "messages": [{"role": "user", "content": content}],
+        "max_tokens": 4096,
+    }
+    headers = {
+        "Authorization": f"Bearer {TOGETHER_API_KEY}",
+        "Content-Type": "application/json",
+    }
+
+    for attempt in range(max_retries + 1):
+        try:
+            async with httpx.AsyncClient(timeout=180) as c:
+                r = await c.post(
+                    "https://api.together.xyz/v1/chat/completions",
+                    json=payload,
+                    headers=headers,
+                )
+                if r.status_code == 429:
+                    logger.warning(f"Together AI rate limited, attempt {attempt + 1}")
+                    await asyncio.sleep(3 * (attempt + 1))
+                    continue
+                r.raise_for_status()
+                resp = r.json()
+                choices = resp.get("choices", [])
+                if not choices:
+                    logger.warning("Together AI: no choices in response")
+                    continue
+                msg = choices[0].get("message", {})
+                # Check for inline image data in content
+                msg_content = msg.get("content", "")
+                if isinstance(msg_content, list):
+                    for block in msg_content:
+                        if isinstance(block, dict):
+                            if block.get("type") == "image_url":
+                                url_data = block.get("image_url", {}).get("url", "")
+                                if url_data.startswith("data:"):
+                                    return url_data.split(",", 1)[1] if "," in url_data else None
+                            elif "image" in block.get("type", ""):
+                                b64 = block.get("data") or block.get("image", {}).get("data")
+                                if b64:
+                                    return b64
+                # If content is a URL to a generated image
+                if isinstance(msg_content, str) and msg_content.startswith("http"):
+                    try:
+                        async with httpx.AsyncClient(timeout=30) as dl:
+                            img_r = await dl.get(msg_content)
+                            img_r.raise_for_status()
+                            return base64.b64encode(img_r.content).decode("utf-8")
+                    except Exception as dl_e:
+                        logger.warning(f"Together AI: could not download image: {dl_e}")
+                logger.warning(f"Together AI: no image found in response")
+        except httpx.TimeoutException:
+            logger.warning(f"Together AI timeout attempt {attempt + 1}/{max_retries + 1}")
+        except Exception as e:
+            logger.warning(f"Together AI attempt {attempt + 1}/{max_retries + 1} error: {e}")
+        if attempt < max_retries:
+            await asyncio.sleep(2 * (attempt + 1))
+    logger.warning("All Together AI attempts failed")
+    return None
+
+
 async def _gemini_image_edit(
     parts: list,
     prompt: str,
     max_retries: int = 3,
 ) -> Optional[str]:
-    """Call Gemini 2.0 Flash image-generation model; return base64 PNG or None."""
+    """Call Gemini image-generation model (fallback); return base64 PNG or None."""
     if not GEMINI_API_KEY:
         logger.error("GEMINI_API_KEY not set — cannot generate image")
         return None
@@ -738,8 +824,23 @@ async def _gemini_image_edit(
     return None
 
 
+async def _generate_image_with_fallback(parts: list, prompt: str) -> Optional[str]:
+    """Try Together AI first (primary), then Gemini (fallback) for image generation."""
+    # Primary: Together AI
+    result = await _together_image_edit(parts, prompt)
+    if result:
+        logger.info("Image generated via Together AI (primary)")
+        return result
+    # Fallback: Gemini
+    logger.info("Together AI failed, falling back to Gemini")
+    result = await _gemini_image_edit(parts, prompt)
+    if result:
+        logger.info("Image generated via Gemini (fallback)")
+    return result
+
+
 async def generate_tryon_image(user_photo_base64: str, outfit_description: str) -> tuple:
-    """Generate virtual try-on using Gemini 2.0 Flash image generation."""
+    """Generate virtual try-on using Together AI (primary) + Gemini (fallback)."""
     try:
         prompt = (
             f"Show this exact person wearing the following outfit: {outfit_description}. "
@@ -749,7 +850,7 @@ async def generate_tryon_image(user_photo_base64: str, outfit_description: str) 
             "The result must look photorealistic and natural."
         )
         parts = [{"inline_data": {"mime_type": "image/jpeg", "data": user_photo_base64}}]
-        generated = await _gemini_image_edit(parts, prompt)
+        generated = await _generate_image_with_fallback(parts, prompt)
         assessment = "This outfit complements you beautifully! The fit and colour work perfectly with your features."
         return generated, assessment
     except Exception as e:
@@ -761,7 +862,7 @@ async def generate_tryon_from_outfit_image(
     user_photo_base64: str,
     outfit_image_base64: str,
 ) -> tuple:
-    """Generate virtual try-on from a reference outfit image using Gemini 2.0."""
+    """Generate virtual try-on from a reference outfit image using Together AI (primary) + Gemini (fallback)."""
     try:
         # Resize images to reduce payload and improve API reliability
         user_b64 = await asyncio.to_thread(_resize_base64_image, user_photo_base64, 768, 85)
@@ -787,7 +888,7 @@ async def generate_tryon_from_outfit_image(
             {"inline_data": {"mime_type": "image/jpeg", "data": user_b64}},
             {"inline_data": {"mime_type": "image/jpeg", "data": outfit_b64}},
         ]
-        generated = await _gemini_image_edit(parts, prompt)
+        generated = await _generate_image_with_fallback(parts, prompt)
         if generated:
             assessment = "Here's how you'd look in that outfit! Your features are preserved perfectly."
         else:
@@ -801,7 +902,7 @@ async def generate_tryon_from_outfit_image(
 
 @api_router.get("/")
 async def root():
-    return {"message": "Style Bridge API", "version": "1.0.0"}
+    return {"message": "Jhalak API", "version": "1.0.0"}
 
 @api_router.get("/health")
 async def health_check():
@@ -813,10 +914,12 @@ async def health_check():
     except Exception:
         pass
     gemini_ok = bool(GEMINI_API_KEY and len(GEMINI_API_KEY) > 10)
+    together_ok = bool(TOGETHER_API_KEY and len(TOGETHER_API_KEY) > 10)
     return {
         "status": "healthy" if db_ok else "degraded",
         "timestamp": datetime.utcnow().isoformat(),
         "db": "supabase_connected" if db_ok else "unavailable",
+        "together_key": "configured" if together_ok else "missing",
         "gemini_key": "configured" if gemini_ok else "missing",
     }
 

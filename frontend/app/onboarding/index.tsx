@@ -12,7 +12,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { typography, fonts } from '../../theme/typography';
+import * as Haptics from 'expo-haptics';
 
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&q=80';
@@ -80,9 +81,9 @@ export default function WelcomeScreen() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
-          <Text style={styles.logoLetters}>SB</Text>
+          <Text style={styles.logoLetters}>J</Text>
         </LinearGradient>
-        <Text style={styles.brandLabel}>STYLEBRIDGE</Text>
+        <Text style={styles.brandLabel}>JHALAK</Text>
       </Animated.View>
 
       {/* Bottom content area */}
@@ -108,7 +109,7 @@ export default function WelcomeScreen() {
         <Animated.View style={[styles.btnWrap, btnStyle]}>
           <Pressable
             style={styles.ctaBtn}
-            onPress={() => router.push('/onboarding/slides')}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); router.push('/onboarding/slides'); }}
           >
             <LinearGradient
               colors={[colors.accent.gradient1, colors.accent.gradient2]}
@@ -161,17 +162,16 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   logoLetters: {
-    fontSize: 16,
-    fontFamily: 'DMSans_700Bold',
+    fontSize: 18,
+    fontFamily: fonts.logo.regular,
     color: colors.text.inverse,
     letterSpacing: 0.5,
   },
   brandLabel: {
-    ...typography.labelSmall,
-    fontSize: 11,
-    letterSpacing: 4,
-    color: 'rgba(255,255,255,0.65)',
-    textTransform: 'uppercase',
+    fontFamily: fonts.logo.regular,
+    fontSize: 18,
+    letterSpacing: 1.5,
+    color: 'rgba(255,255,255,0.75)',
   },
   bottomContent: {
     position: 'absolute',

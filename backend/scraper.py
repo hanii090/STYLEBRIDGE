@@ -1,5 +1,5 @@
 """
-scraper.py — Shopify product catalogue scraper for StyleBridge.
+scraper.py — Shopify product catalogue scraper for Jhalak.
 
 Fetches /products.json feeds from Pakistani fashion brands, enriches with
 colour + occasion tags, and upserts into Supabase (PostgreSQL).
@@ -290,6 +290,22 @@ OCCASION_KEYWORDS: List[tuple] = [
     (["night", "date", "evening", "dinner"], "date_night"),
 ]
 
+# Gender inference keywords
+GENDER_KEYWORDS_SCRAPER: Dict[str, List[str]] = {
+    "Women": ["women", "woman", "ladies", "female", "girl", "girls", "kurti", "dupatta", "lehenga", "saree", "shalwar kameez", "lawn suit", "anarkali"],
+    "Men": ["men", "man", "male", "boy", "boys", "gents", "kurta pajama", "sherwani", "waistcoat"],
+    "Kids": ["kids", "child", "children", "toddler", "baby", "junior", "infant"],
+}
+
+
+def infer_gender(title: str, tags: List[str], product_type: str) -> str:
+    """Infer gender from product title, tags, and type."""
+    text = (title + " " + " ".join(tags) + " " + product_type).lower()
+    for gender, keywords in GENDER_KEYWORDS_SCRAPER.items():
+        if any(kw in text for kw in keywords):
+            return gender
+    return "Women"  # default for most Pakistani fashion brands
+
 # Colour name → hex mapping for common Pakistani fashion colours
 COLOUR_MAP: Dict[str, str] = {
     "white": "#FFFFFF",
@@ -452,6 +468,8 @@ def shopify_product_to_doc(
 
     shop_url = f"{brand['shop_base']}/products/{handle}"
 
+    gender = infer_gender(title, tags, product_type)
+
     return {
         "id": product_id,
         "shopify_id": str(raw.get("id", "")),
@@ -462,6 +480,7 @@ def shopify_product_to_doc(
         "category": category,
         "subcategory": product_type or category,
         "tags": tags,
+        "gender": gender,
         "color_hex": colour_hex,
         "color_name": next(
             (name for name, hex_val in COLOUR_MAP.items() if hex_val == colour_hex),
@@ -678,7 +697,7 @@ async def run_scraper(sb, brand_ids: Optional[List[str]] = None) -> Dict:
 
     async with httpx.AsyncClient(
         headers={
-            "User-Agent": "Mozilla/5.0 (compatible; StyleBridge/1.0; +https://stylebridge.app)",
+            "User-Agent": "Mozilla/5.0 (compatible; Jhalak/1.0; +https://jhalak.app)",
             "Accept": "application/json",
         },
         follow_redirects=True,

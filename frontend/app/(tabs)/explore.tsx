@@ -1,4 +1,4 @@
-// app/(tabs)/explore.tsx - Explore grid with real API data
+// app/(tabs)/explore.tsx - Jhalak Explore grid with gender-filtered API data
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -81,10 +81,13 @@ export default function ExploreScreen() {
     } as any);
   };
 
+  const { selectedGender } = useStore();
+
   const fetchData = useCallback(async () => {
     try {
+      const storeGender = selectedGender && selectedGender !== 'All' ? selectedGender : undefined;
       const quiz = getOnboardingQuiz();
-      const gender = quiz?.gender && quiz.gender !== 'All' ? quiz.gender : undefined;
+      const gender = storeGender || (quiz?.gender && quiz.gender !== 'All' ? quiz.gender : undefined);
 
       const [translationsRes, productsRes] = await Promise.allSettled([
         getExploreTranslations(),

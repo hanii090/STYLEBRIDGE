@@ -1,4 +1,4 @@
-// app/_layout.tsx - Root layout with auth guard + custom fonts
+// app/_layout.tsx - Jhalak root layout with auth guard + custom fonts
 import React, { useEffect, useCallback, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -69,6 +69,7 @@ export default function RootLayout() {
     DMSans_500Medium,
     DMSans_600SemiBold,
     DMSans_700Bold,
+    'Meghan-Regular': require('../assets/fonts/Meghan-Regular.ttf'),
   });
 
   useEffect(() => {

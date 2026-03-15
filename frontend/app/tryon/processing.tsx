@@ -1,4 +1,4 @@
-// app/tryon/processing.tsx — Fullscreen AI try-on loading screen
+// app/tryon/processing.tsx — Fullscreen AI try-on loading screen with multi-ring pulse
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import Animated, {
@@ -7,11 +7,16 @@ import Animated, {
   withRepeat,
   withTiming,
   withSequence,
+  withDelay,
   Easing,
   FadeIn,
+  FadeInUp,
+  FadeOutDown,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { Sparkle } from '../../icons';
 import { useStore } from '../../store/useStore';
 import { generateTryOnFromImage } from '../../services/api';
 import { colors } from '../../theme/colors';
@@ -127,7 +132,7 @@ export default function ProcessingScreen() {
         <View style={styles.ringWrapper}>
           <Animated.View style={[styles.ring, ringStyle]} />
           <View style={styles.innerCircle}>
-            <Text style={styles.sparkle}>✨</Text>
+            <Sparkle size={36} color={colors.accent.primary} weight="fill" />
           </View>
         </View>
 

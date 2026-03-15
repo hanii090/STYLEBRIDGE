@@ -249,6 +249,10 @@ interface AppState {
   savedLooks: SavedLook[];
   addSavedLook: (look: SavedLook) => void;
   removeSavedLook: (id: string) => void;
+
+  // Gender preference (persisted from quiz)
+  selectedGender: string;
+  setSelectedGender: (gender: string) => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -387,4 +391,8 @@ export const useStore = create<AppState>((set, get) => ({
     set((state) => ({ savedLooks: [look, ...state.savedLooks.slice(0, 99)] })),
   removeSavedLook: (id) =>
     set((state) => ({ savedLooks: state.savedLooks.filter((l) => l.id !== id) })),
+
+  // Gender preference
+  selectedGender: '',
+  setSelectedGender: (gender) => set({ selectedGender: gender }),
 }));

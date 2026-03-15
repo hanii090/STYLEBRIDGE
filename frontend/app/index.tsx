@@ -1,4 +1,4 @@
-// app/index.tsx - Splash screen with MMKV-based routing
+// app/index.tsx - Splash screen with Jhalak branding + Meghan font
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, {
@@ -6,11 +6,15 @@ import Animated, {
   useSharedValue,
   withTiming,
   withDelay,
+  withSpring,
+  withSequence,
   Easing,
 } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { colors } from '../theme/colors';
-import { typography } from '../theme/typography';
+import { typography, fonts } from '../theme/typography';
 import { getHasSeenOnboarding, getAuthToken } from '../services/storage';
 import { getMe } from '../services/api';
 import { useStore } from '../store/useStore';
@@ -19,25 +23,39 @@ export default function SplashScreen() {
   const router = useRouter();
   const { setCurrentUser } = useStore();
 
-  const logoScale = useSharedValue(0.9);
+  const logoScale = useSharedValue(0.8);
   const logoOpacity = useSharedValue(0);
+  const glowOpacity = useSharedValue(0);
   const textOpacity = useSharedValue(0);
+  const textTranslateY = useSharedValue(12);
 
   const logoAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: logoScale.value }],
     opacity: logoOpacity.value,
   }));
 
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: glowOpacity.value,
+  }));
+
   const textAnimatedStyle = useAnimatedStyle(() => ({
     opacity: textOpacity.value,
+    transform: [{ translateY: textTranslateY.value }],
   }));
 
   useEffect(() => {
-    logoScale.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.cubic) });
-    logoOpacity.value = withTiming(1, { duration: 800 });
+    // Staggered spring entrance
+    logoOpacity.value = withTiming(1, { duration: 600 });
+    logoScale.value = withSequence(
+      withSpring(1.05, { damping: 12, stiffness: 120 }),
+      withSpring(1, { damping: 14, stiffness: 100 })
+    );
+    glowOpacity.value = withDelay(400, withTiming(0.6, { duration: 800 }));
     textOpacity.value = withDelay(500, withTiming(1, { duration: 600 }));
+    textTranslateY.value = withDelay(500, withSpring(0, { damping: 16, stiffness: 120 }));
 
     const decide = async () => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const hasSeenOnboarding = getHasSeenOnboarding();
       const token = getAuthToken();
 
@@ -62,22 +80,30 @@ export default function SplashScreen() {
       router.replace('/auth/login' as any);
     };
 
-    const timer = setTimeout(decide, 1800);
+    const timer = setTimeout(decide, 2000);
     return () => clearTimeout(timer);
   }, []);
 
   return (
     <View style={styles.container}>
-      {/* Logo */}
+      {/* Glow behind logo */}
+      <Animated.View style={[styles.glow, glowStyle]} />
+
+      {/* Logo mark */}
       <Animated.View style={[styles.logoContainer, logoAnimatedStyle]}>
-        <View style={styles.logoInner}>
-          <Text style={styles.logoText}>SB</Text>
-        </View>
+        <LinearGradient
+          colors={[colors.accent.gradient1, colors.accent.gradient2]}
+          style={styles.logoInner}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+        >
+          <Text style={styles.logoText}>J</Text>
+        </LinearGradient>
       </Animated.View>
       
-      {/* Brand name */}
-      <Animated.View style={textAnimatedStyle}>
-        <Text style={styles.brandName}>STYLE BRIDGE</Text>
+      {/* Brand name in Meghan font */}
+      <Animated.View style={[styles.textContainer, textAnimatedStyle]}>
+        <Text style={styles.brandName}>Jhalak</Text>
         <Text style={styles.tagline}>AI-powered virtual try-on</Text>
       </Animated.View>
     </View>
@@ -91,27 +117,42 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  glow: {
+    position: 'absolute',
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: colors.accent.primary,
+    opacity: 0.08,
+  },
   logoContainer: {
-    marginBottom: 24,
+    marginBottom: 20,
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    elevation: 12,
   },
   logoInner: {
     width: 90,
     height: 90,
-    borderRadius: 24,
-    backgroundColor: colors.accent.primary,
+    borderRadius: 26,
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoText: {
-    ...typography.displayLarge,
-    fontSize: 36,
+    fontFamily: fonts.logo.regular,
+    fontSize: 42,
     color: colors.text.inverse,
-    fontFamily: 'DMSans_700Bold',
+  },
+  textContainer: {
+    alignItems: 'center',
   },
   brandName: {
-    ...typography.labelMedium,
-    color: colors.text.secondary,
-    letterSpacing: 4,
+    fontFamily: fonts.logo.regular,
+    fontSize: 34,
+    color: colors.accent.primary,
+    letterSpacing: 1,
     textAlign: 'center',
   },
   tagline: {
