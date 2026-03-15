@@ -102,9 +102,8 @@ export async function pickFromGallery(): Promise<ImagePickResult | ImagePickErro
   }
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: 'images',
-    allowsEditing: true,
-    aspect: [3, 4],
-    quality: 1,
+    allowsEditing: false,
+    quality: 0.85,
   });
 
   if (result.canceled) {
@@ -130,9 +129,8 @@ export async function pickFromCamera(): Promise<ImagePickResult | ImagePickError
   }
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: 'images',
-    allowsEditing: true,
-    aspect: [3, 4],
-    quality: 1,
+    allowsEditing: false,
+    quality: 0.85,
   });
 
   if (result.canceled) {

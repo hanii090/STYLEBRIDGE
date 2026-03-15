@@ -8,7 +8,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { House, Heart, User } from '../../icons';
+import { House, Heart, User, Compass } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -27,9 +27,10 @@ type TabItem = {
 };
 
 const TABS: TabItem[] = [
-  { name: 'index',    label: 'Try On',  icon: House,  path: '/' },
-  { name: 'wardrobe', label: 'Saved',   icon: Heart,  path: '/wardrobe' },
-  { name: 'profile',  label: 'Profile', icon: User,   path: '/profile' },
+  { name: 'index',    label: 'Try On',   icon: House,    path: '/' },
+  { name: 'explore',  label: 'Explore',  icon: Compass,  path: '/explore' },
+  { name: 'wardrobe', label: 'Saved',    icon: Heart,    path: '/wardrobe' },
+  { name: 'profile',  label: 'Profile',  icon: User,     path: '/profile' },
 ];
 
 // ── Custom tab bar ──────────────────────────────────────────────────────────
@@ -98,10 +99,10 @@ export default function TabLayout() {
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index"    options={{ title: 'Try On' }} />
+      <Tabs.Screen name="explore"  options={{ title: 'Explore' }} />
       <Tabs.Screen name="wardrobe" options={{ title: 'Saved' }} />
       <Tabs.Screen name="profile"  options={{ title: 'Profile' }} />
       {/* Hidden screens — keep files but exclude from tab bar */}
-      <Tabs.Screen name="explore"  options={{ href: null }} />
       <Tabs.Screen name="upload"   options={{ href: null }} />
     </Tabs>
   );

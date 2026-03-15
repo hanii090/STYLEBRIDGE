@@ -76,15 +76,18 @@ export default function ProcessingScreen() {
     let cancelled = false;
     const controller = new AbortController();
 
-    const TIMEOUT_MS = 100_000;
+    const TIMEOUT_MS = 180_000;
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
       Alert.alert(
         'Taking too long',
-        'The AI is still processing. Please try again with a clearer photo.',
-        [{ text: 'OK', onPress: () => router.replace('/') }]
+        'The AI is still processing. This can happen with complex outfits. Please try again with clearer photos.',
+        [
+          { text: 'Try Again', onPress: () => router.replace('/') },
+          { text: 'Wait', style: 'cancel' },
+        ]
       );
     }, TIMEOUT_MS);
 
@@ -100,9 +103,10 @@ export default function ProcessingScreen() {
         setPendingTryOn(null);
         router.replace('/tryon/result');
       })
-      .catch(() => {
+      .catch((err) => {
         if (timedOut || cancelled) return;
         clearTimeout(timer);
+        console.warn('Try-on generation failed:', err?.message || err);
         setTryOnResult(null);
         setTryOnAssessment(null);
         setPendingTryOn(null);
@@ -134,7 +138,7 @@ export default function ProcessingScreen() {
       </Animated.View>
 
       <Text style={[styles.hint, { paddingBottom: insets.bottom + 20 }]}>
-        This usually takes 10–30 seconds
+        This usually takes 15–45 seconds
       </Text>
     </View>
   );

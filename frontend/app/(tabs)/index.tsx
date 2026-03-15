@@ -7,6 +7,7 @@ import {
   Pressable,
   Image,
   Alert,
+  ScrollView,
 } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +15,7 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { Camera, GalleryIcon, Check } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -22,15 +24,35 @@ import { useStore } from '../../store/useStore';
 import { usePurchases } from '../../hooks/usePurchases';
 import { requestMediaLibraryPermission, requestCameraPermission } from '../../services/imageUtils';
 
-async function pickBase64(useCamera: boolean): Promise<string | null> {
+async function pickBase64(useCamera: boolean, allowCrop = true): Promise<string | null> {
   const ok = useCamera
     ? await requestCameraPermission()
     : await requestMediaLibraryPermission();
   if (!ok) return null;
+  const opts: ImagePicker.ImagePickerOptions = {
+    mediaTypes: 'images',
+    allowsEditing: allowCrop,
+    quality: 0.7,
+    base64: true,
+    ...(allowCrop ? { aspect: [3, 4] as [number, number] } : {}),
+  };
   const result = useCamera
-    ? await ImagePicker.launchCameraAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.85, base64: true })
-    : await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [3, 4], quality: 0.85, base64: true });
-  return (!result.canceled && result.assets[0].base64) ? result.assets[0].base64 : null;
+    ? await ImagePicker.launchCameraAsync(opts)
+    : await ImagePicker.launchImageLibraryAsync(opts);
+  if (result.canceled || !result.assets[0].base64) return null;
+  // Compress large images to avoid API payload issues
+  const b64 = result.assets[0].base64;
+  if (b64.length > 2 * 1024 * 1024) {
+    try {
+      const compressed = await ImageManipulator.manipulateAsync(
+        result.assets[0].uri,
+        [{ resize: { width: 1024 } }],
+        { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+      return compressed.base64 ?? b64;
+    } catch { return b64; }
+  }
+  return b64;
 }
 
 export default function HomeScreen() {
@@ -50,7 +72,7 @@ export default function HomeScreen() {
 
   const pickScreenshot = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const b64 = await pickBase64(useCamera);
+    const b64 = await pickBase64(useCamera, false);
     if (b64) setScreenshotB64(b64);
   };
 
@@ -76,8 +98,15 @@ export default function HomeScreen() {
 
   const freeRemaining = isPro ? null : Math.max(0, 1 - dailyUsed);
 
+  const TAB_BAR_HEIGHT = 72;
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <ScrollView
+      style={[styles.container, { paddingTop: insets.top }]}
+      contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 24 }]}
+      showsVerticalScrollIndicator={false}
+      bounces={false}
+    >
       {/* Header */}
       <Animated.View
         entering={entering}
@@ -130,7 +159,7 @@ export default function HomeScreen() {
       {/* CTA */}
       <Animated.View
         entering={enteringUp}
-        style={[styles.ctaContainer, { paddingBottom: insets.bottom + 16 }]}
+        style={styles.ctaContainer}
       >
         <Pressable
           style={[styles.ctaBtn, !canGenerate && styles.ctaBtnDisabled]}
@@ -159,7 +188,7 @@ export default function HomeScreen() {
           </Text>
         )}
       </Animated.View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -210,7 +239,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.primary,
+  },
+  scrollContent: {
     paddingHorizontal: 20,
+    flexGrow: 1,
   },
   header: {
     flexDirection: 'row',
@@ -254,7 +286,6 @@ const styles = StyleSheet.create({
   zonesRow: {
     flexDirection: 'row',
     gap: 14,
-    flex: 1,
     marginBottom: 20,
   },
   zoneWrapper: {
@@ -266,8 +297,7 @@ const styles = StyleSheet.create({
     color: colors.text.primary,
   },
   zoneCard: {
-    flex: 1,
-    maxHeight: 260,
+    height: 240,
     borderRadius: radius.xl,
     backgroundColor: colors.card.bg,
     borderWidth: 2,

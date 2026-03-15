@@ -20,6 +20,8 @@ import json
 import re
 import math
 import httpx
+from io import BytesIO
+from PIL import Image as PILImage
 import secrets
 import string
 from passlib.context import CryptContext
@@ -674,13 +676,33 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
             createdAt=datetime.utcnow().isoformat(),
         )
 
+def _resize_base64_image(b64: str, max_dim: int = 1024, quality: int = 80) -> str:
+    """Resize a base64 JPEG/PNG to max_dim on longest side, return base64 JPEG."""
+    try:
+        img_bytes = base64.b64decode(b64)
+        img = PILImage.open(BytesIO(img_bytes))
+        if img.mode == 'RGBA':
+            img = img.convert('RGB')
+        w, h = img.size
+        if max(w, h) > max_dim:
+            ratio = max_dim / max(w, h)
+            img = img.resize((int(w * ratio), int(h * ratio)), PILImage.LANCZOS)
+        buf = BytesIO()
+        img.save(buf, format='JPEG', quality=quality)
+        return base64.b64encode(buf.getvalue()).decode('utf-8')
+    except Exception as e:
+        logger.warning(f"Image resize failed: {e}, using original")
+        return b64
+
+
 async def _gemini_image_edit(
     parts: list,
     prompt: str,
-    max_retries: int = 2,
+    max_retries: int = 3,
 ) -> Optional[str]:
     """Call Gemini 2.0 Flash image-generation model; return base64 PNG or None."""
     if not GEMINI_API_KEY:
+        logger.error("GEMINI_API_KEY not set — cannot generate image")
         return None
     model = "gemini-2.0-flash-exp-image-generation"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
@@ -690,16 +712,29 @@ async def _gemini_image_edit(
     }
     for attempt in range(max_retries + 1):
         try:
-            async with httpx.AsyncClient(timeout=120) as c:
+            async with httpx.AsyncClient(timeout=180) as c:
                 r = await c.post(url, json=payload)
+                if r.status_code == 429:
+                    logger.warning(f"Gemini rate limited, attempt {attempt + 1}")
+                    await asyncio.sleep(3 * (attempt + 1))
+                    continue
                 r.raise_for_status()
-                for part in r.json().get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                resp_json = r.json()
+                candidates = resp_json.get("candidates", [])
+                if not candidates:
+                    logger.warning(f"No candidates in Gemini response: {resp_json.get('error', 'unknown')}")
+                    continue
+                for part in candidates[0].get("content", {}).get("parts", []):
                     if "inline_data" in part:
                         return part["inline_data"]["data"]
+                logger.warning(f"No image in Gemini response parts")
+        except httpx.TimeoutException:
+            logger.warning(f"Gemini image gen timeout on attempt {attempt + 1}/{max_retries + 1}")
         except Exception as e:
             logger.warning(f"Gemini image gen attempt {attempt + 1}/{max_retries + 1} error: {e}")
-            if attempt < max_retries:
-                await asyncio.sleep(1.5 * (attempt + 1))
+        if attempt < max_retries:
+            await asyncio.sleep(2 * (attempt + 1))
+    logger.error("All Gemini image generation attempts failed")
     return None
 
 
@@ -728,23 +763,39 @@ async def generate_tryon_from_outfit_image(
 ) -> tuple:
     """Generate virtual try-on from a reference outfit image using Gemini 2.0."""
     try:
+        # Resize images to reduce payload and improve API reliability
+        user_b64 = await asyncio.to_thread(_resize_base64_image, user_photo_base64, 768, 85)
+        outfit_b64 = await asyncio.to_thread(_resize_base64_image, outfit_image_base64, 768, 85)
+        logger.info(f"Try-on images resized: user={len(user_b64)//1024}KB, outfit={len(outfit_b64)//1024}KB")
+
         prompt = (
-            "The first image is the person and the second image shows an outfit. "
-            "Generate a photorealistic image of the person from the first image wearing "
-            "the exact outfit shown in the second image. "
-            "IMPORTANT: Keep the person's face, hair, skin tone, body shape, and ALL physical features "
-            "completely identical to the first photo. Only change the clothing."
+            "You are a virtual fashion try-on AI. You are given two images:\n"
+            "IMAGE 1: A photo of a person (the model).\n"
+            "IMAGE 2: A photo of an outfit or clothing item.\n\n"
+            "YOUR TASK: Generate a single photorealistic image showing the person from IMAGE 1 "
+            "wearing the exact outfit/clothing from IMAGE 2.\n\n"
+            "CRITICAL RULES:\n"
+            "1. The person's face, hair, skin tone, body shape, and ALL physical features must remain "
+            "COMPLETELY IDENTICAL to IMAGE 1.\n"
+            "2. Only replace the clothing with what is shown in IMAGE 2.\n"
+            "3. Match the exact colors, patterns, and style of the outfit from IMAGE 2.\n"
+            "4. The result must look natural and photorealistic — like a real photo.\n"
+            "5. Maintain proper lighting, shadows, and proportions.\n"
+            "6. Output a single high-quality image."
         )
         parts = [
-            {"inline_data": {"mime_type": "image/jpeg", "data": user_photo_base64}},
-            {"inline_data": {"mime_type": "image/jpeg", "data": outfit_image_base64}},
+            {"inline_data": {"mime_type": "image/jpeg", "data": user_b64}},
+            {"inline_data": {"mime_type": "image/jpeg", "data": outfit_b64}},
         ]
         generated = await _gemini_image_edit(parts, prompt)
-        assessment = "Here's how you'd look in that outfit! Your features are preserved perfectly."
+        if generated:
+            assessment = "Here's how you'd look in that outfit! Your features are preserved perfectly."
+        else:
+            assessment = "We couldn't generate the try-on image this time. Please try again with clearer photos."
         return generated, assessment
     except Exception as e:
         logger.error(f"Outfit-image try-on error: {str(e)}")
-        return None, "Try-on complete! The outfit would look fantastic on you."
+        return None, "Try-on generation encountered an error. Please try again."
 
 # ==================== API Routes ====================
 
