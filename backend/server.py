@@ -479,42 +479,38 @@ async def get_three_tier_matches(
     occasion: str,
 ) -> Dict[str, Any]:
     """Return dict with exact/closest/alternatives product matches."""
-    # Closest — best colour+category match overall
-    closest_products = await find_product_matches(garment_type, color_hex, occasion, limit=1)
-    closest = None
-    if closest_products:
-        closest = await build_product_match(
-            closest_products[0], "closest",
-            f"Best colour match for {garment_type} in your palette"
-        )
-
-    # Alternatives — one from each price tier, different from closest
-    used_ids = [closest_products[0]['id']] if closest_products else []
     cat_terms = CATEGORY_SEARCH_MAP.get(garment_type.lower(), [garment_type])
 
-    def _fetch_tier(tb, ct, ui):
+    def _fetch_tier(tb, ct):
         sb = get_supabase()
-        seen = set(ui)
         quoted_terms = ",".join(f'"{term}"' for term in ct)
         or_condition = f'category.in.({quoted_terms}),subcategory.in.({quoted_terms})'
-
         res = sb.table('products').select('*').in_('brand_id', tb).or_(or_condition).limit(100).execute()
-
-        results = []
-        for p in (res.data or []):
-            if p['id'] not in seen:
-                seen.add(p['id'])
-                results.append(p)
-        return results
+        return res.data or []
 
     async def fetch_tier_async(tb):
-        return await _sb(lambda: _fetch_tier(tb, cat_terms, used_ids))
+        return await _sb(lambda: _fetch_tier(tb, cat_terms))
 
-    tier_results = await asyncio.gather(
+    # Fetch closest + 3 tiers concurrently to avoid N+1 query latency
+    results = await asyncio.gather(
+        find_product_matches(garment_type, color_hex, occasion, limit=1),
         fetch_tier_async(TIER1_BUDGET),
         fetch_tier_async(TIER1_MID),
         fetch_tier_async(TIER1_PREM)
     )
+
+    closest_products = results[0]
+    tier_raws = results[1:]
+
+    closest = None
+    used_ids = set()
+    if closest_products:
+        best_p = closest_products[0]
+        used_ids.add(best_p['id'])
+        closest = await build_product_match(
+            best_p, "closest",
+            f"Best colour match for {garment_type} in your palette"
+        )
 
     alternatives = []
     tiers_info = [
@@ -523,13 +519,15 @@ async def get_three_tier_matches(
         (TIER1_PREM, "Premium choice")
     ]
 
-    for candidates, (tier_brands, label) in zip(tier_results, tiers_info):
-        if candidates:
+    for candidates, (tier_brands, label) in zip(tier_raws, tiers_info):
+        valid = [p for p in candidates if p['id'] not in used_ids]
+        if valid:
             # Sort by colour distance
-            scored = sorted(candidates, key=lambda p: colour_distance_hue(
+            scored = sorted(valid, key=lambda p: colour_distance_hue(
                 color_hex, p.get("color_hex") or p.get("color") or "#888"
             ))
             best = scored[0]
+            used_ids.add(best['id'])
             alternatives.append(await build_product_match(best, "alternative", label))
 
     return {
