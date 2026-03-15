@@ -4,7 +4,7 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   Pressable,
   Image,
   Alert,
@@ -74,19 +74,21 @@ export default function SavedLooksScreen() {
           </Pressable>
         </Animated.View>
       ) : (
-        <ScrollView
+        <FlatList
+          data={savedLooks}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          columnWrapperStyle={styles.row}
           contentContainerStyle={[
             styles.grid,
             { paddingBottom: insets.bottom + 100 },
           ]}
           showsVerticalScrollIndicator={false}
-        >
-          {savedLooks.map((look, index) => (
-            <Animated.View
-              key={look.id}
-              entering={FadeInDown.delay(60 + index * 40).duration(300).easing(Easing.out(Easing.cubic))}
-              style={styles.card}
-            >
+          initialNumToRender={6}
+          maxToRenderPerBatch={4}
+          windowSize={5}
+          renderItem={({ item: look }) => (
+            <View style={styles.card}>
               <Image
                 source={{ uri: `data:image/jpeg;base64,${look.imageBase64}` }}
                 style={styles.cardImage}
@@ -94,13 +96,13 @@ export default function SavedLooksScreen() {
               />
               <View style={styles.cardFooter}>
                 <Text style={styles.cardDate}>{formatDate(look.createdAt)}</Text>
-                <Pressable onPress={() => handleDelete(look)} hitSlop={8}>
+                <Pressable onPress={() => handleDelete(look)} hitSlop={14} style={styles.deleteBtn}>
                   <X size={16} color={colors.text.tertiary} />
                 </Pressable>
               </View>
-            </Animated.View>
-          ))}
-        </ScrollView>
+            </View>
+          )}
+        />
       )}
     </View>
   );
@@ -155,10 +157,14 @@ const styles = StyleSheet.create({
     color: '#FFF',
   },
   grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     paddingHorizontal: 16,
     gap: 12,
+  },
+  row: {
+    gap: 12,
+  },
+  deleteBtn: {
+    padding: 6,
   },
   card: {
     width: CARD_W,

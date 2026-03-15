@@ -39,6 +39,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Handle 401 — expired token → clear auth and let the app redirect to login
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error?.response?.status === 401) {
+      removeStoredToken();
+    }
+    return Promise.reject(error);
+  },
+);
+
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
 export interface AuthUser {
@@ -50,6 +61,8 @@ export interface AuthUser {
   member_since: string;
   color_profile?: object;
   style_profile?: object;
+  referral_code?: string;
+  referred_by?: string;
 }
 
 export interface AuthResponse {
@@ -232,6 +245,24 @@ export const sendChatMessage = async (data: {
 
 export const analyzeColorProfile = async (image_base64: string) => {
   const res = await api.post('/profile/color-analysis', { image_base64 });
+  return res.data;
+};
+
+// ── Referral System ──────────────────────────────────────────────────────────
+
+export interface ReferralCodeResponse {
+  success: boolean;
+  referral_code: string;
+  claims: number;
+}
+
+export const getReferralCode = async (): Promise<ReferralCodeResponse> => {
+  const res = await api.get('/referral/code');
+  return res.data;
+};
+
+export const claimReferralCode = async (code: string): Promise<{ success: boolean; message: string }> => {
+  const res = await api.post('/referral/claim', { code });
   return res.data;
 };
 

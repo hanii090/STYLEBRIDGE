@@ -7,8 +7,10 @@ import {
   Pressable,
   Image,
   Alert,
-  Share,
+  Platform,
 } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import Animated, { FadeIn, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -52,9 +54,11 @@ export default function TryOnResultScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSharing(true);
     try {
-      await Share.share({
-        message: 'Check out my virtual try-on from StyleBridge! ✨',
-        url: `data:image/jpeg;base64,${tryOnResult}`,
+      const file = new File(Paths.cache, `stylebridge_tryon_${Date.now()}.jpg`);
+      file.write(tryOnResult!, { encoding: 'base64' });
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'image/jpeg',
+        dialogTitle: 'Share your try-on look',
       });
     } catch {
       Alert.alert('Could not share', 'Unable to open the share sheet.');

@@ -27,7 +27,7 @@ const STEPS = [
 export default function ProcessingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { pendingTryOn, setTryOnResult, setTryOnAssessment } = useStore();
+  const { pendingTryOn, setPendingTryOn, setTryOnResult, setTryOnAssessment } = useStore();
 
   const stepIndex = useRef(0);
   const [stepText, setStepText] = React.useState(STEPS[0]);
@@ -73,10 +73,14 @@ export default function ProcessingScreen() {
       return;
     }
 
+    let cancelled = false;
+    const controller = new AbortController();
+
     const TIMEOUT_MS = 100_000;
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
+      controller.abort();
       Alert.alert(
         'Taking too long',
         'The AI is still processing. Please try again with a clearer photo.',
@@ -89,21 +93,27 @@ export default function ProcessingScreen() {
       outfit_image_base64: pendingTryOn.outfitPhoto,
     })
       .then((res) => {
-        if (timedOut) return;
+        if (timedOut || cancelled) return;
         clearTimeout(timer);
         setTryOnResult(res.generated_image_base64 ?? null);
         setTryOnAssessment(res.match_assessment ?? null);
+        setPendingTryOn(null);
         router.replace('/tryon/result');
       })
       .catch(() => {
-        if (timedOut) return;
+        if (timedOut || cancelled) return;
         clearTimeout(timer);
         setTryOnResult(null);
         setTryOnAssessment(null);
+        setPendingTryOn(null);
         router.replace('/tryon/result');
       });
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
   return (

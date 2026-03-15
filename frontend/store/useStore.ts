@@ -154,6 +154,8 @@ export interface AuthUser {
   member_since: string;
   color_profile?: object;
   style_profile?: object;
+  referral_code?: string;
+  referred_by?: string;
 }
 
 interface AppState {

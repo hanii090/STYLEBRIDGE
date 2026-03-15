@@ -21,7 +21,12 @@ CREATE TABLE IF NOT EXISTS users (
     created_at       TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+-- Referral system columns (add if not present)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code TEXT UNIQUE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by   TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_users_email         ON users(email);
+CREATE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code);
 
 -- ── Translations (analyzed outfit results) ───────────────────────────────────
 CREATE TABLE IF NOT EXISTS translations (

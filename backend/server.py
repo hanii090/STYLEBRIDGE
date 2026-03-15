@@ -118,8 +118,9 @@ async def upload_image_to_storage(image_base64: str, path: str) -> str:
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 
 # JWT / Auth config
-_JWT_SECRET_DEFAULT = 'stylebridge-super-secret-key-change-in-production'
-JWT_SECRET = os.environ.get('JWT_SECRET', _JWT_SECRET_DEFAULT)
+JWT_SECRET = os.environ.get('JWT_SECRET', '')
+if not JWT_SECRET:
+    raise RuntimeError("JWT_SECRET environment variable is required — set it in your .env file")
 JWT_ALGORITHM = 'HS256'
 JWT_EXPIRE_HOURS = 24 * 7  # 7 days
 
@@ -591,7 +592,12 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
         )
 
         # Extract JSON from response (handle markdown code blocks)
-        json_match = re.search(r'\{[\s\S]*\}', response)
+        # Use non-greedy match with balanced-brace heuristic
+        cleaned = re.sub(r'^```(?:json)?\s*', '', response.strip())
+        cleaned = re.sub(r'\s*```$', '', cleaned.strip())
+        json_match = re.search(r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}', cleaned)
+        if not json_match:
+            json_match = re.search(r'\{[\s\S]*\}', cleaned)
         if json_match:
             data = json.loads(json_match.group())
         else:
@@ -671,6 +677,7 @@ async def analyze_outfit_with_ai(image_base64: str, direction: str) -> Translati
 async def _gemini_image_edit(
     parts: list,
     prompt: str,
+    max_retries: int = 2,
 ) -> Optional[str]:
     """Call Gemini 2.0 Flash image-generation model; return base64 PNG or None."""
     if not GEMINI_API_KEY:
@@ -681,15 +688,18 @@ async def _gemini_image_edit(
         "contents": [{"role": "user", "parts": [{"text": prompt}] + parts}],
         "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
     }
-    try:
-        async with httpx.AsyncClient(timeout=120) as c:
-            r = await c.post(url, json=payload)
-            r.raise_for_status()
-            for part in r.json().get("candidates", [{}])[0].get("content", {}).get("parts", []):
-                if "inline_data" in part:
-                    return part["inline_data"]["data"]
-    except Exception as e:
-        logger.warning(f"Gemini image gen error: {e}")
+    for attempt in range(max_retries + 1):
+        try:
+            async with httpx.AsyncClient(timeout=120) as c:
+                r = await c.post(url, json=payload)
+                r.raise_for_status()
+                for part in r.json().get("candidates", [{}])[0].get("content", {}).get("parts", []):
+                    if "inline_data" in part:
+                        return part["inline_data"]["data"]
+        except Exception as e:
+            logger.warning(f"Gemini image gen attempt {attempt + 1}/{max_retries + 1} error: {e}")
+            if attempt < max_retries:
+                await asyncio.sleep(1.5 * (attempt + 1))
     return None
 
 
@@ -762,7 +772,8 @@ async def health_check():
 # ==================== Auth Routes ====================
 
 @api_router.post("/auth/register", response_model=TokenResponse)
-async def register(request: RegisterRequest):
+@limiter.limit("5/minute")
+async def register(req: Request, request: RegisterRequest):
     """Register a new user with email + password"""
     sb = get_supabase()
     existing = await _sb(lambda: sb.table('users').select('id').eq('email', request.email.lower()).limit(1).execute())
@@ -786,7 +797,8 @@ async def register(request: RegisterRequest):
 
 
 @api_router.post("/auth/login", response_model=TokenResponse)
-async def login(request: LoginRequest):
+@limiter.limit("10/minute")
+async def login(req: Request, request: LoginRequest):
     """Login with email + password, returns JWT"""
     sb = get_supabase()
     res = await _sb(lambda: sb.table('users').select('*').eq('email', request.email.lower()).limit(1).execute())
@@ -909,6 +921,8 @@ async def generate_tryon(request: Request, body: GenerateTryOnRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+MAX_BASE64_SIZE = 10 * 1024 * 1024  # 10 MB limit per image
+
 class GenerateTryOnFromImageRequest(BaseModel):
     user_photo_base64: str
     outfit_image_base64: str
@@ -916,9 +930,18 @@ class GenerateTryOnFromImageRequest(BaseModel):
 
 @api_router.post("/tryon/generate-from-image")
 @limiter.limit("5/minute")
-async def generate_tryon_from_image_endpoint(request: Request, body: GenerateTryOnFromImageRequest):
+async def generate_tryon_from_image_endpoint(
+    request: Request,
+    body: GenerateTryOnFromImageRequest,
+    current_user: Optional[Dict] = Depends(get_current_user),
+):
     """Generate virtual try-on from a reference outfit photo (e.g. social media screenshot)."""
     try:
+        # Validate payload size
+        if len(body.user_photo_base64) > MAX_BASE64_SIZE:
+            raise HTTPException(status_code=413, detail="User photo too large (max 10 MB)")
+        if len(body.outfit_image_base64) > MAX_BASE64_SIZE:
+            raise HTTPException(status_code=413, detail="Outfit photo too large (max 10 MB)")
         # Strip data URI prefix if present
         user_b64 = body.user_photo_base64
         if "," in user_b64:
@@ -1574,7 +1597,9 @@ async def get_referral_code(current_user: Dict = Depends(require_user)):
 
 
 @api_router.post("/referral/claim")
+@limiter.limit("5/minute")
 async def claim_referral(
+    request: Request,
     body: Dict[str, Any],
     current_user: Dict = Depends(require_user),
 ):

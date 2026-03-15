@@ -8,6 +8,7 @@ import {
   Pressable,
   Image,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,8 +23,7 @@ import { radius } from '../../theme/spacing';
 import { GlassCard, GlassButton, ShimmerLoader } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import type { ColorProfile } from '../../store/useStore';
-
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
+import { analyzeColorProfile } from '../../services/api';
 
 const SEASON_CONFIG = {
   Spring: { icon: '🌸', desc: 'Warm, light, and clear tones', gradient: '#FFD89B' },
@@ -62,18 +62,17 @@ export default function ColorAnalysisScreen() {
     setIsAnalyzing(true);
     setResult(null);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/profile/color-analysis`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image_base64: base64 }),
-      });
-      const data = await response.json();
+      const data = await analyzeColorProfile(base64);
       if (data.color_profile) {
         setResult(data.color_profile);
         setColorProfile(data.color_profile);
       } else throw new Error();
     } catch {
-      // Demo fallback
+      // Demo fallback — inform user this is sample data
+      Alert.alert(
+        'Using Sample Results',
+        'Could not reach the AI server. Showing example results so you can see the feature.',
+      );
       const demo: ColorProfile = {
         undertone: 'warm',
         season: 'Autumn',

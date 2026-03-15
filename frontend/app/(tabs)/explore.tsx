@@ -63,7 +63,8 @@ export default function ExploreScreen() {
       if (raw) {
         setCurrentTranslation(raw);
       }
-      router.push(`/translate/${item.id}`);
+      // Show action sheet for all items (translate route was archived)
+      setActionSheet({ item });
     }
   };
 

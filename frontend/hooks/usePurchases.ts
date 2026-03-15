@@ -29,10 +29,13 @@ export function usePurchases() {
   const canTryOn = isPro || dailyUsed < FREE_DAILY_LIMIT;
 
   const recordUsage = useCallback(async () => {
-    const next = dailyUsed + 1;
+    // Read fresh from storage to avoid stale closure race
+    const raw = await AsyncStorage.getItem(todayKey());
+    const current = raw ? parseInt(raw, 10) : 0;
+    const next = current + 1;
     setDailyUsed(next);
     await AsyncStorage.setItem(todayKey(), String(next));
-  }, [dailyUsed]);
+  }, []);
 
   return { isPro, dailyUsed, canTryOn, loading, recordUsage, refresh };
 }

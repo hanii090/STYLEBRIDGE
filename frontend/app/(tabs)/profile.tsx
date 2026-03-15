@@ -1,5 +1,5 @@
 // app/(tabs)/profile.tsx - Profile screen with warm design
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,8 @@ import {
   Switch,
   AppState,
   Share,
+  TextInput,
+  Alert,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -48,7 +50,7 @@ import { radius } from '../../theme/spacing';
 import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
-import api, { logout as apiLogout } from '../../services/api';
+import api, { logout as apiLogout, getReferralCode, claimReferralCode } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
 
 const settingsItems = [
@@ -93,17 +95,40 @@ export default function ProfileScreen() {
   const [referralClaims, setReferralClaims] = useState(0);
   const [referralCopied, setReferralCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [claimInput, setClaimInput] = useState('');
+  const [claiming, setClaiming] = useState(false);
+  const [alreadyClaimed, setAlreadyClaimed] = useState(false);
 
   useEffect(() => {
     if (currentUser) {
-      api.get('/referral/code')
-        .then((res: { data: { referral_code: string; claims: number } }) => {
-          setReferralCode(res.data.referral_code);
-          setReferralClaims(res.data.claims || 0);
+      getReferralCode()
+        .then((data) => {
+          setReferralCode(data.referral_code);
+          setReferralClaims(data.claims || 0);
         })
         .catch(() => {});
+      // Check if user already claimed a referral
+      if (currentUser.referred_by) setAlreadyClaimed(true);
     }
   }, [currentUser]);
+
+  const handleClaimCode = useCallback(async () => {
+    const code = claimInput.trim().toUpperCase();
+    if (!code || code.length < 4) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setClaiming(true);
+    try {
+      const res = await claimReferralCode(code);
+      Alert.alert('Success', res.message || 'Referral claimed!');
+      setAlreadyClaimed(true);
+      setClaimInput('');
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail || 'Could not claim this code. Please try again.';
+      Alert.alert('Referral Error', detail);
+    } finally {
+      setClaiming(false);
+    }
+  }, [claimInput]);
 
   const handleCopyCode = useCallback(() => {
     if (!referralCode) return;
@@ -188,13 +213,16 @@ export default function ProfileScreen() {
     : new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
   const { savedLooks } = useStore();
-  const stats = [
+  const stats = useMemo(() => [
     { label: 'Try-Ons', value: savedLooks.length || 0 },
     { label: 'Saved', value: savedTranslations.length || 0 },
     { label: 'Wardrobe', value: wardrobeItems.length || 0 },
-  ];
+  ], [savedLooks.length, savedTranslations.length, wardrobeItems.length]);
 
-  const displaySaved = savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3);
+  const displaySaved = useMemo(
+    () => savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3),
+    [savedTranslations],
+  );
 
   return (
     <View style={styles.container}>
@@ -259,6 +287,32 @@ export default function ProfileScreen() {
             <Pressable style={styles.referralShareBtn} onPress={handleShareCode}>
               <Text style={styles.referralShareText}>Share via WhatsApp / iMessage</Text>
             </Pressable>
+            {!alreadyClaimed && (
+              <View style={styles.claimSection}>
+                <Text style={styles.claimLabel}>Have a friend's code?</Text>
+                <View style={styles.claimRow}>
+                  <TextInput
+                    style={styles.claimInput}
+                    value={claimInput}
+                    onChangeText={setClaimInput}
+                    placeholder="Enter code"
+                    placeholderTextColor={colors.text.tertiary}
+                    autoCapitalize="characters"
+                    maxLength={8}
+                  />
+                  <Pressable
+                    style={[styles.claimBtn, (!claimInput.trim() || claiming) && styles.claimBtnDisabled]}
+                    onPress={handleClaimCode}
+                    disabled={!claimInput.trim() || claiming}
+                  >
+                    <Text style={styles.claimBtnText}>{claiming ? 'Claiming...' : 'Claim'}</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+            {alreadyClaimed && (
+              <Text style={styles.claimDone}>You've already used a referral code</Text>
+            )}
           </Animated.View>
         )}
 
@@ -792,5 +846,49 @@ const styles = StyleSheet.create({
   referralShareText: {
     ...typography.labelMedium,
     color: colors.text.secondary,
+  },
+  claimSection: {
+    marginTop: 4,
+    gap: 6,
+  },
+  claimLabel: {
+    ...typography.labelSmall,
+    color: colors.text.tertiary,
+  },
+  claimRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  claimInput: {
+    flex: 1,
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    ...typography.bodyMedium,
+    color: colors.text.primary,
+    letterSpacing: 2,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+  },
+  claimBtn: {
+    backgroundColor: colors.accent.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  claimBtnDisabled: {
+    opacity: 0.4,
+  },
+  claimBtnText: {
+    ...typography.labelMedium,
+    color: '#FFF',
+  },
+  claimDone: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+    fontStyle: 'italic',
+    marginTop: 4,
   },
 });

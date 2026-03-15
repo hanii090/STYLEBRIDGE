@@ -21,8 +21,7 @@ import { OutfitScoreRing } from '../../components/outfits/OutfitScoreRing';
 import { ProductCard } from '../../components/translate/ProductCard';
 import { useStore } from '../../store/useStore';
 import type { GeneratedOutfit } from '../../store/useStore';
-
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
+import { generateOutfit } from '../../services/api';
 
 const OCCASIONS = ['Casual', 'Work', 'Festive', 'Wedding', 'Date Night', 'Travel'];
 const MOODS = ['Classic', 'Trendy', 'Minimal', 'Bold', 'Romantic', 'Edgy'];
@@ -54,26 +53,21 @@ export default function GenerateOutfitScreen() {
 
     try {
       const anchorItem = anchorId ? wardrobeItems.find((i) => i.id === anchorId) : undefined;
-      const res = await fetch(`${BACKEND_URL}/api/outfits/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          occasion: selectedOccasion,
-          mood: selectedMood,
-          anchor_item: anchorItem ? {
-            category: anchorItem.category,
-            color: anchorItem.primary_color || anchorItem.color,
-            pattern: anchorItem.pattern,
-            formality: anchorItem.formality,
-          } : undefined,
-          wardrobe_summary: wardrobeItems.slice(0, 20).map((i) => ({
-            category: i.category,
-            color: i.primary_color || i.color,
-            brand: i.brand,
-          })),
-        }),
+      const data = await generateOutfit({
+        occasion: selectedOccasion,
+        mood: selectedMood,
+        anchor_item: anchorItem ? {
+          category: anchorItem.category,
+          color: anchorItem.primary_color || anchorItem.color,
+          pattern: anchorItem.pattern,
+          formality: anchorItem.formality,
+        } : undefined,
+        wardrobe_summary: wardrobeItems.slice(0, 20).map((i) => ({
+          category: i.category,
+          color: i.primary_color || i.color,
+          brand: i.brand,
+        })),
       });
-      const data = await res.json();
       if (data.outfit) {
         setOutfit(data.outfit);
         addGeneratedOutfit(data.outfit);
