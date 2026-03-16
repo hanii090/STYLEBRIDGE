@@ -911,6 +911,30 @@ export const RupeeIcon = ({ size = 24, color = '#4A4947', weight = 'regular', st
   );
 };
 
+export const LightbulbIcon = ({ size = 24, color = '#4A4947', weight = 'regular', style }: IconProps) => {
+  const sw = getStrokeWidth(weight);
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+      <Path d="M9 21h6M12 3a6 6 0 00-4 10.5V17h8v-3.5A6 6 0 0012 3z"
+        stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round"
+        fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
+      <Path d="M10 17v2a2 2 0 004 0v-2" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
+export const SelfieIcon = ({ size = 24, color = '#4A4947', weight = 'regular', style }: IconProps) => {
+  const sw = getStrokeWidth(weight);
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+      <Rect x="5" y="2" width="14" height="20" rx="3" stroke={color} strokeWidth={sw}
+        fill={weight === 'fill' ? withAlpha(color, '11') : 'none'} />
+      <Circle cx="12" cy="10" r="3" stroke={color} strokeWidth={sw} fill={weight === 'fill' ? withAlpha(color, '22') : 'none'} />
+      <Path d="M8 18c0-2 1.8-3.5 4-3.5s4 1.5 4 3.5" stroke={color} strokeWidth={sw} strokeLinecap="round" />
+    </Svg>
+  );
+};
+
 export const Warning = ({ size = 24, color = '#4A4947', weight = 'regular', style }: IconProps) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
     <Path

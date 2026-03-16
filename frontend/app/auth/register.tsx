@@ -67,7 +67,7 @@ export default function RegisterScreen() {
         router.replace('/(tabs)');
       }
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || 'Registration failed. Please try again.';
+      const msg = err?.message || 'Registration failed. Please try again.';
       setServerError(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {

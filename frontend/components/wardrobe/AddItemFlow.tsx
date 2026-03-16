@@ -149,13 +149,8 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
     setStep('analyzing');
 
     try {
-      const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
-      const response = await fetch(`${BACKEND_URL}/api/wardrobe/extract-metadata`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image_base64: base64 }),
-      });
-      const data = await response.json();
+      const { extractWardrobeMetadata } = await import('../../services/api');
+      const data = await extractWardrobeMetadata(base64 || '');
       if (data.success && data.metadata) {
         setMetadata(data.metadata);
       }

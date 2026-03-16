@@ -23,7 +23,8 @@ import {
 } from '@expo-google-fonts/dm-sans';
 import { colors } from '../theme/colors';
 import { getMe } from '../services/api';
-import { getAuthToken, hydrateStorage } from '../services/storage';
+import { supabase } from '../services/supabase';
+import { hydrateStorage } from '../services/storage';
 import { useStore } from '../store/useStore';
 import { initRevenueCat, identifyUser } from '../services/revenuecat';
 
@@ -37,8 +38,8 @@ function AuthGuard() {
     initRevenueCat();
 
     const checkAuth = async () => {
-      const token = getAuthToken();
-      if (!token) return;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
       try {
         const res = await getMe();
         if (res.user) {
@@ -46,7 +47,7 @@ function AuthGuard() {
           identifyUser(res.user.id);
         }
       } catch {
-        // Token expired / invalid — leave as guest
+        // Session expired / invalid — leave as guest
       }
     };
     checkAuth();

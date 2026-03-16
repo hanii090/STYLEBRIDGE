@@ -50,7 +50,7 @@ import { radius } from '../../theme/spacing';
 import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
-import api, { logout as apiLogout, getReferralCode, claimReferralCode } from '../../services/api';
+import { logout as apiLogout, getReferralCode, claimReferralCode } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
 
 const settingsItems = [
@@ -144,7 +144,7 @@ export default function ProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await Share.share({
-        message: `Join me on Zeba — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started. ✨`,
+        message: `Join me on Zeba — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started.`,
       });
     } catch {}
   }, [referralCode]);
@@ -199,9 +199,9 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    apiLogout();
+    await apiLogout();
     logoutUser();
     router.replace('/auth/login');
   };

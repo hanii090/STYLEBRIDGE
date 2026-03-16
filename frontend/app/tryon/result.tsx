@@ -17,7 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { X, Heart, ArrowsClockwise, Warning, ShareNetwork, ShoppingBag, Sparkle } from '../../icons';
+import { X, Heart, ArrowsClockwise, Warning, ShareNetwork, ShoppingBag, Sparkle, LightbulbIcon } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -154,9 +154,10 @@ export default function TryOnResultScreen() {
               <Text style={styles.placeholderSub}>
                 {(tryOnAssessment as string) || 'The AI was unable to create your try-on. This can happen with complex outfits or unclear photos.'}
               </Text>
-              <Text style={styles.placeholderTip}>
-                {'💡 Tips: Use a clear full-body photo and a screenshot showing the full outfit'}
-              </Text>
+              <View style={styles.placeholderTipRow}>
+                <LightbulbIcon size={14} color={colors.accent.primary} weight="duotone" />
+                <Text style={styles.placeholderTip}>Tips: Use a clear full-body photo and a screenshot showing the full outfit</Text>
+              </View>
             </View>
           </View>
         )}
@@ -390,13 +391,19 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
+  placeholderTipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+  },
   placeholderTip: {
     ...typography.caption,
     color: colors.text.tertiary,
     textAlign: 'center',
-    marginTop: 8,
     fontFamily: 'DMSans_500Medium',
     lineHeight: 16,
+    flex: 1,
   },
   retryBtn: {
     width: '100%',

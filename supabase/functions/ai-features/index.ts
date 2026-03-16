@@ -1,0 +1,259 @@
+// supabase/functions/ai-features/index.ts
+// Generic AI Edge Function — routes by "action" field
+// Handles: color-analysis, chat, outfit-generate, explore-translations
+import "https://deno.land/x/xhr@0.3.0/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`;
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+async function callGemini(prompt: string, imageBase64?: string) {
+  const parts: any[] = [{ text: prompt }];
+  if (imageBase64) {
+    parts.push({
+      inline_data: {
+        mime_type: "image/jpeg",
+        data: imageBase64,
+      },
+    });
+  }
+
+  const resp = await fetch(GEMINI_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+    }),
+  });
+
+  if (!resp.ok) {
+    const err = await resp.text();
+    throw new Error(`Gemini API error (${resp.status}): ${err}`);
+  }
+
+  const data = await resp.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  return text;
+}
+
+function parseJSON(text: string) {
+  // Strip markdown code fences if present
+  const cleaned = text.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    return null;
+  }
+}
+
+// ── Action handlers ─────────────────────────────────────────────────────────
+
+async function handleColorAnalysis(body: any) {
+  const { image_base64 } = body;
+  if (!image_base64) throw new Error("image_base64 is required");
+
+  const prompt = `You are an expert color analyst for fashion and personal styling, specializing in South Asian skin tones.
+Analyze this person's photo and determine their seasonal color profile.
+
+Return ONLY valid JSON:
+{
+  "season": "Spring" | "Summer" | "Autumn" | "Winter",
+  "sub_season": "e.g. Warm Spring, Cool Winter",
+  "undertone": "warm" | "cool" | "neutral",
+  "best_colors": ["#hex1", "#hex2", ...up to 8 colors],
+  "avoid_colors": ["#hex1", "#hex2", ...up to 4 colors],
+  "metals": "gold" | "silver" | "rose gold" | "mixed",
+  "contrast_level": "low" | "medium" | "high",
+  "description": "2-3 sentence personalized description"
+}`;
+
+  const text = await callGemini(prompt, image_base64);
+  const parsed = parseJSON(text);
+  if (!parsed) throw new Error("Failed to parse color analysis response");
+  return { success: true, color_profile: parsed };
+}
+
+async function handleChat(body: any) {
+  const { text: userText, image_base64, conversation_history } = body;
+
+  let prompt = `You are Zeba, a friendly AI fashion stylist specializing in Pakistani and South Asian fashion.
+You help with outfit advice, style tips, color matching, and cultural fashion guidance.
+Be warm, knowledgeable, and specific with recommendations. Keep responses concise (2-3 paragraphs max).`;
+
+  if (conversation_history?.length) {
+    prompt += "\n\nConversation so far:\n";
+    for (const msg of conversation_history.slice(-6)) {
+      prompt += `${msg.role === "user" ? "User" : "Zeba"}: ${msg.text}\n`;
+    }
+  }
+
+  prompt += `\n\nUser: ${userText || "What do you think of this outfit?"}`;
+  if (image_base64) prompt += "\n[User attached a photo]";
+  prompt += "\n\nZeba:";
+
+  const reply = await callGemini(prompt, image_base64);
+  return {
+    success: true,
+    reply: reply.trim(),
+    suggestions: [],
+  };
+}
+
+async function handleOutfitGenerate(body: any) {
+  const { occasion, mood, anchor_item, wardrobe_summary } = body;
+
+  const prompt = `You are an expert fashion stylist specializing in Pakistani and South Asian fashion.
+Generate a complete outfit suggestion for:
+- Occasion: ${occasion || "casual"}
+- Style mood: ${mood || "classic"}
+${anchor_item ? `- Build around this item: ${JSON.stringify(anchor_item)}` : ""}
+${wardrobe_summary?.length ? `- User's wardrobe includes: ${JSON.stringify(wardrobe_summary.slice(0, 5))}` : ""}
+
+Return ONLY valid JSON:
+{
+  "title": "Outfit name",
+  "description": "2-3 sentence description",
+  "items": [
+    {
+      "name": "Item name",
+      "type": "top/bottom/shoes/accessory/outerwear",
+      "color": "color name",
+      "color_hex": "#hex",
+      "notes": "styling tip"
+    }
+  ],
+  "styling_tips": ["tip1", "tip2"],
+  "occasion_match": 0.0-1.0,
+  "vibe": "one-word vibe"
+}`;
+
+  const text = await callGemini(prompt);
+  const parsed = parseJSON(text);
+  if (!parsed) throw new Error("Failed to parse outfit suggestion");
+  return { success: true, outfit: parsed };
+}
+
+async function handleExploreTranslations(body: any) {
+  const { category } = body;
+
+  const prompt = `You are a South Asian fashion expert. Generate 6 trending outfit inspirations${category ? ` in the "${category}" category` : ""}.
+
+Return ONLY valid JSON array:
+[
+  {
+    "id": "unique-id",
+    "title": "Outfit title",
+    "direction": "western-to-desi" | "desi-to-western",
+    "vibes": ["vibe1", "vibe2"],
+    "cultural_context": "Brief cultural note",
+    "translated_items": [
+      { "original": "Western item", "translated": "Desi equivalent", "type": "clothing type" }
+    ]
+  }
+]`;
+
+  const text = await callGemini(prompt);
+  const parsed = parseJSON(text);
+  return {
+    success: true,
+    translations: parsed || [],
+  };
+}
+
+async function handleExtractWardrobeMetadata(body: any) {
+  const { image_base64 } = body;
+  if (!image_base64) throw new Error("image_base64 is required");
+
+  const prompt = `Analyze this clothing item photo and extract metadata.
+
+Return ONLY valid JSON:
+{
+  "name": "Item name",
+  "type": "top/bottom/shoes/accessory/outerwear/dress",
+  "color": "primary color name",
+  "color_hex": "#hex",
+  "fabric": "fabric type",
+  "occasion": ["casual", "formal", etc],
+  "style_tags": ["tag1", "tag2"]
+}`;
+
+  const text = await callGemini(prompt, image_base64);
+  const parsed = parseJSON(text);
+  return { success: true, metadata: parsed || {} };
+}
+
+async function handleMixMatch(body: any) {
+  const { wardrobe_items } = body;
+  const prompt = `You are a fashion stylist. Given these wardrobe items:
+${JSON.stringify((wardrobe_items || []).slice(0, 10))}
+
+Suggest the best outfit combination and rate the match.
+
+Return ONLY valid JSON:
+{
+  "suggestion": "Outfit description",
+  "match_score": 0.0-1.0,
+  "occasion": "best occasion",
+  "missing_piece": { "name": "item name", "type": "type", "color": "color" }
+}`;
+
+  const text = await callGemini(prompt);
+  const parsed = parseJSON(text);
+  return { success: true, ...(parsed || { suggestion: "Mix and match your items!", match_score: 0.7, occasion: "casual" }) };
+}
+
+// ── Main handler ────────────────────────────────────────────────────────────
+
+serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    const body = await req.json();
+    const { action } = body;
+
+    let result;
+    switch (action) {
+      case "color-analysis":
+        result = await handleColorAnalysis(body);
+        break;
+      case "chat":
+        result = await handleChat(body);
+        break;
+      case "outfit-generate":
+        result = await handleOutfitGenerate(body);
+        break;
+      case "explore-translations":
+        result = await handleExploreTranslations(body);
+        break;
+      case "extract-wardrobe-metadata":
+        result = await handleExtractWardrobeMetadata(body);
+        break;
+      case "mix-match":
+        result = await handleMixMatch(body);
+        break;
+      default:
+        return new Response(
+          JSON.stringify({ error: `Unknown action: ${action}` }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+    }
+
+    return new Response(JSON.stringify(result), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (err: any) {
+    console.error("AI Features error:", err);
+    return new Response(
+      JSON.stringify({ success: false, error: err.message || "Internal error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+});

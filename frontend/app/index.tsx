@@ -15,8 +15,9 @@ import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme/colors';
 import { typography, fonts } from '../theme/typography';
-import { getHasSeenOnboarding, getAuthToken } from '../services/storage';
+import { getHasSeenOnboarding } from '../services/storage';
 import { getMe } from '../services/api';
+import { supabase } from '../services/supabase';
 import { useStore } from '../store/useStore';
 
 export default function SplashScreen() {
@@ -57,14 +58,14 @@ export default function SplashScreen() {
     const decide = async () => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const hasSeenOnboarding = getHasSeenOnboarding();
-      const token = getAuthToken();
 
       if (!hasSeenOnboarding) {
         router.replace('/onboarding' as any);
         return;
       }
 
-      if (token) {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
         try {
           const res = await getMe();
           if (res.user) {
@@ -73,7 +74,7 @@ export default function SplashScreen() {
             return;
           }
         } catch {
-          // Token expired/invalid — fall through to auth-choice
+          // Session expired/invalid — fall through to login
         }
       }
 

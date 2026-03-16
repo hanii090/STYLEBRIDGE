@@ -28,7 +28,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { Camera, Check, Sparkle, Crown, Plus } from '../../icons';
+import { Camera, Check, Sparkle, Crown, Plus, CameraIcon, SelfieIcon, CloseIcon, type IconProps } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography, fonts } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -230,7 +230,7 @@ export default function HomeScreen() {
       <Animated.View entering={entering} style={styles.zonesRow}>
         <UploadZone
           label="Outfit Screenshot"
-          emoji="📸"
+          IconComponent={CameraIcon}
           hint="TikTok, Instagram, Pinterest"
           imageB64={screenshotB64}
           onGallery={() => pickScreenshot(false)}
@@ -239,7 +239,7 @@ export default function HomeScreen() {
         />
         <UploadZone
           label="Your Photo"
-          emoji="🤳"
+          IconComponent={SelfieIcon}
           hint="Full body, front-facing"
           imageB64={userPhotoB64}
           onGallery={() => pickYourPhoto(false)}
@@ -290,7 +290,7 @@ export default function HomeScreen() {
 
 const UploadZone = React.memo(function UploadZone({
   label,
-  emoji,
+  IconComponent,
   hint,
   imageB64,
   onGallery,
@@ -298,7 +298,7 @@ const UploadZone = React.memo(function UploadZone({
   onClear,
 }: {
   label: string;
-  emoji: string;
+  IconComponent: React.ComponentType<IconProps>;
   hint: string;
   imageB64: string | null;
   onGallery: () => void;
@@ -329,13 +329,13 @@ const UploadZone = React.memo(function UploadZone({
               <Text style={styles.zoneFilledText}>{label}</Text>
             </View>
             <Pressable style={styles.zoneClearBtn} onPress={onClear} hitSlop={8}>
-              <Text style={styles.zoneClearText}>✕</Text>
+              <CloseIcon size={14} color={colors.text.inverse} weight="bold" />
             </Pressable>
           </>
         ) : (
           <View style={styles.zonePlaceholder}>
             <View style={styles.zonePlaceholderIcon}>
-              <Text style={{ fontSize: 28 }}>{emoji}</Text>
+              <IconComponent size={28} color={colors.accent.primary} weight="duotone" />
             </View>
             <Text style={styles.zonePlaceholderTitle}>{label}</Text>
             <Text style={styles.zonePlaceholderHint}>{hint}</Text>

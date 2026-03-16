@@ -58,7 +58,7 @@ export default function LoginScreen() {
       setHasCompletedOnboarding(true);
       router.replace('/(tabs)');
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || 'Invalid email or password.';
+      const msg = err?.message || 'Invalid email or password.';
       setServerError(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
