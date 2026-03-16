@@ -2,6 +2,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Alert, Linking } from 'react-native';
 import { supabase } from './supabase';
+import { fetchWithRetry, getUserFriendlyErrorMessage } from './networkUtils';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -141,38 +142,43 @@ export const register = async (data: {
   password: string;
   name: string;
 }): Promise<RegisterResponse> => {
-  console.log('[API] register — starting signup for', data.email);
-  const { data: authData, error } = await supabase.auth.signUp({
-    email: data.email,
-    password: data.password,
-    options: { data: { name: data.name } },
-  });
+  return fetchWithRetry(
+    async () => {
+      console.log('[API] register — starting signup for', data.email);
+      const { data: authData, error } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: { data: { name: data.name } },
+      });
 
-  if (error) {
-    console.error('[API] register — signUp error:', error.message, error.status);
-    throw new Error(error.message);
-  }
+      if (error) {
+        console.error('[API] register — signUp error:', error.message, error.status);
+        throw new Error(error.message);
+      }
 
-  console.log('[API] register — signUp success, session:', !!authData.session, 'user:', !!authData.user);
+      console.log('[API] register — signUp success, session:', !!authData.session, 'user:', !!authData.user);
 
-  const needsConfirm = !authData.session;
-  if (needsConfirm) {
-    return {
-      requires_confirmation: true,
-      email: data.email,
-      message: 'Check your email to confirm your account.',
-    };
-  }
+      const needsConfirm = !authData.session;
+      if (needsConfirm) {
+        return {
+          requires_confirmation: true,
+          email: data.email,
+          message: 'Check your email to confirm your account.',
+        };
+      }
 
-  const user = authData.user!;
-  const profile = await ensureProfile(user.id, user.email!, data.name);
-  console.log('[API] register — profile resolved:', !!profile);
+      const user = authData.user!;
+      const profile = await ensureProfile(user.id, user.email!, data.name);
+      console.log('[API] register — profile resolved:', !!profile);
 
-  return {
-    token: authData.session!.access_token,
-    user_id: user.id,
-    user: profileToAuthUser(profile, user.email!, user.id),
-  };
+      return {
+        token: authData.session!.access_token,
+        user_id: user.id,
+        user: profileToAuthUser(profile, user.email!, user.id),
+      };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const login = async (data: {
@@ -244,7 +250,26 @@ export const generateTryOnFromImage = async (data: {
   outfit_image_base64: string;
 }, signal?: AbortSignal): Promise<GenerateTryOnResponse> => {
   console.log('[API] generateTryOnFromImage — starting (user photo:', data.user_photo_base64.length, 'chars, outfit:', data.outfit_image_base64.length, 'chars)');
-  return callEdgeFunction('tryon-generate', data, signal);
+
+  return fetchWithRetry(
+    () => callEdgeFunction('tryon-generate', data, signal),
+    {
+      maxRetries: 2,
+      baseDelay: 2000,
+      shouldRetry: (error: any, attempt: number) => {
+        // Don't retry if user aborted
+        if (signal?.aborted) return false;
+        // Retry on network errors and 5xx
+        if (error?.message?.includes('network') || error?.message?.includes('timeout')) return true;
+        if (error?.status >= 500) return true;
+        // Don't retry on 4xx errors
+        return false;
+      },
+      onRetry: (error, attempt, delay) => {
+        console.log(`[API] Retry attempt ${attempt} in ${Math.round(delay)}ms`, error?.message);
+      },
+    },
+  );
 };
 
 // ── Subscriptions (direct Supabase) ─────────────────────────────────────────

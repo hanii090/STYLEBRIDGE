@@ -28,6 +28,7 @@ import { hydrateStorage } from '../services/storage';
 import { useStore } from '../store/useStore';
 import { initRevenueCat, identifyUser } from '../services/revenuecat';
 import { getIndex as getSavedLooksIndex, getLookUri, lookExistsOnDisk } from '../services/lookStorage';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -109,66 +110,68 @@ export default function RootLayout() {
   if (!fontsLoaded || !storageReady) return null;
 
   return (
-    <GestureHandlerRootView style={styles.container} onLayout={onLayoutRootView}>
-      <View style={styles.container}>
-        <StatusBar style="dark" />
-        {storageReady && <AuthGuard />}
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.bg.primary },
-            animation: 'fade',
-          }}
-        >
-          <Stack.Screen name="index" />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="auth/login" options={{ animation: 'fade' }} />
-          <Stack.Screen name="auth/register" options={{ animation: 'slide_from_right' }} />
-          <Stack.Screen name="auth/verify-email" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="tryon/index"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
-            name="tryon/setup"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
-            name="tryon/result"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          />
-          <Stack.Screen
-            name="outfits/generate"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
-            name="chat/index"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
-            name="profile/color-analysis"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
-            name="profile/style-profile"
-            options={{ animation: 'slide_from_right' }}
-          />
-          <Stack.Screen
-            name="subscription"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          />
-          <Stack.Screen
-            name="paywall"
-            options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
-          />
-          <Stack.Screen
-            name="tryon/processing"
-            options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
-          />
-        </Stack>
-      </View>
-    </GestureHandlerRootView>
+    <ErrorBoundary>
+      <GestureHandlerRootView style={styles.container} onLayout={onLayoutRootView}>
+        <View style={styles.container}>
+          <StatusBar style="dark" />
+          {storageReady && <AuthGuard />}
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.bg.primary },
+              animation: 'fade',
+            }}
+          >
+            <Stack.Screen name="index" />
+            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="auth/login" options={{ animation: 'fade' }} />
+            <Stack.Screen name="auth/register" options={{ animation: 'slide_from_right' }} />
+            <Stack.Screen name="auth/verify-email" options={{ animation: 'slide_from_right', gestureEnabled: false }} />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen
+              name="tryon/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="tryon/setup"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="tryon/result"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="outfits/generate"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="chat/index"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="profile/color-analysis"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="profile/style-profile"
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="subscription"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="paywall"
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
+            />
+            <Stack.Screen
+              name="tryon/processing"
+              options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
+            />
+          </Stack>
+        </View>
+      </GestureHandlerRootView>
+    </ErrorBoundary>
   );
 }
 

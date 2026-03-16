@@ -39,11 +39,17 @@ import { requestMediaLibraryPermission, requestCameraPermission } from '../../se
 const { width: SCREEN_W } = Dimensions.get('window');
 const ZONE_W = (SCREEN_W - 52) / 2;
 
-async function pickBase64(useCamera: boolean, allowCrop = true): Promise<string | null> {
+async function pickBase64(
+  useCamera: boolean,
+  allowCrop = true,
+  onCompressionStart?: () => void,
+  onCompressionEnd?: () => void,
+): Promise<string | null> {
   const ok = useCamera
     ? await requestCameraPermission()
     : await requestMediaLibraryPermission();
   if (!ok) return null;
+
   const opts: ImagePicker.ImagePickerOptions = {
     mediaTypes: 'images',
     allowsEditing: allowCrop,
@@ -51,21 +57,43 @@ async function pickBase64(useCamera: boolean, allowCrop = true): Promise<string 
     base64: true,
     ...(allowCrop ? { aspect: [3, 4] as [number, number] } : {}),
   };
+
   const result = useCamera
     ? await ImagePicker.launchCameraAsync(opts)
     : await ImagePicker.launchImageLibraryAsync(opts);
+
   if (result.canceled || !result.assets[0].base64) return null;
+
   const b64 = result.assets[0].base64;
+  const sizeKB = b64.length / 1024;
+
+  // Validate image size (max 10MB)
+  if (sizeKB > 10240) {
+    Alert.alert(
+      'Image Too Large',
+      'Please select an image smaller than 10MB.',
+    );
+    return null;
+  }
+
+  // Compress if over 2MB
   if (b64.length > 2 * 1024 * 1024) {
     try {
+      onCompressionStart?.();
       const compressed = await ImageManipulator.manipulateAsync(
         result.assets[0].uri,
         [{ resize: { width: 1024 } }],
         { compress: 0.65, format: ImageManipulator.SaveFormat.JPEG, base64: true }
       );
+      onCompressionEnd?.();
       return compressed.base64 ?? b64;
-    } catch { return b64; }
+    } catch (err) {
+      onCompressionEnd?.();
+      console.warn('Compression failed:', err);
+      return b64;
+    }
   }
+
   return b64;
 }
 
@@ -96,6 +124,7 @@ export default function HomeScreen() {
 
   const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
   const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
   const hasAnimated = useRef(false);
   const entering = hasAnimated.current ? undefined : FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic));
   const enteringUp = hasAnimated.current ? undefined : FadeInUp.delay(500).duration(600).easing(Easing.out(Easing.cubic));
@@ -112,9 +141,15 @@ export default function HomeScreen() {
   const pickScreenshot = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      const b64 = await pickBase64(useCamera, false);
+      const b64 = await pickBase64(
+        useCamera,
+        false,
+        () => setIsCompressing(true),
+        () => setIsCompressing(false),
+      );
       if (b64) setScreenshotB64(b64);
     } catch (e: any) {
+      setIsCompressing(false);
       if (useCamera && e?.message?.includes('not available')) {
         Alert.alert('Camera Unavailable', 'Camera is not available on this device. Please use the gallery instead.');
       } else {
@@ -126,9 +161,15 @@ export default function HomeScreen() {
   const pickYourPhoto = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
-      const b64 = await pickBase64(useCamera, false);
+      const b64 = await pickBase64(
+        useCamera,
+        false,
+        () => setIsCompressing(true),
+        () => setIsCompressing(false),
+      );
       if (b64) setUserPhotoB64(b64);
     } catch (e: any) {
+      setIsCompressing(false);
       if (useCamera && e?.message?.includes('not available')) {
         Alert.alert('Camera Unavailable', 'Camera is not available on this device. Please use the gallery instead.');
       } else {
@@ -248,27 +289,36 @@ export default function HomeScreen() {
         />
       </Animated.View>
 
+      {/* Compression Indicator */}
+      {isCompressing && (
+        <Animated.View entering={FadeIn.duration(200)} style={styles.compressingOverlay}>
+          <View style={styles.compressingCard}>
+            <Text style={styles.compressingText}>Optimizing image...</Text>
+          </View>
+        </Animated.View>
+      )}
+
       {/* CTA */}
       <Animated.View entering={enteringUp} style={styles.ctaContainer}>
         <Pressable
           onPress={handleTryItOn}
-          disabled={!canGenerate}
+          disabled={!canGenerate || isCompressing}
           style={styles.ctaPressable}
           accessibilityLabel={canGenerate ? 'Try it on' : 'Upload both photos to continue'}
           accessibilityRole="button"
         >
-          <Animated.View style={[styles.ctaBtn, !canGenerate && styles.ctaBtnDisabled, ctaAnimStyle]}>
+          <Animated.View style={[styles.ctaBtn, (!canGenerate || isCompressing) && styles.ctaBtnDisabled, ctaAnimStyle]}>
             <LinearGradient
-              colors={canGenerate
+              colors={canGenerate && !isCompressing
                 ? [colors.accent.gradient1, colors.accent.gradient2]
                 : [colors.bg.tertiary, colors.bg.tertiary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.ctaGradient}
             >
-              {canGenerate && <Sparkle size={18} color={colors.text.inverse} weight="fill" />}
-              <Text style={[styles.ctaText, !canGenerate && styles.ctaTextDisabled]}>
-                {canGenerate ? 'Try It On' : 'Upload both photos'}
+              {canGenerate && !isCompressing && <Sparkle size={18} color={colors.text.inverse} weight="fill" />}
+              <Text style={[styles.ctaText, (!canGenerate || isCompressing) && styles.ctaTextDisabled]}>
+                {isCompressing ? 'Processing...' : canGenerate ? 'Try It On' : 'Upload both photos'}
               </Text>
             </LinearGradient>
           </Animated.View>
@@ -676,5 +726,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'DMSans_600SemiBold',
     color: colors.accent.primary,
+  },
+  compressingOverlay: {
+    position: 'absolute',
+    top: '45%',
+    left: '50%',
+    transform: [{ translateX: -80 }, { translateY: -25 }],
+    zIndex: 1000,
+  },
+  compressingCard: {
+    backgroundColor: colors.card.bg,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  compressingText: {
+    ...typography.bodyMedium,
+    color: colors.text.primary,
   },
 });
