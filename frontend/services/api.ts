@@ -8,7 +8,7 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
 // Backend API URL (our FastAPI server)
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://e16958dd-0494-4a36-a74e-22292d0f676c.preview.emergentagent.com';
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
