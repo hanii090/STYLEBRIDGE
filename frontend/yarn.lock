@@ -2264,22 +2264,22 @@
   dependencies:
     nanoid "^3.3.11"
 
-"@revenuecat/purchases-js-hybrid-mappings@17.46.1":
-  version "17.46.1"
-  resolved "https://registry.npmjs.org/@revenuecat/purchases-js-hybrid-mappings/-/purchases-js-hybrid-mappings-17.46.1.tgz"
-  integrity sha512-9MegethaFW7RtIJTOaVilWabg0mgkN6H0i96qxwZwvufSWEg5I9J0LXANaX/m+UsaEh7Xyk4Msyug8emlJ5rWw==
+"@revenuecat/purchases-js-hybrid-mappings@17.7.0":
+  version "17.7.0"
+  resolved "https://registry.npmjs.org/@revenuecat/purchases-js-hybrid-mappings/-/purchases-js-hybrid-mappings-17.7.0.tgz"
+  integrity sha512-254jmgsCxn7Om49gdRQmh8rNVPsEjpMcKmrIwiR8D4Yfcch4bWUK23bDNvFR29Ygen9ctBkGc+CklmmKNQMQYw==
   dependencies:
-    "@revenuecat/purchases-js" "1.27.0"
+    "@revenuecat/purchases-js" "1.14.0"
 
-"@revenuecat/purchases-js@1.27.0":
-  version "1.27.0"
-  resolved "https://registry.npmjs.org/@revenuecat/purchases-js/-/purchases-js-1.27.0.tgz"
-  integrity sha512-PRV5jbOyQ9ehNGyp0EeBV+Ri0T0QBTDJiftg7W0/eUFhGWs9irfw3ipQdjpmoikYxckrZQLzpsFhJ6zP/M+YgQ==
+"@revenuecat/purchases-js@1.14.0":
+  version "1.14.0"
+  resolved "https://registry.npmjs.org/@revenuecat/purchases-js/-/purchases-js-1.14.0.tgz"
+  integrity sha512-SotJ9MznBZoq91nSxLl1Oqw42k6A3JU0d73/WFbppv1IG770Q8KhuAUo1SgZC62ERCuCHme5fEdER1ZI4x8y7A==
 
-"@revenuecat/purchases-typescript-internal@17.46.1":
-  version "17.46.1"
-  resolved "https://registry.npmjs.org/@revenuecat/purchases-typescript-internal/-/purchases-typescript-internal-17.46.1.tgz"
-  integrity sha512-v0NEJfSk/mNkhREfjsFkMTDnu0o8hURKOstzqbjjruzg31MBhUrAyAsSPZsTQxpx0TmS6dnnKghFIZM5lQsUWg==
+"@revenuecat/purchases-typescript-internal@17.7.0":
+  version "17.7.0"
+  resolved "https://registry.npmjs.org/@revenuecat/purchases-typescript-internal/-/purchases-typescript-internal-17.7.0.tgz"
+  integrity sha512-CGyNcupvNEnyiZTRsD98VOLRxsp6cr1NYIL8XKDO2EoSDBaDuDXyHTADbPEf0lRW2qYqwmQKZFJ61Vwl+0YiWw==
 
 "@rtsao/scc@^1.1.0":
   version "1.1.0"
@@ -7356,18 +7356,13 @@ react-native-is-edge-to-edge@^1.2.1:
   resolved "https://registry.npmjs.org/react-native-is-edge-to-edge/-/react-native-is-edge-to-edge-1.3.1.tgz"
   integrity sha512-NIXU/iT5+ORyCc7p0z2nnlkouYKX425vuU1OEm6bMMtWWR9yvb+Xg5AZmImTKoF9abxCPqrKC3rOZsKzUYgYZA==
 
-react-native-mmkv@^4.2.0:
-  version "4.2.0"
-  resolved "https://registry.npmjs.org/react-native-mmkv/-/react-native-mmkv-4.2.0.tgz"
-  integrity sha512-LB1GeqkSJtu33li0nzgvo4W2RbsGfObXgQG2LBmbxfQP3sX+Q13OANoeKnJ1vwU8v4xNn4jWrA4vl3GuOt1/Rw==
-
-react-native-purchases@^9.12.0:
-  version "9.12.0"
-  resolved "https://registry.npmjs.org/react-native-purchases/-/react-native-purchases-9.12.0.tgz"
-  integrity sha512-poPo7A7oxO9i4nWUm6WUPwlnkxymcHhcle4Navs7Ro6AbFN8AeSuuxXX53VmlVveM5gypYV/veb3sgby2BJgMQ==
+react-native-purchases@9.4.3:
+  version "9.4.3"
+  resolved "https://registry.npmjs.org/react-native-purchases/-/react-native-purchases-9.4.3.tgz"
+  integrity sha512-7M8/tjZY2iZISBOqXIxxzkt7fxt86WGF2ZW/qcsEfXVaZv2UvDLs+GuYKjf0Bz+2hOuYwoJK/LF++jpUi6CRng==
   dependencies:
-    "@revenuecat/purchases-js-hybrid-mappings" "17.46.1"
-    "@revenuecat/purchases-typescript-internal" "17.46.1"
+    "@revenuecat/purchases-js-hybrid-mappings" "17.7.0"
+    "@revenuecat/purchases-typescript-internal" "17.7.0"
 
 react-native-reanimated@~4.1.1:
   version "4.1.6"

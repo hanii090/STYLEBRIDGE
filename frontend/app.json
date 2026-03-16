@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.zeba.app",
-      "buildNumber": "2",
+      "buildNumber": "4",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Zeba uses your photos for AI virtual try-on and styling.",
         "NSCameraUsageDescription": "Zeba uses your camera to capture outfit photos for virtual try-on.",
@@ -63,10 +63,10 @@
       ]
     ],
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "038a3c02-c947-4569-8639-7d8c41d25ced"
-      },
-      "router": {}
+        "projectId": "ed9386e0-5d44-4dff-ae68-570aaa85c561"
+      }
     },
     "experiments": {
       "typedRoutes": true
