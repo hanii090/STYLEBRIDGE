@@ -7,7 +7,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "";
 const TOGETHER_URL = "https://api.together.ai/v1/chat/completions";
 const TEXT_MODEL = "meta-llama/Llama-3.3-70B-Instruct-Turbo";
-const VISION_MODEL = "meta-llama/Llama-4-Scout-17B-16E-Instruct";
+const VISION_MODEL = "meta-llama/Llama-3.2-90B-Vision-Instruct-Turbo";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

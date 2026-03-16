@@ -33,6 +33,7 @@ const PROMPT_BEFORE_OUTFIT =
 
 const GEMINI_MODELS = [
   "gemini-2.0-flash-preview-image-generation",
+  "gemini-2.0-flash-exp-image-generation",
   "gemini-2.0-flash-exp",
 ];
 
@@ -94,7 +95,7 @@ async function callGemini(
 
         const json = await resp.json();
         const candidates = json.candidates ?? [];
-        console.log(`[Gemini/${model}] Candidates: ${candidates.length}`);
+        console.log(`[Gemini/${model}] Candidates: ${candidates.length}, promptFeedback: ${JSON.stringify(json.promptFeedback ?? 'none').slice(0, 200)}`);
 
         for (const candidate of candidates) {
           for (const part of candidate?.content?.parts ?? []) {
@@ -139,13 +140,12 @@ async function callTogetherAI(
     return { image: null, error: "TOGETHER_API_KEY not configured" };
   }
 
-  // Together AI /images/generations doesn't support data URI reference_images
-  // for google/gemini-3-pro-image model. Use text-only prompt as last resort.
-  const model = "google/gemini-3-pro-image";
+  // Together AI text-to-image as last resort (cannot do real try-on without reference images)
+  const model = "google/flash-image-3.1";
   const textPrompt =
-    "Generate a photorealistic image of a South Asian person standing in a natural pose, " +
-    "wearing a beautiful traditional outfit. The image should look like a real photograph " +
-    "with natural lighting, no text, no watermark.";
+    "A photorealistic full-body fashion photograph of a person wearing a beautiful traditional " +
+    "South Asian outfit, standing in a natural pose, studio lighting, high quality, " +
+    "no text, no watermark, clean background.";
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
