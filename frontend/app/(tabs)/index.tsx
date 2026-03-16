@@ -8,6 +8,7 @@ import {
   Image,
   ScrollView,
   Dimensions,
+  Alert,
 } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -27,7 +28,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { Camera, GalleryIcon, Check, Sparkle, Crown, Plus } from '../../icons';
+import { Camera, Check, Sparkle, Crown, Plus } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography, fonts } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -91,7 +92,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { setPendingTryOn } = useStore();
-  const { canTryOn, isPro, freeRemaining, creditBalance, recordUsage } = usePurchases();
+  const { canTryOn, isPro, freeRemaining, creditBalance } = usePurchases();
 
   const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
   const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
@@ -110,14 +111,30 @@ export default function HomeScreen() {
 
   const pickScreenshot = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const b64 = await pickBase64(useCamera, false);
-    if (b64) setScreenshotB64(b64);
+    try {
+      const b64 = await pickBase64(useCamera, false);
+      if (b64) setScreenshotB64(b64);
+    } catch (e: any) {
+      if (useCamera && e?.message?.includes('not available')) {
+        Alert.alert('Camera Unavailable', 'Camera is not available on this device. Please use the gallery instead.');
+      } else {
+        console.warn('Image pick error:', e);
+      }
+    }
   };
 
   const pickYourPhoto = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const b64 = await pickBase64(useCamera, false);
-    if (b64) setUserPhotoB64(b64);
+    try {
+      const b64 = await pickBase64(useCamera, false);
+      if (b64) setUserPhotoB64(b64);
+    } catch (e: any) {
+      if (useCamera && e?.message?.includes('not available')) {
+        Alert.alert('Camera Unavailable', 'Camera is not available on this device. Please use the gallery instead.');
+      } else {
+        console.warn('Image pick error:', e);
+      }
+    }
   };
 
   const handleTryItOn = async () => {
@@ -133,7 +150,6 @@ export default function HomeScreen() {
       return;
     }
 
-    await recordUsage();
     setPendingTryOn({ userPhoto: userPhotoB64!, outfitPhoto: screenshotB64! });
     router.push('/tryon/processing' as any);
   };

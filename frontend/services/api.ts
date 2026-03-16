@@ -163,31 +163,37 @@ export const getExploreTranslations = async (category?: string) => {
   return res.data;
 };
 
-// ── Try-on ────────────────────────────────────────────────────────────────────
+// ── Try-on (via Supabase Edge Function) ──────────────────────────────────────
 
-export interface GenerateTryOnRequest {
-  user_photo_base64: string;
-  outfit_description: string;
-  outfit_items: string[];
-}
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
 export interface GenerateTryOnResponse {
   success: boolean;
   generated_image_base64: string;
   match_assessment: string;
+  error?: string;
 }
-
-export const generateTryOn = async (data: GenerateTryOnRequest): Promise<GenerateTryOnResponse> => {
-  const res = await api.post('/tryon/generate', data);
-  return res.data;
-};
 
 export const generateTryOnFromImage = async (data: {
   user_photo_base64: string;
   outfit_image_base64: string;
 }): Promise<GenerateTryOnResponse> => {
-  const res = await api.post('/tryon/generate-from-image', data);
-  return res.data;
+  const url = `${SUPABASE_URL}/functions/v1/tryon-generate`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'apikey': SUPABASE_ANON_KEY,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => 'Unknown error');
+    throw new Error(`Edge Function error (${resp.status}): ${text}`);
+  }
+  return resp.json();
 };
 
 // ── Subscriptions ─────────────────────────────────────────────────────────

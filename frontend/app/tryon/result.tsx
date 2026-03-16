@@ -7,9 +7,7 @@ import {
   Pressable,
   Image,
   Alert,
-  Platform,
   ScrollView,
-  Linking,
   Dimensions,
 } from 'react-native';
 import { File, Paths } from 'expo-file-system';
@@ -19,11 +17,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { X, Heart, ArrowsClockwise, Warning, ShareNetwork, ShoppingBag, Sparkle, Check } from '../../icons';
+import { X, Heart, ArrowsClockwise, Warning, ShareNetwork, ShoppingBag, Sparkle } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
-import { Button } from '../../components/ui';
 import { useStore, type SavedLook } from '../../store/useStore';
 import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 import { openShopUrl, searchProducts } from '../../services/api';
@@ -152,10 +149,13 @@ export default function TryOnResultScreen() {
         ) : (
           <View style={[styles.imageFrame, styles.placeholderFrame]}>
             <View style={styles.placeholderInner}>
-              <Warning size={44} color={colors.text.tertiary} weight="thin" />
-              <Text style={styles.placeholderText}>Generation failed</Text>
+              <Warning size={44} color={colors.semantic.warning} weight="duotone" />
+              <Text style={styles.placeholderText}>Couldn't generate look</Text>
               <Text style={styles.placeholderSub}>
-                Try again with a clearer full-body photo and a screenshot with a visible outfit.
+                {(tryOnAssessment as string) || 'The AI was unable to create your try-on. This can happen with complex outfits or unclear photos.'}
+              </Text>
+              <Text style={styles.placeholderTip}>
+                {'💡 Tips: Use a clear full-body photo and a screenshot showing the full outfit'}
               </Text>
             </View>
           </View>
@@ -204,12 +204,24 @@ export default function TryOnResultScreen() {
           </View>
         )}
 
-        <Pressable style={styles.tryAnotherBtn} onPress={handleTryAnother}>
-          <ArrowsClockwise size={18} color={hasResult ? colors.accent.primary : colors.text.inverse} />
-          <Text style={[styles.tryAnotherText, !hasResult && { color: colors.text.inverse }]}>
-            Try Another Outfit
-          </Text>
-        </Pressable>
+        {!hasResult ? (
+          <Pressable style={styles.retryBtn} onPress={handleTryAnother}>
+            <LinearGradient
+              colors={[colors.accent.gradient1, colors.accent.gradient2]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.retryGradient}
+            >
+              <ArrowsClockwise size={18} color={colors.text.inverse} weight="bold" />
+              <Text style={styles.retryBtnText}>Try Again</Text>
+            </LinearGradient>
+          </Pressable>
+        ) : (
+          <Pressable style={styles.tryAnotherBtn} onPress={handleTryAnother}>
+            <ArrowsClockwise size={18} color={colors.accent.primary} />
+            <Text style={styles.tryAnotherText}>Try Another Outfit</Text>
+          </Pressable>
+        )}
 
         {hasResult && saved && (
           <Pressable onPress={() => router.replace('/wardrobe')} style={styles.viewSavedBtn}>
@@ -218,8 +230,8 @@ export default function TryOnResultScreen() {
         )}
       </Animated.View>
 
-      {/* Shop Similar in Pakistan */}
-      <Animated.View
+      {/* Shop Similar in Pakistan — only show on success */}
+      {hasResult && <Animated.View
         entering={FadeInUp.delay(550).duration(400).easing(Easing.out(Easing.cubic))}
         style={styles.shopSection}
       >
@@ -275,7 +287,7 @@ export default function TryOnResultScreen() {
             </Pressable>
           ))}
         </View>
-      </Animated.View>
+      </Animated.View>}
     </ScrollView>
   );
 }
@@ -377,6 +389,37 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  placeholderTip: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    textAlign: 'center',
+    marginTop: 8,
+    fontFamily: 'DMSans_500Medium',
+    lineHeight: 16,
+  },
+  retryBtn: {
+    width: '100%',
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  retryGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 18,
+    borderRadius: radius.full,
+  },
+  retryBtnText: {
+    ...typography.labelLarge,
+    color: colors.text.inverse,
+    fontSize: 17,
   },
   assessmentCard: {
     flexDirection: 'row',

@@ -20,6 +20,7 @@ import * as Haptics from 'expo-haptics';
 import { Sparkle } from '../../icons';
 import { useStore } from '../../store/useStore';
 import { generateTryOnFromImage } from '../../services/api';
+import { usePurchases } from '../../hooks/usePurchases';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -113,6 +114,7 @@ export default function ProcessingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { pendingTryOn, setPendingTryOn, setTryOnResult, setTryOnAssessment } = useStore();
+  const { recordUsage } = usePurchases();
 
   const stepIndex = useRef(0);
   const [stepText, setStepText] = React.useState(STEPS[0]);
@@ -164,14 +166,27 @@ export default function ProcessingScreen() {
       user_photo_base64: pendingTryOn.userPhoto,
       outfit_image_base64: pendingTryOn.outfitPhoto,
     })
-      .then((res) => {
+      .then(async (res) => {
         if (timedOut || cancelled) return;
         clearTimeout(timer);
-        progressWidth.value = withTiming(100, { duration: 300 });
-        setTryOnResult(res.generated_image_base64 ?? null);
-        setTryOnAssessment(res.match_assessment ?? null);
-        setPendingTryOn(null);
-        setTimeout(() => router.replace('/tryon/result'), 350);
+        const hasImage = !!(res.generated_image_base64 && res.generated_image_base64.length > 100);
+        if (hasImage) {
+          // Only record usage on successful generation
+          await recordUsage();
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          progressWidth.value = withTiming(100, { duration: 300 });
+          setTryOnResult(res.generated_image_base64);
+          setTryOnAssessment(res.match_assessment ?? null);
+          setPendingTryOn(null);
+          setTimeout(() => router.replace('/tryon/result'), 350);
+        } else {
+          // Generation returned but no image — don't consume credit
+          console.warn('Try-on returned no image:', res.error || res.match_assessment);
+          setTryOnResult(null);
+          setTryOnAssessment(res.match_assessment ?? null);
+          setPendingTryOn(null);
+          router.replace('/tryon/result');
+        }
       })
       .catch((err) => {
         if (timedOut || cancelled) return;
