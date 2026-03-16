@@ -827,39 +827,58 @@ class TryOnResponse(BaseModel):
 
 async def upload_to_fal_storage(base64_data: str) -> str:
     """Upload base64 image to FAL storage and return URL"""
-    import base64
+    import base64 as b64_module
     
-    binary_data = base64.b64decode(base64_data)
+    # Decode base64 to binary
+    binary_data = b64_module.b64decode(base64_data)
     
     async with httpx.AsyncClient(timeout=60.0) as client:
+        # Use multipart upload to FAL storage
         files = {"file": ("image.jpg", binary_data, "image/jpeg")}
         headers = {"Authorization": f"Key {FAL_KEY}"}
         
         resp = await client.post(
-            "https://fal.run/fal-ai/storage/upload",
+            "https://fal.ai/api/storage/upload",
             files=files,
             headers=headers,
         )
         
         if resp.status_code != 200:
-            raise Exception(f"FAL storage upload failed: {resp.text}")
+            # Try alternative endpoint
+            resp = await client.post(
+                "https://rest.fal.run/fal-ai/storage/upload",
+                files=files,
+                headers=headers,
+            )
+        
+        if resp.status_code != 200:
+            raise Exception(f"FAL storage upload failed ({resp.status_code}): {resp.text[:200]}")
         
         data = resp.json()
-        return data.get("url", "")
+        url = data.get("url") or data.get("file_url") or ""
+        if not url:
+            raise Exception(f"No URL in FAL storage response: {data}")
+        return url
 
 async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
-    """Call FAL.AI virtual try-on API using base64 data URIs"""
+    """Call FAL.AI virtual try-on API by uploading images to FAL storage first"""
     if not FAL_KEY:
         return {"image": None, "error": "FAL_KEY not configured"}
     
     try:
-        print("[FAL] Calling virtual try-on with base64 data URIs...")
+        print("[FAL] Uploading images to FAL storage...")
         
-        # Create data URIs from base64
-        person_uri = f"data:image/jpeg;base64,{user_b64}"
-        clothing_uri = f"data:image/jpeg;base64,{outfit_b64}"
+        # Upload both images to FAL storage
+        try:
+            person_url = await upload_to_fal_storage(user_b64)
+            clothing_url = await upload_to_fal_storage(outfit_b64)
+            print(f"[FAL] Person URL: {person_url[:60]}...")
+            print(f"[FAL] Clothing URL: {clothing_url[:60]}...")
+        except Exception as upload_err:
+            print(f"[FAL] Storage upload failed: {upload_err}")
+            return {"image": None, "error": f"Image upload failed: {str(upload_err)}"}
         
-        # Call FAL virtual try-on
+        # Call FAL virtual try-on with URLs
         async with httpx.AsyncClient(timeout=120.0) as client:
             headers = {
                 "Authorization": f"Key {FAL_KEY}",
@@ -867,13 +886,12 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
             }
             
             resp = await client.post(
-                "https://fal.run/fal-ai/fashn/tryon/v1.6",
+                "https://fal.run/fal-ai/fashn/tryon",
                 headers=headers,
                 json={
-                    "model_image": person_uri,
-                    "garment_image": clothing_uri,
-                    "garment_type": "auto",
-                    "nsfw_filter": True,
+                    "model_image": person_url,
+                    "garment_image": clothing_url,
+                    "category": "auto",
                 },
             )
             
