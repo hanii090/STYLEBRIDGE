@@ -826,100 +826,118 @@ class TryOnResponse(BaseModel):
     error: Optional[str] = None
 
 async def upload_to_fal_storage(base64_data: str) -> str:
-    """Upload base64 image to FAL storage and return URL"""
+    """Upload base64 image to FAL storage and return URL using fal.ai upload endpoint"""
     import base64 as b64_module
+    import io
     
     # Decode base64 to binary
     binary_data = b64_module.b64decode(base64_data)
     
     async with httpx.AsyncClient(timeout=60.0) as client:
-        # Use multipart upload to FAL storage
-        files = {"file": ("image.jpg", binary_data, "image/jpeg")}
-        headers = {"Authorization": f"Key {FAL_KEY}"}
+        # Use the v3 CDN upload endpoint
+        headers = {
+            "Authorization": f"Key {FAL_KEY}",
+            "Content-Type": "image/jpeg",
+        }
         
-        resp = await client.post(
-            "https://fal.ai/api/storage/upload",
-            files=files,
+        resp = await client.put(
+            f"https://v3.fal.media/files/upload/{hash(base64_data[:100])}.jpg",
+            content=binary_data,
             headers=headers,
         )
         
-        if resp.status_code != 200:
-            # Try alternative endpoint
-            resp = await client.post(
-                "https://rest.fal.run/fal-ai/storage/upload",
-                files=files,
-                headers=headers,
-            )
+        if resp.status_code in [200, 201]:
+            data = resp.json()
+            return data.get("url", "")
         
-        if resp.status_code != 200:
-            raise Exception(f"FAL storage upload failed ({resp.status_code}): {resp.text[:200]}")
-        
-        data = resp.json()
-        url = data.get("url") or data.get("file_url") or ""
-        if not url:
-            raise Exception(f"No URL in FAL storage response: {data}")
-        return url
+        # If direct upload fails, return as data URI (FAL accepts this for some models)
+        return f"data:image/jpeg;base64,{base64_data}"
 
 async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
-    """Call FAL.AI virtual try-on API by uploading images to FAL storage first"""
+    """Call FAL.AI virtual try-on API using queue-based approach"""
     if not FAL_KEY:
         return {"image": None, "error": "FAL_KEY not configured"}
     
     try:
-        print("[FAL] Uploading images to FAL storage...")
+        print("[FAL] Starting virtual try-on request...")
         
-        # Upload both images to FAL storage
-        try:
-            person_url = await upload_to_fal_storage(user_b64)
-            clothing_url = await upload_to_fal_storage(outfit_b64)
-            print(f"[FAL] Person URL: {person_url[:60]}...")
-            print(f"[FAL] Clothing URL: {clothing_url[:60]}...")
-        except Exception as upload_err:
-            print(f"[FAL] Storage upload failed: {upload_err}")
-            return {"image": None, "error": f"Image upload failed: {str(upload_err)}"}
+        # Create data URIs - FAL accepts these directly
+        person_uri = f"data:image/jpeg;base64,{user_b64}"
+        clothing_uri = f"data:image/jpeg;base64,{outfit_b64}"
         
-        # Call FAL virtual try-on with URLs
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with httpx.AsyncClient(timeout=180.0) as client:
             headers = {
                 "Authorization": f"Key {FAL_KEY}",
                 "Content-Type": "application/json",
             }
             
+            # Submit to queue
+            print("[FAL] Submitting to queue...")
             resp = await client.post(
-                "https://fal.run/fal-ai/fashn/tryon",
+                "https://queue.fal.run/fal-ai/fashn/tryon",
                 headers=headers,
                 json={
-                    "model_image": person_url,
-                    "garment_image": clothing_url,
+                    "model_image": person_uri,
+                    "garment_image": clothing_uri,
                     "category": "auto",
                 },
             )
             
             if resp.status_code != 200:
-                print(f"[FAL] Error {resp.status_code}: {resp.text[:300]}")
-                return {"image": None, "error": f"FAL API error: {resp.status_code}"}
+                print(f"[FAL] Queue submit error {resp.status_code}: {resp.text[:300]}")
+                return {"image": None, "error": f"FAL queue error: {resp.status_code}"}
             
-            result = resp.json()
-            print(f"[FAL] Response: {str(result)[:200]}")
+            queue_data = resp.json()
+            request_id = queue_data.get("request_id")
+            response_url = queue_data.get("response_url")
             
-            # Get image URL from response
-            if result.get("images") and len(result["images"]) > 0:
-                image_url = result["images"][0].get("url") or result["images"][0]
-            elif result.get("image"):
-                image_url = result["image"].get("url") or result["image"]
-            else:
-                return {"image": None, "error": "No image in FAL response"}
+            if not response_url:
+                return {"image": None, "error": "No response URL from FAL"}
             
-            # Download the generated image
-            img_resp = await client.get(image_url)
-            if img_resp.status_code != 200:
-                return {"image": None, "error": "Failed to download generated image"}
+            print(f"[FAL] Request queued: {request_id}")
             
-            import base64
-            img_b64 = base64.b64encode(img_resp.content).decode("utf-8")
-            print(f"[FAL] ✅ Image generated ({len(img_b64) // 1024}KB)")
+            # Poll for result (max 2 minutes)
+            import asyncio
+            for attempt in range(24):  # 24 * 5s = 120s max
+                await asyncio.sleep(5)
+                
+                result_resp = await client.get(response_url, headers=headers)
+                
+                if result_resp.status_code == 200:
+                    result = result_resp.json()
+                    
+                    # Check if still processing
+                    if result.get("status") in ["IN_QUEUE", "IN_PROGRESS"]:
+                        print(f"[FAL] Still processing... (attempt {attempt + 1})")
+                        continue
+                    
+                    # Get image from result
+                    if result.get("image"):
+                        image_url = result["image"].get("url") or result["image"]
+                        print(f"[FAL] Got image URL: {str(image_url)[:60]}...")
+                        
+                        # Download image
+                        img_resp = await client.get(image_url)
+                        if img_resp.status_code == 200:
+                            import base64 as b64_module
+                            img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
+                            print(f"[FAL] ✅ Image downloaded ({len(img_b64) // 1024}KB)")
+                            return {"image": img_b64, "error": None}
+                    
+                    # Check for errors
+                    if result.get("error"):
+                        return {"image": None, "error": result.get("error")}
+                    
+                    print(f"[FAL] Unexpected result: {str(result)[:200]}")
+                    return {"image": None, "error": "Unexpected FAL response format"}
+                
+                elif result_resp.status_code == 202:
+                    # Still processing
+                    continue
+                else:
+                    print(f"[FAL] Poll error {result_resp.status_code}")
             
-            return {"image": img_b64, "error": None}
+            return {"image": None, "error": "FAL request timed out"}
             
     except Exception as e:
         print(f"[FAL] Error: {str(e)}")
