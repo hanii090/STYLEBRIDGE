@@ -14,30 +14,6 @@ const CORS_HEADERS = {
 };
 
 // ── FAL.AI Virtual Try-On (PRIMARY) ─────────────────────────────────────────
-async function uploadToFalStorage(base64Data: string): Promise<string> {
-  // Convert base64 to blob and upload to FAL storage
-  const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
-  
-  const formData = new FormData();
-  const blob = new Blob([binaryData], { type: 'image/jpeg' });
-  formData.append('file', blob, 'image.jpg');
-  
-  const resp = await fetch('https://fal.run/fal-ai/storage/upload', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Key ${FAL_KEY}`,
-    },
-    body: formData,
-  });
-  
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`FAL storage upload failed: ${errText}`);
-  }
-  
-  const data = await resp.json();
-  return data.url;
-}
 
 async function callFalVirtualTryOn(
   userB64: string,
@@ -49,17 +25,11 @@ async function callFalVirtualTryOn(
   }
 
   try {
-    console.log("[FAL] Uploading images to FAL storage...");
+    console.log("[FAL] Calling virtual try-on with base64 data URIs...");
     
-    // Upload both images to FAL storage first
-    const [personUrl, clothingUrl] = await Promise.all([
-      uploadToFalStorage(userB64),
-      uploadToFalStorage(outfitB64),
-    ]);
-    
-    console.log("[FAL] Images uploaded, calling virtual-try-on API...");
-    console.log("[FAL] Person URL:", personUrl.substring(0, 50) + "...");
-    console.log("[FAL] Clothing URL:", clothingUrl.substring(0, 50) + "...");
+    // Create data URIs from base64
+    const personUri = `data:image/jpeg;base64,${userB64}`;
+    const clothingUri = `data:image/jpeg;base64,${outfitB64}`;
 
     // Call FAL virtual try-on
     const resp = await fetch('https://fal.run/fal-ai/fashn/tryon/v1.6', {
@@ -69,8 +39,8 @@ async function callFalVirtualTryOn(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model_image: personUrl,
-        garment_image: clothingUrl,
+        model_image: personUri,
+        garment_image: clothingUri,
         garment_type: "auto",
         nsfw_filter: true,
       }),

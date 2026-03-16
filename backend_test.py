@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 class ZebaFashionAPITester:
-    def __init__(self, base_url: str = "https://zeba-fashion.preview.emergentagent.com"):
+    def __init__(self, base_url: str = "https://demobackend.emergentagent.com"):
         self.base_url = base_url
         self.local_url = "http://localhost:8001"  # For local testing
         self.tests_run = 0

@@ -667,21 +667,16 @@ async def upload_to_fal_storage(base64_data: str) -> str:
         return data.get("url", "")
 
 async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
-    """Call FAL.AI virtual try-on API"""
+    """Call FAL.AI virtual try-on API using base64 data URIs"""
     if not FAL_KEY:
         return {"image": None, "error": "FAL_KEY not configured"}
     
     try:
-        print("[FAL] Uploading images to FAL storage...")
+        print("[FAL] Calling virtual try-on with base64 data URIs...")
         
-        # Upload both images
-        person_url, clothing_url = await asyncio.gather(
-            upload_to_fal_storage(user_b64),
-            upload_to_fal_storage(outfit_b64),
-        )
-        
-        print(f"[FAL] Person URL: {person_url[:60]}...")
-        print(f"[FAL] Clothing URL: {clothing_url[:60]}...")
+        # Create data URIs from base64
+        person_uri = f"data:image/jpeg;base64,{user_b64}"
+        clothing_uri = f"data:image/jpeg;base64,{outfit_b64}"
         
         # Call FAL virtual try-on
         async with httpx.AsyncClient(timeout=120.0) as client:
@@ -694,8 +689,8 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                 "https://fal.run/fal-ai/fashn/tryon/v1.6",
                 headers=headers,
                 json={
-                    "model_image": person_url,
-                    "garment_image": clothing_url,
+                    "model_image": person_uri,
+                    "garment_image": clothing_uri,
                     "garment_type": "auto",
                     "nsfw_filter": True,
                 },

@@ -451,7 +451,8 @@ export const useCredit = async () => {
 
 // ── Products (Backend API with Supabase fallback) ───────────────────────────
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://zeba-fashion.preview.emergentagent.com';
+// Use environment variable or default to Emergent backend URL
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://demobackend.emergentagent.com';
 
 export interface ProductSearchParams {
   q?: string;
