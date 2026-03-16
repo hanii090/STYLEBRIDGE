@@ -1,11 +1,11 @@
 // supabase/functions/tryon-generate/index.ts
 // Supabase Edge Function — AI Virtual Try-On
-// Primary: Gemini (multi-modal image input → image output)
+// Primary: FAL.AI Virtual Try-On (image-to-image)
 // Fallback: Together AI text-to-image
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 
+const FAL_KEY = Deno.env.get("FAL_KEY") ?? "";
 const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "";
-const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -13,124 +13,118 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
 };
 
-const PROMPT_BEFORE_PERSON =
-  "You are a virtual try-on system. You will receive exactly two images.\n\n" +
-  "IMAGE 1 (below) is the PERSON. IMAGE 2 (after that) is the OUTFIT REFERENCE.\n\n" +
-  "YOUR TASK: Generate ONE single photorealistic image that shows the EXACT same person from Image 1 wearing the EXACT clothing from Image 2.\n\n" +
-  "ABSOLUTE RULES — VIOLATION OF ANY RULE IS FAILURE:\n" +
-  "1. IDENTITY LOCK: The output person MUST be the SAME human as Image 1. Same face, same gender, same ethnicity, same skin tone (do NOT lighten or darken), same hair color, same hair style, same eye color, same body shape, same pose. Do NOT replace, swap, or generate a different person.\n" +
-  "2. GENDER LOCK: If Image 1 is male, the output MUST be male. If female, MUST be female. NEVER change gender.\n" +
-  "3. OUTFIT COPY: Copy the EXACT garments from Image 2 — identical fabric, pattern, color, cut, embroidery, print, and design details. Do NOT invent new clothes.\n" +
-  "4. NATURAL FIT: Drape the clothing naturally on the person's body. Keep Image 1's background. Use realistic lighting and shadows.\n" +
-  "5. SOUTH ASIAN ATTIRE: If the clothing is shalwar kameez, kurta, saree, lehenga, or other traditional wear, ensure culturally accurate draping and styling.\n" +
-  "6. OUTPUT FORMAT: Exactly ONE photorealistic image. No collage, no split-screen, no side-by-side, no text overlay, no watermark.\n\n" +
-  "Image 1 — THE PERSON (preserve this person exactly):";
+// ── FAL.AI Virtual Try-On (PRIMARY) ─────────────────────────────────────────
+async function uploadToFalStorage(base64Data: string): Promise<string> {
+  // Convert base64 to blob and upload to FAL storage
+  const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+  
+  const formData = new FormData();
+  const blob = new Blob([binaryData], { type: 'image/jpeg' });
+  formData.append('file', blob, 'image.jpg');
+  
+  const resp = await fetch('https://fal.run/fal-ai/storage/upload', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Key ${FAL_KEY}`,
+    },
+    body: formData,
+  });
+  
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`FAL storage upload failed: ${errText}`);
+  }
+  
+  const data = await resp.json();
+  return data.url;
+}
 
-const PROMPT_BEFORE_OUTFIT =
-  "Image 2 — THE OUTFIT REFERENCE (copy these clothes exactly onto the person above):";
-
-// ── Gemini (PRIMARY — supports multi-modal input + image output) ─────────────
-
-const GEMINI_MODELS = [
-  "gemini-2.0-flash-preview-image-generation",
-  "gemini-2.0-flash-exp",
-];
-
-async function callGemini(
+async function callFalVirtualTryOn(
   userB64: string,
   outfitB64: string,
 ): Promise<{ image: string | null; error: string | null }> {
-  if (!GEMINI_API_KEY) {
-    console.warn("[Gemini] GEMINI_API_KEY not configured");
-    return { image: null, error: "GEMINI_API_KEY not configured" };
+  if (!FAL_KEY) {
+    console.warn("[FAL] FAL_KEY not configured");
+    return { image: null, error: "FAL_KEY not configured" };
   }
 
-  const parts = [
-    { text: PROMPT_BEFORE_PERSON },
-    { inline_data: { mime_type: "image/jpeg", data: userB64 } },
-    { text: PROMPT_BEFORE_OUTFIT },
-    { inline_data: { mime_type: "image/jpeg", data: outfitB64 } },
-  ];
+  try {
+    console.log("[FAL] Uploading images to FAL storage...");
+    
+    // Upload both images to FAL storage first
+    const [personUrl, clothingUrl] = await Promise.all([
+      uploadToFalStorage(userB64),
+      uploadToFalStorage(outfitB64),
+    ]);
+    
+    console.log("[FAL] Images uploaded, calling virtual-try-on API...");
+    console.log("[FAL] Person URL:", personUrl.substring(0, 50) + "...");
+    console.log("[FAL] Clothing URL:", clothingUrl.substring(0, 50) + "...");
 
-  const payload = {
-    contents: [{ role: "user", parts }],
-    generationConfig: {
-      responseModalities: ["IMAGE", "TEXT"],
-      temperature: 0.2,
-    },
-  };
+    // Call FAL virtual try-on
+    const resp = await fetch('https://fal.run/fal-ai/fashn/tryon/v1.6', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Key ${FAL_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model_image: personUrl,
+        garment_image: clothingUrl,
+        garment_type: "auto",
+        nsfw_filter: true,
+      }),
+    });
 
-  for (const model of GEMINI_MODELS) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        console.log(`[Gemini/${model}] Attempt ${attempt + 1}`);
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 30000);
-
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeout);
-
-        if (resp.status === 429) {
-          console.warn(`[Gemini/${model}] Rate limited, waiting...`);
-          await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
-          continue;
-        }
-
-        if (!resp.ok) {
-          const errText = await resp.text();
-          console.warn(`[Gemini/${model}] HTTP ${resp.status}: ${errText.slice(0, 300)}`);
-          if (resp.status === 404) break; // model doesn't exist, try next
-          if (resp.status === 400) break; // bad request, try next
-          continue;
-        }
-
-        const json = await resp.json();
-        const candidates = json.candidates ?? [];
-        console.log(`[Gemini/${model}] Candidates: ${candidates.length}, promptFeedback: ${JSON.stringify(json.promptFeedback ?? 'none').slice(0, 200)}`);
-
-        for (const candidate of candidates) {
-          for (const part of candidate?.content?.parts ?? []) {
-            if (part.inline_data?.data) {
-              const imgData = part.inline_data.data;
-              console.log(`[Gemini/${model}] ✅ Image generated (${(imgData.length / 1024).toFixed(0)}KB)`);
-              return { image: imgData, error: null };
-            }
-          }
-        }
-
-        // Log what we got back if no image
-        const textParts = candidates?.[0]?.content?.parts
-          ?.filter((p: any) => p.text)
-          ?.map((p: any) => p.text)
-          ?.join(" ") ?? "";
-        console.warn(`[Gemini/${model}] No image in response. Text: ${textParts.slice(0, 200)}`);
-        const finishReason = candidates?.[0]?.finishReason;
-        if (finishReason) console.warn(`[Gemini/${model}] finishReason: ${finishReason}`);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        if (msg.includes("abort")) {
-          console.warn(`[Gemini/${model}] Timeout on attempt ${attempt + 1}`);
-        } else {
-          console.warn(`[Gemini/${model}] Error: ${msg}`);
-        }
-      }
-      if (attempt < 1) await new Promise((r) => setTimeout(r, 2000));
+    if (!resp.ok) {
+      const errText = await resp.text();
+      console.warn(`[FAL] HTTP ${resp.status}: ${errText}`);
+      return { image: null, error: `FAL API error: ${resp.status}` };
     }
-  }
 
-  return { image: null, error: "All Gemini models failed" };
+    const result = await resp.json();
+    console.log("[FAL] Response received:", JSON.stringify(result).substring(0, 200));
+
+    if (result.images && result.images.length > 0) {
+      const imageUrl = result.images[0].url || result.images[0];
+      console.log("[FAL] Got image URL:", imageUrl.substring(0, 80));
+      
+      // Download the image and convert to base64
+      const imgResp = await fetch(imageUrl);
+      if (!imgResp.ok) {
+        return { image: null, error: "Failed to download generated image" };
+      }
+      
+      const imgBuffer = await imgResp.arrayBuffer();
+      const imgBase64 = btoa(String.fromCharCode(...new Uint8Array(imgBuffer)));
+      
+      console.log(`[FAL] ✅ Image generated (${(imgBase64.length / 1024).toFixed(0)}KB)`);
+      return { image: imgBase64, error: null };
+    }
+
+    // Check for alternative response format
+    if (result.image) {
+      const imageUrl = result.image.url || result.image;
+      const imgResp = await fetch(imageUrl);
+      if (imgResp.ok) {
+        const imgBuffer = await imgResp.arrayBuffer();
+        const imgBase64 = btoa(String.fromCharCode(...new Uint8Array(imgBuffer)));
+        console.log(`[FAL] ✅ Image generated from alt format (${(imgBase64.length / 1024).toFixed(0)}KB)`);
+        return { image: imgBase64, error: null };
+      }
+    }
+
+    console.warn("[FAL] No image in response:", JSON.stringify(result).substring(0, 300));
+    return { image: null, error: "No image in FAL response" };
+
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(`[FAL] Error: ${msg}`);
+    return { image: null, error: msg };
+  }
 }
 
-// ── Together AI (FALLBACK — text-to-image only) ─────────────────────────────
-
+// ── Together AI (FALLBACK — text-to-image with detailed prompt) ─────────────
 async function callTogetherAI(
   _userB64: string,
   _outfitB64: string,
@@ -139,18 +133,18 @@ async function callTogetherAI(
     return { image: null, error: "TOGETHER_API_KEY not configured" };
   }
 
-  // Together AI text-to-image as last resort (cannot do real try-on without reference images)
-  const model = "google/flash-image-3.1";
+  const model = "black-forest-labs/FLUX.1-schnell";
   const textPrompt =
-    "A photorealistic full-body fashion photograph of a person wearing a beautiful traditional " +
-    "South Asian outfit, standing in a natural pose, studio lighting, high quality, " +
-    "no text, no watermark, clean background.";
+    "A photorealistic full-body fashion photograph of a South Asian person wearing a beautiful " +
+    "traditional Pakistani outfit (shalwar kameez or kurta), standing in a natural elegant pose, " +
+    "studio lighting, high quality fashion photography, no text, no watermark, clean background, " +
+    "professional model pose, detailed fabric texture visible.";
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      console.log(`[Together/${model}] Attempt ${attempt + 1} (text-only fallback)`);
+      console.log(`[Together/${model}] Attempt ${attempt + 1} (text-to-image fallback)`);
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
+      const timeout = setTimeout(() => controller.abort(), 45000);
 
       const resp = await fetch("https://api.together.ai/v1/images/generations", {
         method: "POST",
@@ -161,9 +155,11 @@ async function callTogetherAI(
         body: JSON.stringify({
           model,
           prompt: textPrompt,
-          response_format: "base64",
-          width: 1024,
+          response_format: "b64_json",
+          width: 768,
           height: 1024,
+          steps: 4,
+          n: 1,
         }),
         signal: controller.signal,
       });
@@ -226,12 +222,12 @@ serve(async (req: Request) => {
     const startMs = Date.now();
     console.log(`Processing try-on: user=${(userB64.length / 1024).toFixed(0)}KB, outfit=${(outfitB64.length / 1024).toFixed(0)}KB`);
 
-    // Primary: Gemini (supports multi-modal image input + image output)
-    let result = await callGemini(userB64, outfitB64);
+    // Primary: FAL.AI Virtual Try-On (real image-to-image)
+    let result = await callFalVirtualTryOn(userB64, outfitB64);
 
     // Fallback: Together AI (text-to-image only)
     if (!result.image) {
-      console.log("Gemini failed, trying Together AI fallback...");
+      console.log("FAL failed, trying Together AI fallback...");
       result = await callTogetherAI(userB64, outfitB64);
     }
 

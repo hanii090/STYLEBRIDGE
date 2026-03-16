@@ -1,4 +1,4 @@
-// app/onboarding/slides.tsx — 5 full-bleed image slides with parallax + haptics
+// app/onboarding/slides.tsx — Professional onboarding slides
 import React, { useRef, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions, Image,
@@ -9,87 +9,115 @@ import Animated, {
   useAnimatedStyle,
   interpolate,
   Extrapolation,
+  FadeIn,
+  FadeInDown,
+  FadeInUp,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { typography } from '../../theme/typography';
+import { typography, fonts } from '../../theme/typography';
 import { colors } from '../../theme/colors';
-
-const SLIDE_IMAGES = [
-  require('../../public/slide1.png'),
-  require('../../public/slide2.png'),
-  require('../../public/slide3.png'),
-  require('../../public/slide4.png'),
-  require('../../public/slide5.png'),
-];
+import { ArrowRight, Camera, Sparkle, TShirt, Heart, Crown } from '../../icons';
 
 const SLIDES = [
   {
     id: 1,
+    icon: Camera,
     tag: 'DISCOVER',
     title: 'Screenshot\nAny Look',
-    subtitle: 'See an outfit on TikTok, Instagram or Pinterest? Screenshot it and try it on instantly.',
+    subtitle: 'See an outfit on TikTok, Instagram, or Pinterest? Screenshot it and bring it to Zeba.',
     accent: colors.accent.primary,
+    gradient: ['#B78762', '#96704D'],
   },
   {
     id: 2,
+    icon: Sparkle,
     tag: 'AI TRY-ON',
     title: 'Try It On\nYourself',
-    subtitle: 'Upload your photo — AI swaps the exact clothes onto you. Your face, your body, new outfit.',
+    subtitle: 'Upload your photo — our AI perfectly fits the outfit onto your body while preserving your features.',
     accent: '#5B9E8A',
+    gradient: ['#5B9E8A', '#3D7A66'],
   },
   {
     id: 3,
-    tag: 'STYLE',
-    title: 'Curated For\nYour Taste',
-    subtitle: 'Gender-specific outfit suggestions from top Pakistani and international brands.',
+    icon: TShirt,
+    tag: 'PAKISTANI BRANDS',
+    title: 'Shop Local\nFashion',
+    subtitle: 'Browse Khaadi, Maria.B, Sana Safinaz, Sapphire and more — find similar styles to buy.',
     accent: colors.metallic.gold,
+    gradient: ['#D4AF37', '#B8962E'],
   },
   {
     id: 4,
+    icon: Heart,
     tag: 'SAVE',
     title: 'Build Your\nLook Book',
-    subtitle: 'Save your favourite try-on results, share with friends, and revisit anytime.',
+    subtitle: 'Save your favorite try-on results, share with friends, and revisit your perfect looks anytime.',
     accent: colors.metallic.rose,
+    gradient: ['#C9A090', '#A88070'],
   },
   {
     id: 5,
+    icon: Crown,
     tag: 'GO PRO',
-    title: 'Unlimited Looks,\nOne Subscription',
-    subtitle: 'Get 1 free try-on per day. Go Pro for unlimited AI try-ons, priority processing, and no ads.',
+    title: 'Unlimited\nTry-Ons',
+    subtitle: 'Get 1 free try-on per day. Go Pro for unlimited AI try-ons with priority processing.',
     accent: colors.metallic.gold,
+    gradient: ['#D4AF37', '#B8962E'],
   },
 ];
 
-function AnimatedDot({ index, scrollX, W, accentColor }: { index: number; scrollX: any; W: number; accentColor: string }) {
+function AnimatedDot({ index, scrollX, W }: { index: number; scrollX: any; W: number }) {
   const style = useAnimatedStyle(() => {
     const inputRange = [(index - 1) * W, index * W, (index + 1) * W];
-    const width = interpolate(scrollX.value, inputRange, [8, 28, 8], Extrapolation.CLAMP);
+    const width = interpolate(scrollX.value, inputRange, [8, 32, 8], Extrapolation.CLAMP);
     const opacity = interpolate(scrollX.value, inputRange, [0.3, 1, 0.3], Extrapolation.CLAMP);
     return { width, opacity };
   });
   return (
-    <Animated.View style={[styles.dot, { backgroundColor: accentColor }, style]} />
+    <Animated.View style={[styles.dot, style]} />
   );
 }
 
-function ParallaxImage({ index, scrollX, W, H, source }: { index: number; scrollX: any; W: number; H: number; source: any }) {
-  const style = useAnimatedStyle(() => {
-    const inputRange = [(index - 1) * W, index * W, (index + 1) * W];
-    const translateX = interpolate(scrollX.value, inputRange, [-W * 0.15, 0, W * 0.15], Extrapolation.CLAMP);
-    const scale = interpolate(scrollX.value, inputRange, [1.1, 1, 1.1], Extrapolation.CLAMP);
-    return { transform: [{ translateX }, { scale }] };
-  });
+function SlideContent({ slide, isActive }: { slide: typeof SLIDES[0]; isActive: boolean }) {
+  const Icon = slide.icon;
+  
   return (
-    <Animated.View style={[{ width: W, height: H, overflow: 'hidden' }, style]}>
-      <Image
-        source={source}
-        style={{ width: W, height: H }}
-        resizeMode="cover"
-      />
-    </Animated.View>
+    <View style={styles.slideContent}>
+      {/* Icon */}
+      <Animated.View 
+        entering={isActive ? FadeInDown.delay(100).duration(400) : undefined}
+        style={[styles.iconWrapper, { backgroundColor: slide.accent + '15' }]}
+      >
+        <Icon size={32} color={slide.accent} weight="fill" />
+      </Animated.View>
+      
+      {/* Tag */}
+      <Animated.View 
+        entering={isActive ? FadeInDown.delay(200).duration(400) : undefined}
+        style={[styles.tagPill, { borderColor: slide.accent + '40', backgroundColor: slide.accent + '10' }]}
+      >
+        <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
+      </Animated.View>
+      
+      {/* Title */}
+      <Animated.Text 
+        entering={isActive ? FadeInDown.delay(300).duration(400) : undefined}
+        style={styles.title}
+      >
+        {slide.title}
+      </Animated.Text>
+      
+      {/* Subtitle */}
+      <Animated.Text 
+        entering={isActive ? FadeInDown.delay(400).duration(400) : undefined}
+        style={styles.subtitle}
+      >
+        {slide.subtitle}
+      </Animated.Text>
+    </View>
   );
 }
 
@@ -101,8 +129,6 @@ export default function SlidesScreen() {
   const [current, setCurrent] = useState(0);
   const scrollX = useSharedValue(0);
   const prevIndex = useRef(0);
-  const isSmall = W < 375;
-  const isLarge = W >= 430;
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (e) => { scrollX.value = e.contentOffset.x; },
@@ -130,46 +156,18 @@ export default function SlidesScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Full-bleed image slides with parallax */}
-      <Animated.ScrollView
-        ref={scrollRef as any}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={scrollHandler}
-        onMomentumScrollEnd={onMomentumEnd}
-        scrollEventThrottle={16}
-        style={StyleSheet.absoluteFillObject}
-        decelerationRate="fast"
-      >
-        {SLIDES.map((s, i) => (
-          <View key={s.id} style={{ width: W, height: H, overflow: 'hidden' }}>
-            <ParallaxImage index={i} scrollX={scrollX} W={W} H={H} source={SLIDE_IMAGES[i]} />
-          </View>
-        ))}
-      </Animated.ScrollView>
-
-      {/* Gradient overlay — heavier at bottom for text readability */}
+      {/* Background gradient based on current slide */}
       <LinearGradient
-        colors={[
-          'rgba(10,8,6,0.35)',
-          'rgba(10,8,6,0.0)',
-          'rgba(10,8,6,0.55)',
-          'rgba(10,8,6,0.95)',
-        ]}
-        locations={[0, 0.3, 0.6, 1]}
+        colors={['#0D0B09', '#1A1512', '#0D0B09']}
         style={StyleSheet.absoluteFillObject}
-        pointerEvents="none"
       />
+      
+      {/* Accent glow */}
+      <View style={[styles.glowCircle, { backgroundColor: slide.accent, opacity: 0.08 }]} />
 
-      {/* Tag pill */}
-      <View style={[styles.tagPill, { top: insets.top + 20, borderColor: slide.accent + '50', backgroundColor: slide.accent + '22' }]}>
-        <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
-      </View>
-
-      {/* Skip */}
+      {/* Skip button */}
       <Pressable
-        style={[styles.skipBtn, { top: insets.top + 16 }]}
+        style={[styles.skipBtn, { top: insets.top + 12 }]}
         onPress={() => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           router.push('/onboarding/quiz');
@@ -179,105 +177,174 @@ export default function SlidesScreen() {
         <Text style={styles.skipText}>Skip</Text>
       </Pressable>
 
-      {/* Bottom content */}
-      <View style={[styles.card, { paddingBottom: insets.bottom + (isSmall ? 22 : 32) }]}>
-        {/* Animated dots */}
-        <View style={styles.dots}>
+      {/* Slides */}
+      <Animated.ScrollView
+        ref={scrollRef as any}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={scrollHandler}
+        onMomentumScrollEnd={onMomentumEnd}
+        scrollEventThrottle={16}
+        style={styles.scrollView}
+        contentContainerStyle={{ paddingTop: insets.top + 80 }}
+        decelerationRate="fast"
+      >
+        {SLIDES.map((s, i) => (
+          <View key={s.id} style={{ width: W }}>
+            <SlideContent slide={s} isActive={current === i} />
+          </View>
+        ))}
+      </Animated.ScrollView>
+
+      {/* Bottom section */}
+      <View style={[styles.bottomSection, { paddingBottom: insets.bottom + 24 }]}>
+        {/* Progress dots */}
+        <View style={styles.dotsContainer}>
           {SLIDES.map((_, i) => (
-            <AnimatedDot key={i} index={i} scrollX={scrollX} W={W} accentColor={slide.accent} />
+            <AnimatedDot key={i} index={i} scrollX={scrollX} W={W} />
           ))}
         </View>
 
-        <Text
-          style={[
-            styles.title,
-            { fontSize: isSmall ? 26 : isLarge ? 36 : 32, lineHeight: isSmall ? 32 : isLarge ? 44 : 40 },
-          ]}
-        >
-          {slide.title}
-        </Text>
-        <Text
-          style={[
-            styles.subtitle,
-            { fontSize: isSmall ? 14 : 16, lineHeight: isSmall ? 22 : 25, marginBottom: isSmall ? 24 : 32 },
-          ]}
-        >
-          {slide.subtitle}
-        </Text>
-
-        <Pressable
-          style={[styles.nextBtn, { backgroundColor: slide.accent }]}
-          onPress={goNext}
-        >
-          <Text style={styles.nextText}>
-            {current === SLIDES.length - 1 ? 'Get Started' : 'Next'}
-          </Text>
+        {/* CTA Button */}
+        <Pressable style={styles.ctaBtn} onPress={goNext}>
+          <LinearGradient
+            colors={slide.gradient}
+            style={styles.ctaGrad}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+          >
+            <Text style={styles.ctaText}>
+              {current === SLIDES.length - 1 ? 'Get Started' : 'Continue'}
+            </Text>
+            <ArrowRight size={20} color="#FFFFFF" weight="bold" />
+          </LinearGradient>
         </Pressable>
+
+        {/* Page indicator */}
+        <Text style={styles.pageIndicator}>
+          {current + 1} of {SLIDES.length}
+        </Text>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0A0806' },
-  tagPill: {
-    position: 'absolute',
-    left: 24,
-    zIndex: 10,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderWidth: 1,
+  container: { 
+    flex: 1, 
+    backgroundColor: '#0D0B09',
   },
-  tagText: {
-    ...typography.labelSmall,
-    letterSpacing: 2.5,
-    fontSize: 10,
-    fontFamily: 'DMSans_700Bold',
+  glowCircle: {
+    position: 'absolute',
+    top: '15%',
+    left: '50%',
+    marginLeft: -150,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
   },
   skipBtn: {
     position: 'absolute',
     right: 24,
     zIndex: 10,
-    padding: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  skipText: { ...typography.bodyMedium, color: 'rgba(255,255,255,0.6)', fontFamily: 'DMSans_500Medium' },
-  card: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 28,
-    paddingTop: 24,
+  skipText: { 
+    fontFamily: fonts.sans.medium,
+    fontSize: 14, 
+    color: 'rgba(255,255,255,0.6)',
+    letterSpacing: 0.3,
   },
-  dots: { flexDirection: 'row', gap: 6, marginBottom: 22 },
-  dot: { height: 4, borderRadius: 2 },
+  scrollView: {
+    flex: 1,
+  },
+  slideContent: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 32,
+    paddingTop: 40,
+  },
+  iconWrapper: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  tagPill: {
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderWidth: 1,
+    marginBottom: 24,
+  },
+  tagText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 11,
+    letterSpacing: 2,
+  },
   title: {
-    ...typography.displayMedium,
-    color: '#FAF7F0',
-    marginBottom: 10,
-    fontSize: 32,
+    fontFamily: fonts.logo.regular,
+    fontSize: 40,
+    color: '#FFFFFF',
+    textAlign: 'center',
+    lineHeight: 48,
+    marginBottom: 20,
   },
   subtitle: {
-    ...typography.bodyMedium,
-    color: 'rgba(250,247,240,0.7)',
-    lineHeight: 25,
-    marginBottom: 32,
+    fontFamily: fonts.sans.regular,
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.6)',
+    textAlign: 'center',
+    lineHeight: 26,
+    paddingHorizontal: 8,
   },
-  nextBtn: {
-    borderRadius: 20,
-    paddingVertical: 18,
-    alignItems: 'center',
-    shadowColor: '#000',
+  bottomSection: {
+    paddingHorizontal: 24,
+    gap: 16,
+  },
+  dotsContainer: { 
+    flexDirection: 'row', 
+    justifyContent: 'center',
+    gap: 8,
+  },
+  dot: { 
+    height: 4, 
+    borderRadius: 2,
+    backgroundColor: colors.accent.primary,
+  },
+  ctaBtn: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    shadowColor: colors.accent.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.35,
     shadowRadius: 16,
     elevation: 10,
   },
-  nextText: {
-    ...typography.labelLarge,
-    color: colors.text.inverse,
-    fontSize: 16,
+  ctaGrad: {
+    paddingVertical: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  ctaText: {
+    fontFamily: fonts.sans.semiBold,
+    color: '#FFFFFF',
+    fontSize: 17,
     letterSpacing: 0.5,
+  },
+  pageIndicator: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.3)',
+    textAlign: 'center',
+    letterSpacing: 1,
   },
 });

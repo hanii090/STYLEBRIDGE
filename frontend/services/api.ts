@@ -263,7 +263,7 @@ export const logout = async () => {
   await supabase.auth.signOut();
 };
 
-// ── Try-on (Supabase Edge Function) ─────────────────────────────────────────
+// ── Try-on (Backend API with Edge Function fallback) ────────────────────────
 
 export interface GenerateTryOnResponse {
   success: boolean;
@@ -278,6 +278,33 @@ export const generateTryOnFromImage = async (data: {
 }, signal?: AbortSignal): Promise<GenerateTryOnResponse> => {
   console.log('[API] generateTryOnFromImage — starting (user photo:', data.user_photo_base64.length, 'chars, outfit:', data.outfit_image_base64.length, 'chars)');
 
+  // Try backend API first (has FAL.AI integration)
+  try {
+    console.log('[API] Trying backend API for try-on...');
+    const resp = await fetch(`${BACKEND_URL}/api/tryon/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+      signal,
+    });
+    
+    if (resp.ok) {
+      const result = await resp.json();
+      console.log('[API] Backend try-on response:', result.success ? 'success' : 'failed');
+      if (result.success && result.generated_image_base64) {
+        return result;
+      }
+    } else {
+      console.warn('[API] Backend try-on failed with status:', resp.status);
+    }
+  } catch (backendErr: any) {
+    console.warn('[API] Backend try-on error:', backendErr?.message);
+  }
+
+  // Fallback to Supabase Edge Function
+  console.log('[API] Falling back to Supabase Edge Function...');
   return fetchWithRetry(
     () => callEdgeFunction('tryon-generate', data, signal),
     {
@@ -422,7 +449,9 @@ export const useCredit = async () => {
   );
 };
 
-// ── Products (direct Supabase) ──────────────────────────────────────────────
+// ── Products (Backend API with Supabase fallback) ───────────────────────────
+
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://zeba-fashion.preview.emergentagent.com';
 
 export interface ProductSearchParams {
   q?: string;
@@ -440,6 +469,31 @@ export const searchProducts = async (params: ProductSearchParams) => {
   return fetchWithRetry(
     async () => {
       console.log('[API] searchProducts —', JSON.stringify(params));
+      
+      // Try backend API first (has scraped Pakistani brand products)
+      try {
+        const queryParams = new URLSearchParams();
+        if (params.q) queryParams.append('q', params.q);
+        if (params.category) queryParams.append('category', params.category);
+        if (params.brand_id) queryParams.append('brand_id', params.brand_id);
+        if (params.gender) queryParams.append('gender', params.gender);
+        if (params.min_price) queryParams.append('min_price', String(params.min_price));
+        if (params.max_price) queryParams.append('max_price', String(params.max_price));
+        queryParams.append('limit', String(params.limit || 30));
+        
+        const resp = await fetch(`${BACKEND_URL}/api/products?${queryParams.toString()}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.products && data.products.length > 0) {
+            console.log('[API] searchProducts — got', data.products.length, 'from backend');
+            return { products: data.products };
+          }
+        }
+      } catch (backendErr) {
+        console.warn('[API] Backend products failed, trying Supabase:', backendErr);
+      }
+      
+      // Fallback to Supabase
       let query = supabase
         .from('products')
         .select('*')
@@ -465,6 +519,21 @@ export const searchProducts = async (params: ProductSearchParams) => {
 export const getBrands = async () => {
   return fetchWithRetry(
     async () => {
+      // Try backend API first
+      try {
+        const resp = await fetch(`${BACKEND_URL}/api/brands`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.brands && data.brands.length > 0) {
+            console.log('[API] getBrands — got', data.brands.length, 'from backend');
+            return { brands: data.brands };
+          }
+        }
+      } catch (backendErr) {
+        console.warn('[API] Backend brands failed, trying Supabase:', backendErr);
+      }
+      
+      // Fallback to Supabase
       const { data, error } = await supabase
         .from('products')
         .select('brand_id, brand_name')

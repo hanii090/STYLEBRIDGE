@@ -4,7 +4,7 @@
 import "https://deno.land/x/xhr@0.3.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "";
+const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "742f5397e7a1a274205a5faf598a9b44e170ed16f68ac01d679e1f3b20988499";
 const TOGETHER_URL = "https://api.together.ai/v1/chat/completions";
 const TEXT_MODEL = "meta-llama/Llama-3.3-70B-Instruct-Turbo";
 const VISION_MODEL = "meta-llama/Llama-3.2-90B-Vision-Instruct-Turbo";
