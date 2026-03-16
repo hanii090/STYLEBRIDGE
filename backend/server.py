@@ -854,16 +854,50 @@ async def upload_to_fal_storage(base64_data: str) -> str:
         return f"data:image/jpeg;base64,{base64_data}"
 
 async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
-    """Call FAL.AI virtual try-on API using queue-based approach"""
+    """Call FAL.AI virtual try-on API using synchronous endpoint with compressed images"""
     if not FAL_KEY:
         return {"image": None, "error": "FAL_KEY not configured"}
     
     try:
-        print("[FAL] Starting virtual try-on request...")
+        import base64 as b64_module
+        from PIL import Image
+        import io
         
-        # Create data URIs - FAL accepts these directly
-        person_uri = f"data:image/jpeg;base64,{user_b64}"
-        clothing_uri = f"data:image/jpeg;base64,{outfit_b64}"
+        print("[FAL] Compressing and preparing images...")
+        
+        # Compress user image
+        user_bytes = b64_module.b64decode(user_b64)
+        user_img = Image.open(io.BytesIO(user_bytes))
+        if user_img.mode == 'RGBA':
+            user_img = user_img.convert('RGB')
+        # Resize if too large (max 1024px on longest side)
+        max_size = 1024
+        if max(user_img.size) > max_size:
+            ratio = max_size / max(user_img.size)
+            new_size = (int(user_img.width * ratio), int(user_img.height * ratio))
+            user_img = user_img.resize(new_size, Image.LANCZOS)
+        user_buffer = io.BytesIO()
+        user_img.save(user_buffer, format='JPEG', quality=85)
+        user_compressed = b64_module.b64encode(user_buffer.getvalue()).decode('utf-8')
+        
+        # Compress outfit image
+        outfit_bytes = b64_module.b64decode(outfit_b64)
+        outfit_img = Image.open(io.BytesIO(outfit_bytes))
+        if outfit_img.mode == 'RGBA':
+            outfit_img = outfit_img.convert('RGB')
+        if max(outfit_img.size) > max_size:
+            ratio = max_size / max(outfit_img.size)
+            new_size = (int(outfit_img.width * ratio), int(outfit_img.height * ratio))
+            outfit_img = outfit_img.resize(new_size, Image.LANCZOS)
+        outfit_buffer = io.BytesIO()
+        outfit_img.save(outfit_buffer, format='JPEG', quality=85)
+        outfit_compressed = b64_module.b64encode(outfit_buffer.getvalue()).decode('utf-8')
+        
+        print(f"[FAL] Compressed: user={len(user_compressed)//1024}KB, outfit={len(outfit_compressed)//1024}KB")
+        
+        # Create data URIs
+        person_uri = f"data:image/jpeg;base64,{user_compressed}"
+        clothing_uri = f"data:image/jpeg;base64,{outfit_compressed}"
         
         async with httpx.AsyncClient(timeout=180.0) as client:
             headers = {
@@ -871,10 +905,10 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                 "Content-Type": "application/json",
             }
             
-            # Submit to queue
-            print("[FAL] Submitting to queue...")
+            # Try synchronous endpoint first
+            print("[FAL] Calling synchronous API...")
             resp = await client.post(
-                "https://queue.fal.run/fal-ai/fashn/tryon",
+                "https://fal.run/fal-ai/fashn/tryon",
                 headers=headers,
                 json={
                     "model_image": person_uri,
@@ -883,64 +917,34 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                 },
             )
             
-            if resp.status_code != 200:
-                print(f"[FAL] Queue submit error {resp.status_code}: {resp.text[:300]}")
-                return {"image": None, "error": f"FAL queue error: {resp.status_code}"}
-            
-            queue_data = resp.json()
-            request_id = queue_data.get("request_id")
-            response_url = queue_data.get("response_url")
-            
-            if not response_url:
-                return {"image": None, "error": "No response URL from FAL"}
-            
-            print(f"[FAL] Request queued: {request_id}")
-            
-            # Poll for result (max 2 minutes)
-            import asyncio
-            for attempt in range(24):  # 24 * 5s = 120s max
-                await asyncio.sleep(5)
+            if resp.status_code == 200:
+                result = resp.json()
+                print(f"[FAL] Response: {str(result)[:200]}")
                 
-                result_resp = await client.get(response_url, headers=headers)
+                # Get image from result
+                image_url = None
+                if result.get("image"):
+                    image_url = result["image"].get("url") if isinstance(result["image"], dict) else result["image"]
+                elif result.get("images") and len(result["images"]) > 0:
+                    image_url = result["images"][0].get("url") if isinstance(result["images"][0], dict) else result["images"][0]
                 
-                if result_resp.status_code == 200:
-                    result = result_resp.json()
-                    
-                    # Check if still processing
-                    if result.get("status") in ["IN_QUEUE", "IN_PROGRESS"]:
-                        print(f"[FAL] Still processing... (attempt {attempt + 1})")
-                        continue
-                    
-                    # Get image from result
-                    if result.get("image"):
-                        image_url = result["image"].get("url") or result["image"]
-                        print(f"[FAL] Got image URL: {str(image_url)[:60]}...")
-                        
-                        # Download image
-                        img_resp = await client.get(image_url)
-                        if img_resp.status_code == 200:
-                            import base64 as b64_module
-                            img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
-                            print(f"[FAL] ✅ Image downloaded ({len(img_b64) // 1024}KB)")
-                            return {"image": img_b64, "error": None}
-                    
-                    # Check for errors
-                    if result.get("error"):
-                        return {"image": None, "error": result.get("error")}
-                    
-                    print(f"[FAL] Unexpected result: {str(result)[:200]}")
-                    return {"image": None, "error": "Unexpected FAL response format"}
+                if image_url:
+                    print(f"[FAL] Downloading result from: {image_url[:60]}...")
+                    img_resp = await client.get(image_url)
+                    if img_resp.status_code == 200:
+                        img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
+                        print(f"[FAL] ✅ Success! Image size: {len(img_b64)//1024}KB")
+                        return {"image": img_b64, "error": None}
                 
-                elif result_resp.status_code == 202:
-                    # Still processing
-                    continue
-                else:
-                    print(f"[FAL] Poll error {result_resp.status_code}")
+                return {"image": None, "error": "No image URL in response"}
             
-            return {"image": None, "error": "FAL request timed out"}
+            print(f"[FAL] Error {resp.status_code}: {resp.text[:500]}")
+            return {"image": None, "error": f"FAL error {resp.status_code}: {resp.text[:200]}"}
             
     except Exception as e:
         print(f"[FAL] Error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return {"image": None, "error": str(e)}
 
 async def call_together_ai_fallback() -> dict:
