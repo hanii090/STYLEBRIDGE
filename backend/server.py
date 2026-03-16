@@ -822,6 +822,7 @@ class TryOnRequest(BaseModel):
 class TryOnResponse(BaseModel):
     success: bool
     generated_image_base64: str = ""
+    generated_image_url: Optional[str] = None
     match_assessment: str = ""
     error: Optional[str] = None
 
@@ -854,85 +855,74 @@ async def upload_to_fal_storage(base64_data: str) -> str:
         return f"data:image/jpeg;base64,{base64_data}"
 
 async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
-    """Call FAL.AI virtual try-on API using synchronous endpoint with compressed images"""
+    """Call FAL.AI virtual try-on API by uploading images to Cloudinary first"""
     if not FAL_KEY:
         return {"image": None, "error": "FAL_KEY not configured"}
     
     try:
+        import cloudinary
+        import cloudinary.uploader
         import base64 as b64_module
-        from PIL import Image
-        import io
+        import uuid
         
-        print("[FAL] Compressing and preparing images...")
+        # Configure Cloudinary
+        cloudinary_url = os.environ.get("CLOUDINARY_URL", "")
+        if not cloudinary_url:
+            return {"image": None, "error": "CLOUDINARY_URL not configured"}
         
-        # Helper to decode and validate base64
-        def decode_and_open_image(b64_str: str, name: str) -> Image.Image:
-            # Clean base64 string
+        print("[TryOn] Uploading images to Cloudinary...")
+        
+        # Clean base64 strings
+        def clean_b64(b64_str: str) -> str:
             b64_clean = b64_str.strip()
             if "," in b64_clean:
                 b64_clean = b64_clean.split(",")[1]
-            
-            # Fix padding if needed
+            # Fix padding
             padding = 4 - (len(b64_clean) % 4)
             if padding != 4:
                 b64_clean += "=" * padding
+            return b64_clean
+        
+        user_clean = clean_b64(user_b64)
+        outfit_clean = clean_b64(outfit_b64)
+        
+        # Upload to Cloudinary
+        try:
+            user_result = cloudinary.uploader.upload(
+                f"data:image/jpeg;base64,{user_clean}",
+                folder="zeba_tryon",
+                public_id=f"user_{uuid.uuid4().hex[:8]}",
+                resource_type="image"
+            )
+            user_url = user_result.get("secure_url")
+            print(f"[TryOn] User image uploaded: {user_url[:60]}...")
             
-            try:
-                img_bytes = b64_module.b64decode(b64_clean)
-            except Exception as e:
-                raise ValueError(f"Failed to decode {name} base64: {e}")
-            
-            try:
-                img = Image.open(io.BytesIO(img_bytes))
-                return img
-            except Exception as e:
-                raise ValueError(f"Failed to open {name} image: {e}")
+            outfit_result = cloudinary.uploader.upload(
+                f"data:image/jpeg;base64,{outfit_clean}",
+                folder="zeba_tryon",
+                public_id=f"outfit_{uuid.uuid4().hex[:8]}",
+                resource_type="image"
+            )
+            outfit_url = outfit_result.get("secure_url")
+            print(f"[TryOn] Outfit image uploaded: {outfit_url[:60]}...")
+        except Exception as upload_err:
+            print(f"[TryOn] Cloudinary upload failed: {upload_err}")
+            return {"image": None, "error": f"Image upload failed: {str(upload_err)}"}
         
-        # Process user image
-        user_img = decode_and_open_image(user_b64, "user")
-        if user_img.mode == 'RGBA':
-            user_img = user_img.convert('RGB')
-        max_size = 1024
-        if max(user_img.size) > max_size:
-            ratio = max_size / max(user_img.size)
-            new_size = (int(user_img.width * ratio), int(user_img.height * ratio))
-            user_img = user_img.resize(new_size, Image.LANCZOS)
-        user_buffer = io.BytesIO()
-        user_img.save(user_buffer, format='JPEG', quality=85)
-        user_compressed = b64_module.b64encode(user_buffer.getvalue()).decode('utf-8')
-        
-        # Process outfit image
-        outfit_img = decode_and_open_image(outfit_b64, "outfit")
-        if outfit_img.mode == 'RGBA':
-            outfit_img = outfit_img.convert('RGB')
-        if max(outfit_img.size) > max_size:
-            ratio = max_size / max(outfit_img.size)
-            new_size = (int(outfit_img.width * ratio), int(outfit_img.height * ratio))
-            outfit_img = outfit_img.resize(new_size, Image.LANCZOS)
-        outfit_buffer = io.BytesIO()
-        outfit_img.save(outfit_buffer, format='JPEG', quality=85)
-        outfit_compressed = b64_module.b64encode(outfit_buffer.getvalue()).decode('utf-8')
-        
-        print(f"[FAL] Compressed: user={len(user_compressed)//1024}KB ({user_img.size}), outfit={len(outfit_compressed)//1024}KB ({outfit_img.size})")
-        
-        # Create data URIs
-        person_uri = f"data:image/jpeg;base64,{user_compressed}"
-        clothing_uri = f"data:image/jpeg;base64,{outfit_compressed}"
-        
+        # Call FAL.AI with URLs
+        print("[FAL] Calling FAL API with Cloudinary URLs...")
         async with httpx.AsyncClient(timeout=180.0) as client:
             headers = {
                 "Authorization": f"Key {FAL_KEY}",
                 "Content-Type": "application/json",
             }
             
-            # Try synchronous endpoint first
-            print("[FAL] Calling FAL API...")
             resp = await client.post(
                 "https://fal.run/fal-ai/fashn/tryon",
                 headers=headers,
                 json={
-                    "model_image": person_uri,
-                    "garment_image": clothing_uri,
+                    "model_image": user_url,
+                    "garment_image": outfit_url,
                     "category": "auto",
                 },
             )
@@ -949,12 +939,9 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                     image_url = result["images"][0].get("url") if isinstance(result["images"][0], dict) else result["images"][0]
                 
                 if image_url:
-                    print(f"[FAL] Downloading result from: {image_url[:60]}...")
-                    img_resp = await client.get(image_url)
-                    if img_resp.status_code == 200:
-                        img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
-                        print(f"[FAL] ✅ Success! Image size: {len(img_b64)//1024}KB")
-                        return {"image": img_b64, "error": None}
+                    print(f"[FAL] ✅ Success! Result URL: {image_url[:60]}...")
+                    # Return the URL directly instead of downloading
+                    return {"image": image_url, "image_url": image_url, "error": None}
                 
                 return {"image": None, "error": "No image URL in response"}
             
@@ -962,9 +949,6 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
             print(f"[FAL] Error {resp.status_code}: {error_text}")
             return {"image": None, "error": f"FAL error {resp.status_code}: {error_text[:200]}"}
             
-    except ValueError as ve:
-        print(f"[FAL] Validation error: {str(ve)}")
-        return {"image": None, "error": str(ve)}
     except Exception as e:
         print(f"[FAL] Error: {str(e)}")
         import traceback
@@ -1036,16 +1020,18 @@ async def generate_tryon(request: TryOnRequest):
     # Use FAL.AI only for real virtual try-on
     result = await call_fal_virtual_tryon(user_b64, outfit_b64)
     
-    if result.get("image"):
+    if result.get("image") or result.get("image_url"):
         return TryOnResponse(
             success=True,
-            generated_image_base64=result["image"],
+            generated_image_base64=result.get("image", ""),
+            generated_image_url=result.get("image_url"),
             match_assessment="Here's how you'd look in that outfit! Your features are preserved perfectly.",
         )
     
     return TryOnResponse(
         success=False,
         generated_image_base64="",
+        generated_image_url=None,
         match_assessment="We couldn't generate the try-on image. Please ensure you upload a clear full-body photo.",
         error=result.get("error", "Generation failed"),
     )

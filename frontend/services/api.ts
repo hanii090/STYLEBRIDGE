@@ -306,6 +306,7 @@ export const logout = async () => {
 export interface GenerateTryOnResponse {
   success: boolean;
   generated_image_base64: string;
+  generated_image_url?: string;
   match_assessment: string;
   error?: string;
 }
