@@ -29,16 +29,28 @@ async function callEdgeFunction(fnName: string, body: object, signal?: AbortSign
     console.warn(`[API] functions.invoke threw:`, invokeErr?.message);
   }
 
-  // Fallback: raw fetch with explicit token
-  const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token ?? '';
-  console.log(`[API] Fallback fetch — hasSession: ${!!session}, tokenLen: ${token.length}`);
+  // Fallback: raw fetch — try refreshed session token, then anon key
+  let token = '';
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.access_token) {
+      token = session.access_token;
+    } else {
+      // Try refreshing the session
+      const { data: refreshData } = await supabase.auth.refreshSession();
+      token = refreshData?.session?.access_token ?? '';
+    }
+  } catch {
+    console.warn('[API] Could not get session for fallback');
+  }
+  const authToken = token || SUPABASE_ANON_KEY;
+  console.log(`[API] Fallback fetch — hasToken: ${!!token}, usingAnon: ${!token}`);
 
   const resp = await fetch(`${SUPABASE_URL}/functions/v1/${fnName}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token || SUPABASE_ANON_KEY}`,
+      'Authorization': `Bearer ${authToken}`,
       'apikey': SUPABASE_ANON_KEY,
     },
     body: JSON.stringify(body),

@@ -33,7 +33,6 @@ const PROMPT_BEFORE_OUTFIT =
 
 const GEMINI_MODELS = [
   "gemini-2.0-flash-preview-image-generation",
-  "gemini-2.0-flash-exp-image-generation",
   "gemini-2.0-flash-exp",
 ];
 
@@ -68,7 +67,7 @@ async function callGemini(
       try {
         console.log(`[Gemini/${model}] Attempt ${attempt + 1}`);
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 60000);
+        const timeout = setTimeout(() => controller.abort(), 30000);
 
         const resp = await fetch(url, {
           method: "POST",
@@ -151,7 +150,7 @@ async function callTogetherAI(
     try {
       console.log(`[Together/${model}] Attempt ${attempt + 1} (text-only fallback)`);
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 60000);
+      const timeout = setTimeout(() => controller.abort(), 30000);
 
       const resp = await fetch("https://api.together.ai/v1/images/generations", {
         method: "POST",
@@ -224,6 +223,7 @@ serve(async (req: Request) => {
     const userB64 = user_photo_base64.includes(",") ? user_photo_base64.split(",")[1] : user_photo_base64;
     const outfitB64 = outfit_image_base64.includes(",") ? outfit_image_base64.split(",")[1] : outfit_image_base64;
 
+    const startMs = Date.now();
     console.log(`Processing try-on: user=${(userB64.length / 1024).toFixed(0)}KB, outfit=${(outfitB64.length / 1024).toFixed(0)}KB`);
 
     // Primary: Gemini (supports multi-modal image input + image output)
@@ -235,7 +235,9 @@ serve(async (req: Request) => {
       result = await callTogetherAI(userB64, outfitB64);
     }
 
+    const elapsed = ((Date.now() - startMs) / 1000).toFixed(1);
     if (result.image) {
+      console.log(`✅ Try-on complete in ${elapsed}s`);
       return new Response(
         JSON.stringify({
           success: true,
@@ -246,6 +248,7 @@ serve(async (req: Request) => {
       );
     }
 
+    console.warn(`❌ Try-on failed in ${elapsed}s: ${result.error}`);
     return new Response(
       JSON.stringify({
         success: false,
