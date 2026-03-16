@@ -5,35 +5,28 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius, spacing } from '../../theme/spacing';
 
-type Direction = 'westernToDesi' | 'desiToWestern' | 'fusion';
+type Direction = 'westernToDesi' | 'desiToWestern' | 'fusion' | 'western-to-desi' | 'desi-to-western' | string;
 
 interface DirectionTagProps {
   direction: Direction;
   size?: 'small' | 'medium';
 }
 
+const FALLBACK = { label: 'Fusion', bg: '#F0EDE5', text: '#8B7355' };
+
 export const DirectionTag: React.FC<DirectionTagProps> = ({
   direction,
   size = 'medium',
 }) => {
   const getConfig = () => {
-    switch (direction) {
-      case 'westernToDesi':
-        return {
-          label: 'Western → Desi',
-          ...colors.direction.westernToDesi,
-        };
-      case 'desiToWestern':
-        return {
-          label: 'Desi → Western',
-          ...colors.direction.desiToWestern,
-        };
-      case 'fusion':
-        return {
-          label: 'Fusion',
-          ...colors.direction.fusion,
-        };
-    }
+    const d = (direction ?? '').toLowerCase().replace(/[-_\s]/g, '');
+    if (d.includes('westerntodesi') || d.includes('western'))
+      return { label: 'Western → Desi', ...colors.direction.westernToDesi };
+    if (d.includes('desitowestern') || d.includes('desi'))
+      return { label: 'Desi → Western', ...colors.direction.desiToWestern };
+    if (d.includes('fusion'))
+      return { label: 'Fusion', ...colors.direction.fusion };
+    return FALLBACK;
   };
 
   const config = getConfig();

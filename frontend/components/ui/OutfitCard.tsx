@@ -92,7 +92,7 @@ export const OutfitCard: React.FC<OutfitCardProps> = ({
           style={StyleSheet.absoluteFillObject}
         />
       )}
-      {!hasError ? (
+      {!hasError && image ? (
         <Image
           source={{ uri: image }}
           style={styles.image}

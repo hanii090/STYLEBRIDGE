@@ -1,6 +1,6 @@
-// app/tryon/processing.tsx — Fullscreen AI try-on loading (modernized multi-ring)
+// app/tryon/processing.tsx — Clean AI processing screen
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, Dimensions, Image } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -17,107 +17,56 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Sparkle } from '../../icons';
-import { useStore } from '../../store/useStore';
+import { useStore, type SavedLook } from '../../store/useStore';
 import { generateTryOnFromImage } from '../../services/api';
 import { usePurchases } from '../../hooks/usePurchases';
+import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
-import { radius } from '../../theme/spacing';
+
+const { width: SW } = Dimensions.get('window');
 
 const STEPS = [
-  'Analysing your screenshot…',
-  'Detecting outfit pieces…',
-  'Mapping your body shape…',
-  'Fitting clothes to you…',
-  'Refining the details…',
-  'Almost there…',
+  'Analysing your photos',
+  'Detecting outfit details',
+  'Mapping body shape',
+  'Fitting clothes to you',
+  'Adjusting lighting',
+  'Refining details',
+  'Finalising your look',
 ];
 
-function PulsingRing({ size, delay, color }: { size: number; delay: number; color: string }) {
-  const progress = useSharedValue(0);
+// ── Pulsing ring ─────────────────────────────────────────────────────────────
+function PulseRing({ size, delay, color }: { size: number; delay: number; color: string }) {
+  const pulse = useSharedValue(0);
   useEffect(() => {
-    progress.value = withDelay(
-      delay,
-      withRepeat(
-        withTiming(1, { duration: 2400, easing: Easing.out(Easing.cubic) }),
-        -1,
-        false,
-      ),
-    );
+    pulse.value = withDelay(delay, withRepeat(
+      withSequence(
+        withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
+      ), -1, false,
+    ));
   }, []);
-  const style = useAnimatedStyle(() => {
-    const scale = interpolate(progress.value, [0, 1], [0.6, 1.3]);
-    const opacity = interpolate(progress.value, [0, 0.4, 1], [0.6, 0.3, 0]);
-    return { transform: [{ scale }], opacity };
-  });
-  return (
-    <Animated.View
-      style={[
-        {
-          position: 'absolute',
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          borderWidth: 2,
-          borderColor: color,
-        },
-        style,
-      ]}
-    />
-  );
-}
-
-function FloatingDot({ angle, distance, delay }: { angle: number; distance: number; delay: number }) {
-  const progress = useSharedValue(0);
-  useEffect(() => {
-    progress.value = withDelay(
-      delay,
-      withRepeat(
-        withSequence(
-          withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-          withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-        ),
-        -1,
-        false,
-      ),
-    );
-  }, []);
-  const rad = (angle * Math.PI) / 180;
-  const x = Math.cos(rad) * distance;
-  const y = Math.sin(rad) * distance;
   const style = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.5, 1], [0.2, 0.7, 0.2]),
-    transform: [
-      { translateX: x + interpolate(progress.value, [0, 1], [0, 6]) },
-      { translateY: y + interpolate(progress.value, [0, 1], [0, -6]) },
-      { scale: interpolate(progress.value, [0, 0.5, 1], [0.8, 1.2, 0.8]) },
-    ],
+    opacity: interpolate(pulse.value, [0, 1], [0.1, 0.3]),
+    transform: [{ scale: interpolate(pulse.value, [0, 1], [0.95, 1.06]) }],
   }));
   return (
-    <Animated.View
-      style={[
-        {
-          position: 'absolute',
-          width: 6,
-          height: 6,
-          borderRadius: 3,
-          backgroundColor: colors.accent.primary,
-        },
-        style,
-      ]}
-    />
+    <Animated.View style={[{
+      position: 'absolute', width: size, height: size, borderRadius: size / 2,
+      borderWidth: 1, borderColor: color,
+    }, style]} />
   );
 }
 
 export default function ProcessingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { pendingTryOn, setPendingTryOn, setTryOnResult, setTryOnAssessment } = useStore();
+  const { pendingTryOn, setPendingTryOn, setTryOnResult, setTryOnAssessment, addSavedLook } = useStore();
   const { recordUsage } = usePurchases();
 
   const stepIndex = useRef(0);
-  const [stepText, setStepText] = React.useState(STEPS[0]);
+  const [currentStep, setCurrentStep] = React.useState(STEPS[0]);
+  const [percentText, setPercentText] = React.useState('0%');
 
   // Progress bar
   const progressWidth = useSharedValue(0);
@@ -125,17 +74,34 @@ export default function ProcessingScreen() {
     width: `${progressWidth.value}%` as any,
   }));
 
+  // Dot spinner
+  const dotRotation = useSharedValue(0);
   useEffect(() => {
-    // Animate progress bar slowly from 0 to ~90% over 60s
-    progressWidth.value = withTiming(90, { duration: 60000, easing: Easing.linear });
+    dotRotation.value = withRepeat(
+      withTiming(360, { duration: 3000, easing: Easing.linear }), -1, false,
+    );
+  }, []);
+  const dotStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${dotRotation.value}deg` }],
+  }));
 
-    // Cycle step text
-    const interval = setInterval(() => {
+  useEffect(() => {
+    progressWidth.value = withTiming(90, { duration: 70000, easing: Easing.bezierFn(0.1, 0.4, 0.2, 1) });
+
+    const stepInterval = setInterval(() => {
       stepIndex.current = (stepIndex.current + 1) % STEPS.length;
-      setStepText(STEPS[stepIndex.current]);
-    }, 2800);
+      setCurrentStep(STEPS[stepIndex.current]);
+    }, 4000);
 
-    return () => clearInterval(interval);
+    const pctInterval = setInterval(() => {
+      setPercentText((prev) => {
+        const n = parseInt(prev) || 0;
+        if (n >= 90) return '90%';
+        return `${Math.min(n + 1, 90)}%`;
+      });
+    }, 780);
+
+    return () => { clearInterval(stepInterval); clearInterval(pctInterval); };
   }, []);
 
   useEffect(() => {
@@ -154,16 +120,8 @@ export default function ProcessingScreen() {
       controller.abort();
       Alert.alert(
         'Taking too long',
-        'The AI wasn\'t able to generate your look in time. This can happen with complex outfits or unclear photos.',
-        [
-          {
-            text: 'Try Again',
-            onPress: () => {
-              setPendingTryOn(null);
-              router.replace('/');
-            },
-          },
-        ]
+        'The AI wasn\'t able to generate your look in time. Try again with clearer photos.',
+        [{ text: 'OK', onPress: () => { setPendingTryOn(null); router.replace('/'); } }],
       );
     }, TIMEOUT_MS);
 
@@ -176,16 +134,32 @@ export default function ProcessingScreen() {
         clearTimeout(timer);
         const hasImage = !!(res.generated_image_base64 && res.generated_image_base64.length > 100);
         if (hasImage) {
-          // Only record usage on successful generation
           await recordUsage();
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           progressWidth.value = withTiming(100, { duration: 300 });
+          setPercentText('100%');
           setTryOnResult(res.generated_image_base64);
           setTryOnAssessment(res.match_assessment ?? null);
+
+          // Auto-save
+          try {
+            const id = Date.now().toString();
+            const meta = await saveLookToDisk(id, res.generated_image_base64);
+            const look: SavedLook = {
+              id: meta.id,
+              imageBase64: '',
+              createdAt: meta.createdAt,
+              fileUri: getLookUri(meta.id),
+            };
+            addSavedLook(look);
+            console.log('[AutoSave] Look saved:', meta.id);
+          } catch (saveErr) {
+            console.warn('[AutoSave] Failed:', saveErr);
+          }
+
           setPendingTryOn(null);
-          setTimeout(() => router.replace('/tryon/result'), 350);
+          setTimeout(() => router.replace('/tryon/result'), 400);
         } else {
-          // Generation returned but no image — don't consume credit
           console.warn('Try-on returned no image:', res.error || res.match_assessment);
           setTryOnResult(null);
           setTryOnAssessment(res.match_assessment ?? null);
@@ -203,56 +177,84 @@ export default function ProcessingScreen() {
         router.replace('/tryon/result');
       });
 
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      controller.abort();
-    };
+    return () => { cancelled = true; clearTimeout(timer); controller.abort(); };
   }, []);
 
+  const userThumb = pendingTryOn?.userPhoto
+    ? `data:image/jpeg;base64,${pendingTryOn.userPhoto.slice(0, 200000)}`
+    : null;
+  const outfitThumb = pendingTryOn?.outfitPhoto
+    ? `data:image/jpeg;base64,${pendingTryOn.outfitPhoto.slice(0, 200000)}`
+    : null;
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top + 12 }]}>
       <LinearGradient
-        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
-        locations={[0, 0.5, 1]}
+        colors={['#FDFBF9', '#F8F3EE', '#F3EDE6']}
         style={StyleSheet.absoluteFill}
       />
 
-      <Animated.View entering={FadeIn.duration(400)} style={styles.center}>
-        {/* Multi-ring pulse */}
-        <View style={styles.ringWrapper}>
-          <PulsingRing size={160} delay={0} color={colors.accent.primary + '40'} />
-          <PulsingRing size={140} delay={400} color={colors.accent.primary + '50'} />
-          <PulsingRing size={120} delay={800} color={colors.accent.primary + '60'} />
-
-          {/* Floating dots */}
-          <FloatingDot angle={0} distance={55} delay={0} />
-          <FloatingDot angle={72} distance={55} delay={300} />
-          <FloatingDot angle={144} distance={55} delay={600} />
-          <FloatingDot angle={216} distance={55} delay={900} />
-          <FloatingDot angle={288} distance={55} delay={1200} />
-
-          {/* Inner circle */}
-          <LinearGradient
-            colors={[colors.accent.gradient1, colors.accent.gradient2]}
-            style={styles.innerCircle}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <Sparkle size={32} color={colors.text.inverse} weight="fill" />
-          </LinearGradient>
-        </View>
-
-        <Animated.View entering={FadeInUp.delay(200).duration(400)} style={styles.textContainer}>
-          <Text style={styles.title}>Creating your look</Text>
-          <Animated.Text key={stepText} entering={FadeIn.duration(500)} style={styles.stepText}>
-            {stepText}
-          </Animated.Text>
-        </Animated.View>
+      {/* Header */}
+      <Animated.View entering={FadeIn.delay(100).duration(400)} style={styles.header}>
+        <Text style={styles.headerLabel}>AI VIRTUAL TRY-ON</Text>
       </Animated.View>
 
-      {/* Progress bar */}
-      <View style={[styles.bottomSection, { paddingBottom: insets.bottom + 24 }]}>
+      {/* Center visual */}
+      <View style={styles.center}>
+        {/* Thumbnails side by side */}
+        <Animated.View entering={FadeIn.delay(200).duration(500)} style={styles.thumbRow}>
+          {outfitThumb ? (
+            <View style={styles.thumbCard}>
+              <Image source={{ uri: outfitThumb }} style={styles.thumbImg} />
+              <Text style={styles.thumbLabel}>Outfit</Text>
+            </View>
+          ) : <View style={[styles.thumbCard, styles.thumbPlaceholder]}><Text style={styles.thumbLabel}>Outfit</Text></View>}
+
+          <View style={styles.arrowWrap}>
+            <View style={styles.arrowLine} />
+            <Animated.View style={[styles.dotSpinner, dotStyle]}>
+              <View style={styles.dotInner} />
+            </Animated.View>
+            <View style={styles.arrowLine} />
+          </View>
+
+          {userThumb ? (
+            <View style={styles.thumbCard}>
+              <Image source={{ uri: userThumb }} style={styles.thumbImg} />
+              <Text style={styles.thumbLabel}>You</Text>
+            </View>
+          ) : <View style={[styles.thumbCard, styles.thumbPlaceholder]}><Text style={styles.thumbLabel}>You</Text></View>}
+        </Animated.View>
+
+        {/* Pulse animation area */}
+        <Animated.View entering={FadeIn.delay(400).duration(600)} style={styles.pulseArea}>
+          <PulseRing size={140} delay={0} color={colors.accent.primary} />
+          <PulseRing size={100} delay={400} color={colors.accent.primary} />
+          <PulseRing size={180} delay={800} color={colors.accent.primary + '80'} />
+
+          <LinearGradient
+            colors={[colors.accent.gradient1, colors.accent.gradient2]}
+            style={styles.centerDot}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          />
+        </Animated.View>
+
+        {/* Step text */}
+        <Animated.View entering={FadeInUp.delay(500).duration(500)} style={styles.stepBlock}>
+          <Text style={styles.title}>Creating your look</Text>
+          <Animated.Text key={currentStep} entering={FadeIn.duration(300)} style={styles.stepText}>
+            {currentStep}
+          </Animated.Text>
+        </Animated.View>
+      </View>
+
+      {/* Bottom progress */}
+      <Animated.View entering={FadeInUp.delay(600).duration(500)} style={[styles.bottom, { paddingBottom: insets.bottom + 20 }]}>
+        <View style={styles.progressHeader}>
+          <Text style={styles.progressLabel}>Generating</Text>
+          <Text style={styles.progressPct}>{percentText}</Text>
+        </View>
         <View style={styles.progressTrack}>
           <Animated.View style={[styles.progressFill, progressStyle]}>
             <LinearGradient
@@ -263,10 +265,8 @@ export default function ProcessingScreen() {
             />
           </Animated.View>
         </View>
-        <Text style={styles.hint}>
-          This usually takes 15–45 seconds
-        </Text>
-      </View>
+        <Text style={styles.hint}>Usually takes 15–60 seconds</Text>
+      </Animated.View>
     </View>
   );
 }
@@ -274,55 +274,140 @@ export default function ProcessingScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.bg.primary,
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  header: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  headerLabel: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    letterSpacing: 2.5,
+    color: colors.accent.primary,
+    opacity: 0.7,
   },
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 32,
-    paddingHorizontal: 40,
+    paddingHorizontal: 24,
   },
-  ringWrapper: {
-    width: 180,
-    height: 180,
+  thumbRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  thumbCard: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  thumbImg: {
+    width: 80,
+    height: 100,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    backgroundColor: colors.bg.secondary,
+  },
+  thumbPlaceholder: {
+    width: 80,
+    height: 100,
+    borderRadius: 16,
+    backgroundColor: colors.bg.secondary,
+    borderWidth: 1,
+    borderColor: colors.card.border,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  innerCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  thumbLabel: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 11,
+    color: colors.text.tertiary,
+    letterSpacing: 0.3,
+  },
+  arrowWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingBottom: 24,
+  },
+  arrowLine: {
+    width: 12,
+    height: 1,
+    backgroundColor: colors.accent.primary,
+    opacity: 0.3,
+  },
+  dotSpinner: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    borderTopColor: colors.accent.primary,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  dotInner: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.accent.primary,
+  },
+  pulseArea: {
+    width: 200,
+    height: 200,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  centerDot: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowRadius: 20,
+    elevation: 12,
   },
-  textContainer: {
+  stepBlock: {
     alignItems: 'center',
     gap: 8,
   },
   title: {
-    ...typography.displaySmall,
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    fontSize: 26,
     color: colors.text.primary,
     textAlign: 'center',
+    letterSpacing: 0.3,
   },
   stepText: {
-    ...typography.bodyMedium,
-    color: colors.text.secondary,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
+    color: colors.text.tertiary,
     textAlign: 'center',
-    minHeight: 20,
   },
-  bottomSection: {
+  bottom: {
     width: '100%',
-    paddingHorizontal: 40,
-    gap: 12,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  progressLabel: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 13,
+    color: colors.text.secondary,
+  },
+  progressPct: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: colors.accent.primary,
   },
   progressTrack: {
     width: '100%',
@@ -337,8 +422,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   hint: {
-    ...typography.caption,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
     color: colors.text.tertiary,
     textAlign: 'center',
+    marginTop: 2,
   },
 });

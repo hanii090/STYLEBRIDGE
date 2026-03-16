@@ -253,6 +253,7 @@ export default function HomeScreen() {
         <Pressable
           onPress={handleTryItOn}
           disabled={!canGenerate}
+          style={styles.ctaPressable}
           accessibilityLabel={canGenerate ? 'Try it on' : 'Upload both photos to continue'}
           accessibilityRole="button"
         >
@@ -628,9 +629,12 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'center',
   },
+  ctaPressable: {
+    width: '100%',
+  },
   ctaBtn: {
     width: '100%',
-    borderRadius: radius.full,
+    borderRadius: radius.xl,
     overflow: 'hidden',
     shadowColor: colors.accent.primary,
     shadowOffset: { width: 0, height: 4 },

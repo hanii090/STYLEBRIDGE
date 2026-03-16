@@ -11,14 +11,33 @@ const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 async function callEdgeFunction(fnName: string, body: object, signal?: AbortSignal) {
   const action = (body as any)?.action || fnName;
   console.log(`[API] callEdgeFunction — ${fnName}/${action}`);
+
+  // Try supabase.functions.invoke first (handles auth automatically)
+  try {
+    const { data, error } = await supabase.functions.invoke(fnName, {
+      body,
+    });
+    if (error) {
+      console.warn(`[API] functions.invoke ${fnName} error:`, error.message);
+      // Fall through to raw fetch below
+    } else {
+      console.log(`[API] Edge Function ${fnName}/${action} — success (invoke)`);
+      return data;
+    }
+  } catch (invokeErr: any) {
+    console.warn(`[API] functions.invoke threw:`, invokeErr?.message);
+  }
+
+  // Fallback: raw fetch with explicit token
   const { data: { session } } = await supabase.auth.getSession();
-  const token = session?.access_token || SUPABASE_ANON_KEY;
+  const token = session?.access_token ?? '';
+  console.log(`[API] Fallback fetch — hasSession: ${!!session}, tokenLen: ${token.length}`);
 
   const resp = await fetch(`${SUPABASE_URL}/functions/v1/${fnName}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
+      'Authorization': `Bearer ${token || SUPABASE_ANON_KEY}`,
       'apikey': SUPABASE_ANON_KEY,
     },
     body: JSON.stringify(body),
@@ -30,7 +49,7 @@ async function callEdgeFunction(fnName: string, body: object, signal?: AbortSign
     throw new Error(`Edge Function error (${resp.status}): ${text}`);
   }
   const json = await resp.json();
-  console.log(`[API] Edge Function ${fnName}/${action} — success`);
+  console.log(`[API] Edge Function ${fnName}/${action} — success (fetch)`);
   return json;
 }
 

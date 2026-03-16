@@ -4,41 +4,48 @@
 import "https://deno.land/x/xhr@0.3.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`;
+const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "";
+const TOGETHER_URL = "https://api.together.ai/v1/chat/completions";
+const TEXT_MODEL = "meta-llama/Llama-3.3-70B-Instruct-Turbo";
+const VISION_MODEL = "meta-llama/Llama-4-Scout-17B-16E-Instruct";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-async function callGemini(prompt: string, imageBase64?: string) {
-  const parts: any[] = [{ text: prompt }];
+async function callAI(prompt: string, imageBase64?: string) {
+  if (!TOGETHER_API_KEY) throw new Error("TOGETHER_API_KEY not configured");
+
+  const content: any[] = [{ type: "text", text: prompt }];
   if (imageBase64) {
-    parts.push({
-      inline_data: {
-        mime_type: "image/jpeg",
-        data: imageBase64,
-      },
+    content.push({
+      type: "image_url",
+      image_url: { url: `data:image/jpeg;base64,${imageBase64}` },
     });
   }
 
-  const resp = await fetch(GEMINI_URL, {
+  const resp = await fetch(TOGETHER_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${TOGETHER_API_KEY}`,
+    },
     body: JSON.stringify({
-      contents: [{ parts }],
-      generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+      model: imageBase64 ? VISION_MODEL : TEXT_MODEL,
+      messages: [{ role: "user", content }],
+      temperature: 0.7,
+      max_tokens: 4096,
     }),
   });
 
   if (!resp.ok) {
     const err = await resp.text();
-    throw new Error(`Gemini API error (${resp.status}): ${err}`);
+    throw new Error(`Together AI error (${resp.status}): ${err}`);
   }
 
   const data = await resp.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+  const text = data?.choices?.[0]?.message?.content ?? "";
   return text;
 }
 
@@ -73,7 +80,7 @@ Return ONLY valid JSON:
   "description": "2-3 sentence personalized description"
 }`;
 
-  const text = await callGemini(prompt, image_base64);
+  const text = await callAI(prompt, image_base64);
   const parsed = parseJSON(text);
   if (!parsed) throw new Error("Failed to parse color analysis response");
   return { success: true, color_profile: parsed };
@@ -97,7 +104,7 @@ Be warm, knowledgeable, and specific with recommendations. Keep responses concis
   if (image_base64) prompt += "\n[User attached a photo]";
   prompt += "\n\nZeba:";
 
-  const reply = await callGemini(prompt, image_base64);
+  const reply = await callAI(prompt, image_base64);
   return {
     success: true,
     reply: reply.trim(),
@@ -133,7 +140,7 @@ Return ONLY valid JSON:
   "vibe": "one-word vibe"
 }`;
 
-  const text = await callGemini(prompt);
+  const text = await callAI(prompt);
   const parsed = parseJSON(text);
   if (!parsed) throw new Error("Failed to parse outfit suggestion");
   return { success: true, outfit: parsed };
@@ -158,7 +165,7 @@ Return ONLY valid JSON array:
   }
 ]`;
 
-  const text = await callGemini(prompt);
+  const text = await callAI(prompt);
   const parsed = parseJSON(text);
   return {
     success: true,
@@ -183,7 +190,7 @@ Return ONLY valid JSON:
   "style_tags": ["tag1", "tag2"]
 }`;
 
-  const text = await callGemini(prompt, image_base64);
+  const text = await callAI(prompt, image_base64);
   const parsed = parseJSON(text);
   return { success: true, metadata: parsed || {} };
 }
@@ -203,7 +210,7 @@ Return ONLY valid JSON:
   "missing_piece": { "name": "item name", "type": "type", "color": "color" }
 }`;
 
-  const text = await callGemini(prompt);
+  const text = await callAI(prompt);
   const parsed = parseJSON(text);
   return { success: true, ...(parsed || { suggestion: "Mix and match your items!", match_score: 0.7, occasion: "casual" }) };
 }
