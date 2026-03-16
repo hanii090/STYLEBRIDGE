@@ -17,6 +17,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { useToast } from '../components/ToastProvider';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type PurchasesPackage } from 'react-native-purchases';
 import { getOfferings, purchasePackage, restorePurchases } from '../services/revenuecat';
@@ -26,6 +27,7 @@ import { Crown, Sparkle, Check, X } from '../icons';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { radius } from '../theme/spacing';
+import { track } from '../services/analytics';
 
 const FEATURES = [
   { icon: Sparkle, title: 'Unlimited AI Try-Ons', sub: 'No monthly limits' },
@@ -46,6 +48,9 @@ export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { refresh, addCredits, freeRemaining, creditBalance } = usePurchases();
+  const toast = useToast();
+
+  useEffect(() => { track('paywall_viewed'); }, []);
 
   const [offering, setOffering] = useState<any>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanOption>('yearly');
@@ -83,9 +88,8 @@ export default function PaywallScreen() {
           if (selectedPlan === 'credits') {
             await addCredits(20);
             try { await addCreditsToAccount(20, 'iap'); } catch {}
-            Alert.alert('Credits Added!', '20 try-on credits have been added to your account.', [
-              { text: 'Continue', onPress: () => router.back() },
-            ]);
+            toast.success('20 try-on credits have been added to your account.', 'Credits Added!');
+            setTimeout(() => router.back(), 1500);
           } else {
             await refresh();
             try {
@@ -102,13 +106,10 @@ export default function PaywallScreen() {
         }
       } else {
         // RevenueCat not configured — show info
-        Alert.alert(
-          'Coming Soon',
-          `The ${selectedPlan} plan will be available shortly. Check back soon!`
-        );
+        toast.info(`The ${selectedPlan} plan will be available shortly. Check back soon!`, 'Coming Soon');
       }
     } catch (e: any) {
-      Alert.alert('Purchase failed', e?.message ?? 'Something went wrong. Please try again.');
+      toast.error(e?.message ?? 'Something went wrong. Please try again.', 'Purchase Failed');
     } finally {
       setPurchasing(false);
     }
@@ -129,14 +130,13 @@ export default function PaywallScreen() {
             platform: 'ios',
           });
         } catch {}
-        Alert.alert('Restored!', 'Your Pro subscription has been restored.', [
-          { text: 'Continue', onPress: () => router.back() },
-        ]);
+        toast.success('Your Pro subscription has been restored.', 'Restored!');
+        setTimeout(() => router.back(), 1500);
       } else {
-        Alert.alert('Nothing to restore', 'No active subscription found for this account.');
+        toast.warning('No active subscription found for this account.', 'Nothing to Restore');
       }
     } catch {
-      Alert.alert('Restore failed', 'Please try again.');
+      toast.error('Please try again.', 'Restore Failed');
     } finally {
       setRestoring(false);
     }

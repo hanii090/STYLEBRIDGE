@@ -11,7 +11,7 @@ import {
   Pressable,
   Image,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -157,7 +157,12 @@ export default function ExploreScreen() {
     }
   }, [selectedGender]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchData();
+    // Safety: force loading=false after 15s in case API hangs
+    const safetyTimer = setTimeout(() => setLoading(false), 15000);
+    return () => clearTimeout(safetyTimer);
+  }, [fetchData]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -344,6 +349,8 @@ export default function ExploreScreen() {
             <Pressable
               style={styles.sheetBtn}
               onPress={() => handleTryOn(actionSheet!.item)}
+              accessibilityRole="button"
+              accessibilityLabel="Try this outfit on yourself"
             >
               <LinearGradient
                 colors={[colors.accent.gradient1, colors.accent.gradient2]}
@@ -358,11 +365,13 @@ export default function ExploreScreen() {
             <Pressable
               style={styles.sheetBtnOutline}
               onPress={() => handleShopLook(actionSheet?.item.shopUrl || '')}
+              accessibilityRole="link"
+              accessibilityLabel="Shop this look online"
             >
               <ShoppingBag size={18} color={colors.accent.primary} />
               <Text style={styles.sheetBtnOutlineText}>Shop This Look</Text>
             </Pressable>
-            <Pressable style={styles.sheetCancel} onPress={() => setActionSheet(null)}>
+            <Pressable style={styles.sheetCancel} onPress={() => setActionSheet(null)} accessibilityRole="button" accessibilityLabel="Close">
               <Text style={styles.sheetCancelText}>Cancel</Text>
             </Pressable>
           </View>

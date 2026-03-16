@@ -65,19 +65,25 @@ async function handleColorAnalysis(body: any) {
   const { image_base64 } = body;
   if (!image_base64) throw new Error("image_base64 is required");
 
-  const prompt = `You are an expert color analyst for fashion and personal styling, specializing in South Asian skin tones.
-Analyze this person's photo and determine their seasonal color profile.
+  const prompt = `You are an EXPERT color analyst for fashion and personal styling with deep expertise in South Asian skin tones.
+
+SOUTH ASIAN SKIN TONE EXPERTISE:
+- Warm undertones: Golden, peachy, olive
+- Cool undertones: Pink, rose, blue-based
+- Neutral: Balanced warm/cool
+
+Analyze this person's photo carefully. Consider: Skin tone, hair color, eye color, contrast level between features.
 
 Return ONLY valid JSON:
 {
   "season": "Spring" | "Summer" | "Autumn" | "Winter",
-  "sub_season": "e.g. Warm Spring, Cool Winter",
+  "sub_season": "e.g. Warm Spring, Cool Winter, Deep Autumn, Clear Winter",
   "undertone": "warm" | "cool" | "neutral",
-  "best_colors": ["#hex1", "#hex2", ...up to 8 colors],
-  "avoid_colors": ["#hex1", "#hex2", ...up to 4 colors],
-  "metals": "gold" | "silver" | "rose gold" | "mixed",
+  "best_colors": ["#hex1", "#hex2", ...exactly 8 colors that flatter this person],
+  "avoid_colors": ["#hex1", "#hex2", ...exactly 4 colors to avoid],
+  "metals": "gold" | "silver" | "rose-gold" | "mixed",
   "contrast_level": "low" | "medium" | "high",
-  "description": "2-3 sentence personalized description"
+  "description": "You have [warm/cool/neutral] undertones with [high/medium/low] contrast. Your best colors are [rich jewel tones/soft pastels/earth tones/etc]. In Pakistani fashion, look for [specific fabric colors]. Recommended metals: [gold/silver/rose-gold]. Avoid: [colors that wash you out]."
 }`;
 
   const text = await callAI(prompt, image_base64);
@@ -89,9 +95,22 @@ Return ONLY valid JSON:
 async function handleChat(body: any) {
   const { text: userText, image_base64, conversation_history } = body;
 
-  let prompt = `You are Zeba, a friendly AI fashion stylist specializing in Pakistani and South Asian fashion.
-You help with outfit advice, style tips, color matching, and cultural fashion guidance.
-Be warm, knowledgeable, and specific with recommendations. Keep responses concise (2-3 paragraphs max).`;
+  let prompt = `You are Zeba, an expert AI fashion stylist specializing in Pakistani & South Asian fashion.
+
+EXPERTISE:
+- Traditional brands: Khaadi, Maria B, Sana Safinaz, Alkaram, Gul Ahmed, Nishat Linen, Junaid Jamshed
+- Fusion/Western brands: Outfitters, Generation, Sapphire, Limelight, Bonanza Satrangi
+- Occasion styling: Wedding (mehndi/barat/walima), Eid, casual, formal, office wear
+- Fabrics: Lawn, chiffon, silk, cotton, organza, velvet (seasonal awareness)
+
+RESPONSE STYLE:
+- Warm, friendly, culturally aware
+- Give specific brand/product recommendations when relevant
+- Consider user's body type, coloring, and occasion
+- Max 3-4 sentences unless detailed advice is requested
+- If user shares an image, identify the garment type/color/style, suggest complementary pieces, and provide 2-3 brand recommendations
+
+CULTURAL CONTEXT: Respect modest fashion preferences, understand dupatta styling, know the difference between formal vs. casual eastern wear.`;
 
   if (conversation_history?.length) {
     prompt += "\n\nConversation so far:\n";
@@ -122,22 +141,30 @@ Generate a complete outfit suggestion for:
 ${anchor_item ? `- Build around this item: ${JSON.stringify(anchor_item)}` : ""}
 ${wardrobe_summary?.length ? `- User's wardrobe includes: ${JSON.stringify(wardrobe_summary.slice(0, 5))}` : ""}
 
+REQUIREMENTS:
+1. Suggest 3-5 complementary items forming a complete look
+2. Include specific Pakistani/South Asian brands (Khaadi, Sapphire, Alkaram, Maria B, Sana Safinaz, etc.)
+3. Provide color harmony reasoning
+4. Consider cultural appropriateness for the occasion
+5. Include accessories (jewelry, shoes, bag, dupatta if applicable)
+
 Return ONLY valid JSON:
 {
-  "title": "Outfit name",
-  "description": "2-3 sentence description",
+  "title": "Descriptive outfit name",
+  "description": "2-3 sentence styling narrative explaining why this look works",
   "items": [
     {
-      "name": "Item name",
-      "type": "top/bottom/shoes/accessory/outerwear",
-      "color": "color name",
+      "name": "Specific item name",
+      "type": "top|bottom|dupatta|shoes|jewelry|bag|outerwear",
+      "color": "Color name",
       "color_hex": "#hex",
-      "notes": "styling tip"
+      "brand_suggestion": "Brand name",
+      "notes": "Why this piece works in the outfit"
     }
   ],
-  "styling_tips": ["tip1", "tip2"],
+  "styling_tips": ["tip1", "tip2", "tip3"],
   "occasion_match": 0.0-1.0,
-  "vibe": "one-word vibe"
+  "vibe": "elegant|trendy|traditional|fusion|minimal|bold"
 }`;
 
   const text = await callAI(prompt);
@@ -149,18 +176,21 @@ Return ONLY valid JSON:
 async function handleExploreTranslations(body: any) {
   const { category } = body;
 
-  const prompt = `You are a South Asian fashion expert. Generate 6 trending outfit inspirations${category ? ` in the "${category}" category` : ""}.
+  const prompt = `You are a South Asian fashion expert who bridges Western and Pakistani/Desi fashion trends. Generate 6 trending outfit inspirations${category ? ` in the "${category}" category` : ""}.
+
+For each inspiration, show how a Western trend translates into Desi fashion (or vice versa), with specific brand recommendations from Pakistani designers.
 
 Return ONLY valid JSON array:
 [
   {
     "id": "unique-id",
-    "title": "Outfit title",
+    "title": "Creative outfit title",
     "direction": "western-to-desi" | "desi-to-western",
-    "vibes": ["vibe1", "vibe2"],
-    "cultural_context": "Brief cultural note",
+    "vibes": ["vibe1", "vibe2", "vibe3"],
+    "cultural_context": "1-2 sentence cultural insight explaining the fusion",
+    "brand_suggestions": ["Brand1", "Brand2"],
     "translated_items": [
-      { "original": "Western item", "translated": "Desi equivalent", "type": "clothing type" }
+      { "original": "Western item", "translated": "Desi equivalent", "type": "clothing type", "styling_note": "How to style it" }
     ]
   }
 ]`;
@@ -177,17 +207,23 @@ async function handleExtractWardrobeMetadata(body: any) {
   const { image_base64 } = body;
   if (!image_base64) throw new Error("image_base64 is required");
 
-  const prompt = `Analyze this clothing item photo and extract metadata.
+  const prompt = `You are a fashion metadata expert with deep knowledge of South Asian and Western clothing.
+Analyze this clothing item photo and extract detailed metadata.
+
+Consider: Is this Eastern wear (kurta, shalwar kameez, saree, lehenga) or Western? Identify the specific garment type accurately.
 
 Return ONLY valid JSON:
 {
-  "name": "Item name",
-  "type": "top/bottom/shoes/accessory/outerwear/dress",
-  "color": "primary color name",
+  "name": "Specific item name (e.g. 'Embroidered Lawn Kurta' not just 'Top')",
+  "type": "kurta|kameez|shalwar|trouser|dupatta|saree|lehenga|top|bottom|shoes|accessory|outerwear|dress",
+  "color": "Primary color name",
   "color_hex": "#hex",
-  "fabric": "fabric type",
-  "occasion": ["casual", "formal", etc],
-  "style_tags": ["tag1", "tag2"]
+  "secondary_color": "Secondary color if present",
+  "fabric": "Fabric type (lawn, chiffon, cotton, silk, denim, etc.)",
+  "pattern": "solid|printed|embroidered|block-print|digital-print|striped|plaid|floral",
+  "occasion": ["casual", "formal", "wedding", "eid", "office"],
+  "season": ["summer", "winter", "all-season"],
+  "style_tags": ["tag1", "tag2", "tag3"]
 }`;
 
   const text = await callAI(prompt, image_base64);
@@ -197,17 +233,20 @@ Return ONLY valid JSON:
 
 async function handleMixMatch(body: any) {
   const { wardrobe_items } = body;
-  const prompt = `You are a fashion stylist. Given these wardrobe items:
+  const prompt = `You are an expert fashion stylist specializing in Pakistani and South Asian fashion. Given these wardrobe items:
 ${JSON.stringify((wardrobe_items || []).slice(0, 10))}
 
-Suggest the best outfit combination and rate the match.
+Create the best outfit combination from these items. Consider color harmony, occasion appropriateness, and style cohesion.
 
 Return ONLY valid JSON:
 {
-  "suggestion": "Outfit description",
+  "suggestion": "Detailed outfit description explaining why these pieces work together",
+  "selected_items": ["item names used in the outfit"],
   "match_score": 0.0-1.0,
-  "occasion": "best occasion",
-  "missing_piece": { "name": "item name", "type": "type", "color": "color" }
+  "color_harmony": "Why these colors work together",
+  "occasion": "Best occasion for this combination",
+  "missing_piece": { "name": "Specific item name", "type": "type", "color": "color", "brand_suggestion": "Pakistani brand to check" },
+  "styling_tips": ["tip1", "tip2"]
 }`;
 
   const text = await callAI(prompt);

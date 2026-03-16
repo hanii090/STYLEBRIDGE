@@ -12,6 +12,7 @@ import {
   Share,
   TextInput,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -52,6 +53,7 @@ import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
 import { logout as apiLogout, getReferralCode, claimReferralCode } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
+import { useToast } from '../../components/ToastProvider';
 
 const settingsItems = [
   {
@@ -89,6 +91,28 @@ export default function ProfileScreen() {
     wardrobeItems, setHasCompletedOnboarding, logoutUser,
   } = useStore();
   const quiz = getOnboardingQuiz();
+  const toast = useToast();
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const { getMe } = await import('../../services/api');
+      const res = await getMe();
+      if (res.user) {
+        const { setCurrentUser } = useStore.getState();
+        setCurrentUser(res.user);
+      }
+      // Re-fetch referral data
+      const refRes = await getReferralCode();
+      if (refRes.success) {
+        setReferralCode(refRes.referral_code);
+        setReferralClaims(refRes.claims);
+      }
+    } catch {}
+    setRefreshing(false);
+  }, []);
 
   // Referral code state
   const [referralCode, setReferralCode] = useState<string | null>(null);
@@ -114,17 +138,24 @@ export default function ProfileScreen() {
 
   const handleClaimCode = useCallback(async () => {
     const code = claimInput.trim().toUpperCase();
-    if (!code || code.length < 4) return;
+    if (!code) {
+      toast.warning('Please enter a referral code.');
+      return;
+    }
+    if (code.length < 4) {
+      toast.warning('Referral codes are at least 4 characters.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setClaiming(true);
     try {
       const res = await claimReferralCode(code);
-      Alert.alert('Success', res.message || 'Referral claimed!');
+      toast.success(res.message || 'Referral claimed!');
       setAlreadyClaimed(true);
       setClaimInput('');
     } catch (err: any) {
       const detail = err?.message || 'Could not claim this code. Please try again.';
-      Alert.alert('Referral Error', detail);
+      toast.error(detail, 'Referral Error');
     } finally {
       setClaiming(false);
     }
@@ -233,6 +264,14 @@ export default function ProfileScreen() {
           { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accent.primary}
+            colors={[colors.accent.primary]}
+          />
+        }
       >
         {/* Profile Header */}
         <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))}>

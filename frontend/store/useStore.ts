@@ -220,6 +220,7 @@ interface AppState {
   // Chat
   chatMessages: ChatMessage[];
   addChatMessage: (msg: ChatMessage) => void;
+  removeChatMessage: (id: string) => void;
   clearChat: () => void;
 
   // Outfit generation
@@ -358,6 +359,8 @@ export const useStore = create<AppState>((set, get) => ({
   chatMessages: [],
   addChatMessage: (msg) =>
     set((state) => ({ chatMessages: [...state.chatMessages, msg] })),
+  removeChatMessage: (id) =>
+    set((state) => ({ chatMessages: state.chatMessages.filter((m) => m.id !== id) })),
   clearChat: () => set({ chatMessages: [] }),
 
   // Outfit generation

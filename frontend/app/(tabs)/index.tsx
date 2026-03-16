@@ -8,7 +8,6 @@ import {
   Image,
   ScrollView,
   Dimensions,
-  Alert,
 } from 'react-native';
 import Animated, {
   FadeInDown,
@@ -35,6 +34,7 @@ import { radius } from '../../theme/spacing';
 import { useStore } from '../../store/useStore';
 import { usePurchases } from '../../hooks/usePurchases';
 import { requestMediaLibraryPermission, requestCameraPermission } from '../../services/imageUtils';
+import { useToast } from '../../components/ToastProvider';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const ZONE_W = (SCREEN_W - 52) / 2;
@@ -44,6 +44,7 @@ async function pickBase64(
   allowCrop = true,
   onCompressionStart?: () => void,
   onCompressionEnd?: () => void,
+  onError?: (title: string, message: string) => void,
 ): Promise<string | null> {
   const ok = useCamera
     ? await requestCameraPermission()
@@ -69,10 +70,7 @@ async function pickBase64(
 
   // Validate image size (max 10MB)
   if (sizeKB > 10240) {
-    Alert.alert(
-      'Image Too Large',
-      'Please select an image smaller than 10MB.',
-    );
+    onError?.('Image Too Large', 'Please select an image smaller than 10MB.');
     return null;
   }
 
@@ -121,6 +119,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { setPendingTryOn } = useStore();
   const { canTryOn, isPro, freeRemaining, creditBalance } = usePurchases();
+  const toast = useToast();
 
   const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
   const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
@@ -146,12 +145,13 @@ export default function HomeScreen() {
         false,
         () => setIsCompressing(true),
         () => setIsCompressing(false),
+        (title, msg) => toast.warning(msg, title),
       );
       if (b64) setScreenshotB64(b64);
     } catch (e: any) {
       setIsCompressing(false);
       if (useCamera && e?.message?.includes('not available')) {
-        Alert.alert('Camera Unavailable', 'Camera is not available on this device. Please use the gallery instead.');
+        toast.warning('Camera is not available on this device. Please use the gallery instead.', 'Camera Unavailable');
       } else {
         console.warn('Image pick error:', e);
       }
@@ -166,12 +166,13 @@ export default function HomeScreen() {
         false,
         () => setIsCompressing(true),
         () => setIsCompressing(false),
+        (title, msg) => toast.warning(msg, title),
       );
       if (b64) setUserPhotoB64(b64);
     } catch (e: any) {
       setIsCompressing(false);
       if (useCamera && e?.message?.includes('not available')) {
-        Alert.alert('Camera Unavailable', 'Camera is not available on this device. Please use the gallery instead.');
+        toast.warning('Camera is not available on this device. Please use the gallery instead.', 'Camera Unavailable');
       } else {
         console.warn('Image pick error:', e);
       }
@@ -291,7 +292,7 @@ export default function HomeScreen() {
 
       {/* Compression Indicator */}
       {isCompressing && (
-        <Animated.View entering={FadeIn.duration(200)} style={styles.compressingOverlay}>
+        <Animated.View entering={FadeInDown.duration(200)} style={styles.compressingOverlay}>
           <View style={styles.compressingCard}>
             <Text style={styles.compressingText}>Optimizing image...</Text>
           </View>
@@ -359,7 +360,7 @@ const UploadZone = React.memo(function UploadZone({
   return (
     <View style={styles.zoneWrapper}>
       <Pressable
-        style={[styles.zoneCard, imageB64 && styles.zoneCardFilled]}
+        style={({ pressed }) => [styles.zoneCard, imageB64 && styles.zoneCardFilled, pressed && styles.zoneCardPressed]}
         onPress={onGallery}
         accessibilityLabel={`Pick ${label} from gallery`}
         accessibilityRole="button"
@@ -379,7 +380,7 @@ const UploadZone = React.memo(function UploadZone({
               <Check size={12} color={colors.text.inverse} weight="bold" />
               <Text style={styles.zoneFilledText}>{label}</Text>
             </View>
-            <Pressable style={styles.zoneClearBtn} onPress={onClear} hitSlop={8}>
+            <Pressable style={styles.zoneClearBtn} onPress={onClear} hitSlop={12} accessibilityRole="button" accessibilityLabel={`Remove ${label}`}>
               <CloseIcon size={14} color={colors.text.inverse} weight="bold" />
             </Pressable>
           </>
@@ -575,6 +576,10 @@ const styles = StyleSheet.create({
     borderStyle: 'solid',
     borderColor: colors.accent.primary,
     borderWidth: 2,
+  },
+  zoneCardPressed: {
+    opacity: 0.85,
+    transform: [{ scale: 0.98 }],
   },
   zoneImage: {
     width: '100%',

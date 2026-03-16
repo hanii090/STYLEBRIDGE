@@ -13,15 +13,21 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
 };
 
-const PROMPT =
-  "VIRTUAL TRY-ON TASK: Take the person from Image 1 and dress them in the EXACT clothing from Image 2. " +
-  "CRITICAL RULES: " +
-  "1) The person's face, facial features, skin color, skin tone, hair color, hair style, eye color, and ethnicity must remain COMPLETELY UNCHANGED — do NOT lighten, darken, or alter skin in any way. " +
-  "2) The person's body shape, proportions, and pose must stay identical. " +
-  "3) Copy the EXACT garments from Image 2 — same fabric, pattern, color, fit, and design details. " +
-  "4) Keep the original background from Image 1. " +
-  "5) The final image must look like a real high-resolution photograph with natural lighting and realistic cloth draping/shadows. " +
-  "6) Output ONLY ONE image of the person wearing the new clothes. No text, no watermark, no collage, no split-screen, no side-by-side comparison.";
+const PROMPT_BEFORE_PERSON =
+  "You are a virtual try-on system. You will receive exactly two images.\n\n" +
+  "IMAGE 1 (below) is the PERSON. IMAGE 2 (after that) is the OUTFIT REFERENCE.\n\n" +
+  "YOUR TASK: Generate ONE single photorealistic image that shows the EXACT same person from Image 1 wearing the EXACT clothing from Image 2.\n\n" +
+  "ABSOLUTE RULES — VIOLATION OF ANY RULE IS FAILURE:\n" +
+  "1. IDENTITY LOCK: The output person MUST be the SAME human as Image 1. Same face, same gender, same ethnicity, same skin tone (do NOT lighten or darken), same hair color, same hair style, same eye color, same body shape, same pose. Do NOT replace, swap, or generate a different person.\n" +
+  "2. GENDER LOCK: If Image 1 is male, the output MUST be male. If female, MUST be female. NEVER change gender.\n" +
+  "3. OUTFIT COPY: Copy the EXACT garments from Image 2 — identical fabric, pattern, color, cut, embroidery, print, and design details. Do NOT invent new clothes.\n" +
+  "4. NATURAL FIT: Drape the clothing naturally on the person's body. Keep Image 1's background. Use realistic lighting and shadows.\n" +
+  "5. SOUTH ASIAN ATTIRE: If the clothing is shalwar kameez, kurta, saree, lehenga, or other traditional wear, ensure culturally accurate draping and styling.\n" +
+  "6. OUTPUT FORMAT: Exactly ONE photorealistic image. No collage, no split-screen, no side-by-side, no text overlay, no watermark.\n\n" +
+  "Image 1 — THE PERSON (preserve this person exactly):";
+
+const PROMPT_BEFORE_OUTFIT =
+  "Image 2 — THE OUTFIT REFERENCE (copy these clothes exactly onto the person above):";
 
 // ── Gemini (PRIMARY — supports multi-modal input + image output) ─────────────
 
@@ -40,8 +46,9 @@ async function callGemini(
   }
 
   const parts = [
-    { text: PROMPT },
+    { text: PROMPT_BEFORE_PERSON },
     { inline_data: { mime_type: "image/jpeg", data: userB64 } },
+    { text: PROMPT_BEFORE_OUTFIT },
     { inline_data: { mime_type: "image/jpeg", data: outfitB64 } },
   ];
 
@@ -49,7 +56,7 @@ async function callGemini(
     contents: [{ role: "user", parts }],
     generationConfig: {
       responseModalities: ["IMAGE", "TEXT"],
-      temperature: 0.4,
+      temperature: 0.2,
     },
   };
 

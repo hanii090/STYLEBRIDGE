@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -94,7 +94,7 @@ export default function LoginScreen() {
           <Text style={styles.formTitle}>Welcome back</Text>
 
           {serverError && (
-            <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
+            <Animated.View entering={FadeInDown.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
@@ -112,7 +112,7 @@ export default function LoginScreen() {
               leftIcon={<EnvelopeSimple size={18} color={emailError ? colors.semantic.error : colors.text.tertiary} />}
             />
             {emailError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>
                 {emailError}
               </Animated.Text>
             )}
@@ -136,7 +136,7 @@ export default function LoginScreen() {
               }
             />
             {passwordError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>
                 {passwordError}
               </Animated.Text>
             )}

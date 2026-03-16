@@ -1,6 +1,7 @@
 // components/chat/ChatBubble.tsx
-import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, Image, StyleSheet, Pressable } from 'react-native';
+import { Swipeable } from 'react-native-gesture-handler';
 import Animated, { FadeInUp, Easing } from 'react-native-reanimated';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -12,12 +13,28 @@ import type { ChatMessage } from '../../store/useStore';
 interface ChatBubbleProps {
   message: ChatMessage;
   index: number;
+  onDelete?: (id: string) => void;
 }
 
-export const ChatBubble: React.FC<ChatBubbleProps> = ({ message, index }) => {
+export const ChatBubble: React.FC<ChatBubbleProps> = React.memo(({ message, index, onDelete }) => {
   const isUser = message.role === 'user';
+  const swipeableRef = useRef<Swipeable>(null);
 
-  return (
+  const renderRightActions = () => (
+    <Pressable
+      style={styles.swipeDeleteAction}
+      onPress={() => {
+        swipeableRef.current?.close();
+        onDelete?.(message.id);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Delete message"
+    >
+      <Text style={styles.swipeDeleteText}>Delete</Text>
+    </Pressable>
+  );
+
+  const bubble = (
     <Animated.View
       entering={FadeInUp.delay(index * 40).duration(320).easing(Easing.out(Easing.cubic))}
       style={[styles.container, isUser ? styles.containerUser : styles.containerAI]}
@@ -52,7 +69,20 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({ message, index }) => {
       </View>
     </Animated.View>
   );
-};
+
+  if (!onDelete) return bubble;
+
+  return (
+    <Swipeable
+      ref={swipeableRef}
+      renderRightActions={renderRightActions}
+      overshootRight={false}
+      friction={2}
+    >
+      {bubble}
+    </Swipeable>
+  );
+});
 
 export const ChatBubbleShimmer: React.FC = () => (
   <View style={[styles.container, styles.containerAI]}>
@@ -133,5 +163,20 @@ const styles = StyleSheet.create({
   productsContainer: {
     gap: 4,
     marginTop: 4,
+  },
+  swipeDeleteAction: {
+    backgroundColor: '#C17B7B',
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 80,
+    marginVertical: 4,
+    borderRadius: radius.lg,
+    marginRight: 16,
+  },
+  swipeDeleteText: {
+    color: '#FFF',
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 12,
+    letterSpacing: 0.3,
   },
 });

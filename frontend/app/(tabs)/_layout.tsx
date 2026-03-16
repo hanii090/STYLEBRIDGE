@@ -47,7 +47,7 @@ function CustomTabBar() {
 
   return (
     <View style={[styles.tabBarWrapper, { paddingBottom: insets.bottom }]}>
-      <View style={styles.tabBar}>
+      <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map((tab) => {
           const active = isActive(tab.path);
           return (
@@ -78,7 +78,13 @@ function TabPill({ tab, active, onPress }: { tab: TabItem; active: boolean; onPr
   const Icon = tab.icon;
 
   return (
-    <AnimatedPressable style={[styles.tabItem, animStyle]} onPress={onPress}>
+    <AnimatedPressable
+      style={[styles.tabItem, animStyle]}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityLabel={tab.label}
+      accessibilityState={{ selected: active }}
+    >
       {active && <View style={styles.activePill} />}
       <Icon
         size={22}

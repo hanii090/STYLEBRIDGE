@@ -6,6 +6,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const LOOKS_DIR_NAME = 'saved_looks';
 const INDEX_KEY = '@saved_looks_index';
 
+/** Decode a base64 string to Uint8Array for binary file writes */
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
 export interface SavedLookMeta {
   id: string;
   createdAt: string;
@@ -28,7 +36,7 @@ function fileForId(id: string): File {
 export async function saveLookToDisk(id: string, base64: string): Promise<SavedLookMeta> {
   ensureDir();
   const file = fileForId(id);
-  file.write(base64, { encoding: 'base64' });
+  file.write(base64ToBytes(base64));
   const meta: SavedLookMeta = { id, createdAt: new Date().toISOString() };
   // Update index
   const index = await getIndex();

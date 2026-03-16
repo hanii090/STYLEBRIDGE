@@ -24,6 +24,7 @@ import { GlassCard, GlassButton, ShimmerLoader } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import type { ColorProfile } from '../../store/useStore';
 import { analyzeColorProfile } from '../../services/api';
+import { useToast } from '../../components/ToastProvider';
 
 const SEASON_CONFIG: Record<string, { Icon: React.ComponentType<IconProps>; desc: string; gradient: string }> = {
   Spring: { Icon: FlowerIcon, desc: 'Warm, light, and clear tones', gradient: '#FFD89B' },
@@ -36,6 +37,7 @@ export default function ColorAnalysisScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colorProfile, setColorProfile } = useStore();
+  const toast = useToast();
 
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -69,10 +71,7 @@ export default function ColorAnalysisScreen() {
       } else throw new Error();
     } catch {
       // Demo fallback — inform user this is sample data
-      Alert.alert(
-        'Using Sample Results',
-        'Could not reach the AI server. Showing example results so you can see the feature.',
-      );
+      toast.warning('Could not reach the AI server. Showing example results so you can see the feature.', 'Using Sample Results');
       const demo: ColorProfile = {
         undertone: 'warm',
         season: 'Autumn',

@@ -6,13 +6,12 @@ import {
   StyleSheet,
   Pressable,
   Image,
-  Alert,
   ScrollView,
   Dimensions,
 } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import Animated, { FadeIn, FadeInUp, FadeInDown, Easing, useSharedValue, useAnimatedStyle, withSpring, withSequence } from 'react-native-reanimated';
+import Animated, { FadeInUp, FadeInDown, Easing, useSharedValue, useAnimatedStyle, withSpring, withSequence } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -24,6 +23,8 @@ import { radius } from '../../theme/spacing';
 import { useStore, type SavedLook } from '../../store/useStore';
 import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 import { openShopUrl, searchProducts } from '../../services/api';
+import { useToast } from '../../components/ToastProvider';
+import { track } from '../../services/analytics';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const IMAGE_W = Math.min(SCREEN_W - 60, 300);
@@ -47,6 +48,7 @@ export default function TryOnResultScreen() {
   const router = useRouter();
   const { tryOnResult, setTryOnResult, tryOnAssessment, addSavedLook } = useStore();
   const [saved, setSaved] = useState(false);
+  const toast = useToast();
   const [sharing, setSharing] = useState(false);
   const [shopProducts, setShopProducts] = useState<any[]>([]);
 
@@ -84,6 +86,8 @@ export default function TryOnResultScreen() {
     };
     addSavedLook(look);
     setSaved(true);
+    toast.success('Look saved to your wardrobe!');
+    track('look_saved');
   };
 
   const handleShare = async () => {
@@ -92,14 +96,18 @@ export default function TryOnResultScreen() {
     setSharing(true);
     try {
       const file = new File(Paths.cache, `zeba_tryon_${Date.now()}.jpg`);
-      file.write(tryOnResult!, { encoding: 'base64' });
+      const bin = atob(tryOnResult!);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      file.write(bytes);
       await Sharing.shareAsync(file.uri, {
         mimeType: 'image/jpeg',
         dialogTitle: 'Share your try-on look',
       });
     } catch {
-      Alert.alert('Could not share', 'Unable to open the share sheet.');
+      toast.error('Unable to open the share sheet.', 'Could Not Share');
     } finally {
+      track('look_shared');
       setSharing(false);
     }
   };
@@ -122,7 +130,7 @@ export default function TryOnResultScreen() {
           <X size={18} color={colors.text.secondary} weight="bold" />
         </Pressable>
         {hasResult && (
-          <Animated.View entering={FadeIn.delay(300).duration(300)}>
+          <Animated.View entering={FadeInDown.delay(300).duration(300)}>
             <View style={styles.resultBadge}>
               <Sparkle size={12} color={colors.metallic.gold} weight="fill" />
               <Text style={styles.resultBadgeText}>AI Generated</Text>

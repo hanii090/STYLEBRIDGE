@@ -1,5 +1,6 @@
 // app/_layout.tsx - Zeba root layout with auth guard + custom fonts
 import React, { useEffect, useCallback, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -29,6 +30,9 @@ import { useStore } from '../store/useStore';
 import { initRevenueCat, identifyUser } from '../services/revenuecat';
 import { getIndex as getSavedLooksIndex, getLookUri, lookExistsOnDisk } from '../services/lookStorage';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { ToastProvider } from '../components/ToastProvider';
+import { handleDeepLink } from '../services/deepLinking';
+import { startSession } from '../services/analytics';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +42,7 @@ function AuthGuard() {
   useEffect(() => {
     // Init RevenueCat (anonymous until user logs in)
     initRevenueCat();
+    startSession();
 
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -105,6 +110,18 @@ export default function RootLayout() {
     }
   }, [fontsLoaded]);
 
+  // Deep link handling
+  useEffect(() => {
+    if (!storageReady) return;
+    // Handle link that opened the app
+    Linking.getInitialURL().then((url) => {
+      if (url) handleDeepLink(url);
+    });
+    // Handle links while app is running
+    const sub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url));
+    return () => sub.remove();
+  }, [storageReady]);
+
   const onLayoutRootView = useCallback(() => {}, []);
 
   if (!fontsLoaded || !storageReady) return null;
@@ -112,6 +129,7 @@ export default function RootLayout() {
   return (
     <ErrorBoundary>
       <GestureHandlerRootView style={styles.container} onLayout={onLayoutRootView}>
+        <ToastProvider>
         <View style={styles.container}>
           <StatusBar style="dark" />
           {storageReady && <AuthGuard />}
@@ -170,6 +188,7 @@ export default function RootLayout() {
             />
           </Stack>
         </View>
+        </ToastProvider>
       </GestureHandlerRootView>
     </ErrorBoundary>
   );

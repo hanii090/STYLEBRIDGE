@@ -1,6 +1,6 @@
 // app/tryon/processing.tsx — Clean AI processing screen
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Alert, Dimensions, Image } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Image } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -9,7 +9,6 @@ import Animated, {
   withSequence,
   withDelay,
   Easing,
-  FadeIn,
   FadeInUp,
   interpolate,
 } from 'react-native-reanimated';
@@ -22,6 +21,8 @@ import { generateTryOnFromImage } from '../../services/api';
 import { usePurchases } from '../../hooks/usePurchases';
 import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 import { colors } from '../../theme/colors';
+import { track } from '../../services/analytics';
+import { useToast } from '../../components/ToastProvider';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -63,6 +64,7 @@ export default function ProcessingScreen() {
   const router = useRouter();
   const { pendingTryOn, setPendingTryOn, setTryOnResult, setTryOnAssessment, addSavedLook } = useStore();
   const { recordUsage } = usePurchases();
+  const toast = useToast();
 
   const stepIndex = useRef(0);
   const [currentStep, setCurrentStep] = React.useState(STEPS[0]);
@@ -118,12 +120,12 @@ export default function ProcessingScreen() {
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-      Alert.alert(
-        'Taking too long',
-        'The AI wasn\'t able to generate your look in time. Try again with clearer photos.',
-        [{ text: 'OK', onPress: () => { setPendingTryOn(null); router.replace('/'); } }],
-      );
+      toast.error('The AI couldn\'t generate your look in time. Try again with clearer photos.', 'Taking too long');
+      setPendingTryOn(null);
+      router.replace('/');
     }, TIMEOUT_MS);
+
+    track('tryon_started');
 
     generateTryOnFromImage({
       user_photo_base64: pendingTryOn.userPhoto,
@@ -157,6 +159,7 @@ export default function ProcessingScreen() {
             console.warn('[AutoSave] Failed:', saveErr);
           }
 
+          track('tryon_completed', { auto_saved: 'true' });
           setPendingTryOn(null);
           setTimeout(() => router.replace('/tryon/result'), 400);
         } else {
@@ -171,6 +174,7 @@ export default function ProcessingScreen() {
         if (timedOut || cancelled) return;
         clearTimeout(timer);
         console.warn('Try-on generation failed:', err?.message || err);
+        track('tryon_failed', { reason: err?.message || 'unknown' });
         setTryOnResult(null);
         setTryOnAssessment(null);
         setPendingTryOn(null);
@@ -195,14 +199,14 @@ export default function ProcessingScreen() {
       />
 
       {/* Header */}
-      <Animated.View entering={FadeIn.delay(100).duration(400)} style={styles.header}>
+      <Animated.View entering={FadeInUp.delay(100).duration(400)} style={styles.header}>
         <Text style={styles.headerLabel}>AI VIRTUAL TRY-ON</Text>
       </Animated.View>
 
       {/* Center visual */}
       <View style={styles.center}>
         {/* Thumbnails side by side */}
-        <Animated.View entering={FadeIn.delay(200).duration(500)} style={styles.thumbRow}>
+        <Animated.View entering={FadeInUp.delay(200).duration(500)} style={styles.thumbRow}>
           {outfitThumb ? (
             <View style={styles.thumbCard}>
               <Image source={{ uri: outfitThumb }} style={styles.thumbImg} />
@@ -227,7 +231,7 @@ export default function ProcessingScreen() {
         </Animated.View>
 
         {/* Pulse animation area */}
-        <Animated.View entering={FadeIn.delay(400).duration(600)} style={styles.pulseArea}>
+        <Animated.View entering={FadeInUp.delay(400).duration(600)} style={styles.pulseArea}>
           <PulseRing size={140} delay={0} color={colors.accent.primary} />
           <PulseRing size={100} delay={400} color={colors.accent.primary} />
           <PulseRing size={180} delay={800} color={colors.accent.primary + '80'} />
@@ -243,7 +247,7 @@ export default function ProcessingScreen() {
         {/* Step text */}
         <Animated.View entering={FadeInUp.delay(500).duration(500)} style={styles.stepBlock}>
           <Text style={styles.title}>Creating your look</Text>
-          <Animated.Text key={currentStep} entering={FadeIn.duration(300)} style={styles.stepText}>
+          <Animated.Text key={currentStep} entering={FadeInUp.duration(300)} style={styles.stepText}>
             {currentStep}
           </Animated.Text>
         </Animated.View>

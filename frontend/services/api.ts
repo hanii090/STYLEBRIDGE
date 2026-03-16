@@ -185,51 +185,66 @@ export const login = async (data: {
   email: string;
   password: string;
 }): Promise<AuthResponse> => {
-  console.log('[API] login — signing in', data.email);
-  const { data: authData, error } = await supabase.auth.signInWithPassword({
-    email: data.email,
-    password: data.password,
-  });
+  return fetchWithRetry(
+    async () => {
+      console.log('[API] login — signing in', data.email);
+      const { data: authData, error } = await supabase.auth.signInWithPassword({
+        email: data.email,
+        password: data.password,
+      });
 
-  if (error) {
-    console.error('[API] login — error:', error.message, error.status);
-    throw new Error(error.message);
-  }
+      if (error) {
+        console.error('[API] login — error:', error.message, error.status);
+        throw new Error(error.message);
+      }
 
-  const user = authData.user!;
-  const profile = await ensureProfile(user.id, user.email!, user.email!.split('@')[0]);
-  console.log('[API] login — profile resolved:', !!profile);
+      const user = authData.user!;
+      const profile = await ensureProfile(user.id, user.email!, user.email!.split('@')[0]);
+      console.log('[API] login — profile resolved:', !!profile);
 
-  return {
-    token: authData.session!.access_token,
-    user: profileToAuthUser(profile, user.email!, user.id),
-  };
+      return {
+        token: authData.session!.access_token,
+        user: profileToAuthUser(profile, user.email!, user.id),
+      };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const getMe = async (): Promise<{ user: AuthUser }> => {
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error || !user) throw new Error(error?.message || 'Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user) throw new Error(error?.message || 'Not authenticated');
 
-  const profile = await fetchProfileWithRetry(user.id, 2);
-  return { user: profileToAuthUser(profile, user.email!, user.id) };
+      const profile = await fetchProfileWithRetry(user.id, 2);
+      return { user: profileToAuthUser(profile, user.email!, user.id) };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const updateProfile = async (updates: Partial<AuthUser>): Promise<{ user: AuthUser }> => {
-  const { data: { user }, error: authErr } = await supabase.auth.getUser();
-  if (authErr || !user) throw new Error('Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      const { data: { user }, error: authErr } = await supabase.auth.getUser();
+      if (authErr || !user) throw new Error('Not authenticated');
 
-  const dbUpdates: Record<string, any> = {};
-  if (updates.name !== undefined) dbUpdates.name = updates.name;
-  if (updates.style_preferences !== undefined) dbUpdates.style_preferences = updates.style_preferences;
-  if (updates.size !== undefined) dbUpdates.size = updates.size;
-  if (updates.color_profile !== undefined) dbUpdates.color_profile = updates.color_profile;
-  if (updates.style_profile !== undefined) dbUpdates.style_profile = updates.style_profile;
+      const dbUpdates: Record<string, any> = {};
+      if (updates.name !== undefined) dbUpdates.name = updates.name;
+      if (updates.style_preferences !== undefined) dbUpdates.style_preferences = updates.style_preferences;
+      if (updates.size !== undefined) dbUpdates.size = updates.size;
+      if (updates.color_profile !== undefined) dbUpdates.color_profile = updates.color_profile;
+      if (updates.style_profile !== undefined) dbUpdates.style_profile = updates.style_profile;
 
-  const { error } = await supabase.from('profiles').update(dbUpdates).eq('id', user.id);
-  if (error) throw new Error(error.message);
+      const { error } = await supabase.from('profiles').update(dbUpdates).eq('id', user.id);
+      if (error) throw new Error(error.message);
 
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-  return { user: profileToAuthUser(profile, user.email!, user.id) };
+      const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      return { user: profileToAuthUser(profile, user.email!, user.id) };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const logout = async () => {
@@ -283,91 +298,116 @@ export interface SaveSubscriptionRequest {
 }
 
 export const saveSubscription = async (data: SaveSubscriptionRequest) => {
-  console.log('[API] saveSubscription —', data.plan_id);
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      console.log('[API] saveSubscription —', data.plan_id);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
 
-  // Deactivate any existing active subscriptions first
-  await supabase.from('subscriptions')
-    .update({ status: 'replaced', updated_at: new Date().toISOString() })
-    .eq('user_id', user.id)
-    .eq('status', 'active');
+      // Deactivate any existing active subscriptions first
+      await supabase.from('subscriptions')
+        .update({ status: 'replaced', updated_at: new Date().toISOString() })
+        .eq('user_id', user.id)
+        .eq('status', 'active');
 
-  const { error } = await supabase.from('subscriptions').insert({
-    user_id: user.id,
-    plan_id: data.plan_id,
-    status: data.status || 'active',
-    platform: data.platform || 'ios',
-    product_identifier: data.product_identifier || null,
-    expires_at: data.expires_at || null,
-  });
-  if (error) {
-    console.error('[API] saveSubscription failed:', error.message);
-    throw new Error(error.message);
-  }
-  console.log('[API] saveSubscription — success');
-  return { success: true };
+      const { error } = await supabase.from('subscriptions').insert({
+        user_id: user.id,
+        plan_id: data.plan_id,
+        status: data.status || 'active',
+        platform: data.platform || 'ios',
+        product_identifier: data.product_identifier || null,
+        expires_at: data.expires_at || null,
+      });
+      if (error) {
+        console.error('[API] saveSubscription failed:', error.message);
+        throw new Error(error.message);
+      }
+      console.log('[API] saveSubscription — success');
+      return { success: true };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const getSubscriptionStatus = async () => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { active: false };
+  return fetchWithRetry(
+    async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { active: false };
 
-  const { data } = await supabase
-    .from('subscriptions')
-    .select('*')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+      const { data } = await supabase
+        .from('subscriptions')
+        .select('*')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-  return { active: !!data, subscription: data };
+      return { active: !!data, subscription: data };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 // ── Credits (direct Supabase) ───────────────────────────────────────────────
 
 export const getCreditsBalance = async () => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { balance: 0 };
+  return fetchWithRetry(
+    async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { balance: 0 };
 
-  const { data } = await supabase
-    .from('credits')
-    .select('amount')
-    .eq('user_id', user.id);
+      const { data } = await supabase
+        .from('credits')
+        .select('amount')
+        .eq('user_id', user.id);
 
-  const balance = (data || []).reduce((sum: number, row: any) => sum + row.amount, 0);
-  return { balance };
+      const balance = (data || []).reduce((sum: number, row: any) => sum + row.amount, 0);
+      return { balance };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const addCreditsToAccount = async (amount: number, source = 'iap') => {
-  console.log('[API] addCreditsToAccount —', amount, source);
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      console.log('[API] addCreditsToAccount —', amount, source);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
 
-  const { error } = await supabase.from('credits').insert({
-    user_id: user.id,
-    amount,
-    source,
-  });
-  if (error) {
-    console.error('[API] addCreditsToAccount failed:', error.message);
-    throw new Error(error.message);
-  }
-  return { success: true, amount };
+      const { error } = await supabase.from('credits').insert({
+        user_id: user.id,
+        amount,
+        source,
+      });
+      if (error) {
+        console.error('[API] addCreditsToAccount failed:', error.message);
+        throw new Error(error.message);
+      }
+      return { success: true, amount };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const useCredit = async () => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
 
-  const { error } = await supabase.from('credits').insert({
-    user_id: user.id,
-    amount: -1,
-    source: 'usage',
-  });
-  if (error) throw new Error(error.message);
-  return { success: true };
+      const { error } = await supabase.from('credits').insert({
+        user_id: user.id,
+        amount: -1,
+        source: 'usage',
+      });
+      if (error) throw new Error(error.message);
+      return { success: true };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 // ── Products (direct Supabase) ──────────────────────────────────────────────
@@ -385,45 +425,61 @@ export interface ProductSearchParams {
 }
 
 export const searchProducts = async (params: ProductSearchParams) => {
-  console.log('[API] searchProducts —', JSON.stringify(params));
-  let query = supabase
-    .from('products')
-    .select('*')
-    .eq('in_stock', true)
-    .order('scraped_at', { ascending: false });
+  return fetchWithRetry(
+    async () => {
+      console.log('[API] searchProducts —', JSON.stringify(params));
+      let query = supabase
+        .from('products')
+        .select('*')
+        .eq('in_stock', true)
+        .order('scraped_at', { ascending: false });
 
-  if (params.q) query = query.ilike('name', `%${params.q}%`);
-  if (params.category) query = query.eq('category', params.category);
-  if (params.brand_id) query = query.eq('brand_id', params.brand_id);
-  if (params.min_price) query = query.gte('price_gbp', params.min_price);
-  if (params.max_price) query = query.lte('price_gbp', params.max_price);
-  if (params.limit) query = query.limit(params.limit);
-  else query = query.limit(20);
+      if (params.q) query = query.ilike('name', `%${params.q}%`);
+      if (params.category) query = query.eq('category', params.category);
+      if (params.brand_id) query = query.eq('brand_id', params.brand_id);
+      if (params.min_price) query = query.gte('price_gbp', params.min_price);
+      if (params.max_price) query = query.lte('price_gbp', params.max_price);
+      if (params.limit) query = query.limit(params.limit);
+      else query = query.limit(20);
 
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return { products: data || [] };
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      return { products: data || [] };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const getBrands = async () => {
-  const { data, error } = await supabase
-    .from('products')
-    .select('brand_id, brand_name')
-    .order('brand_name');
+  return fetchWithRetry(
+    async () => {
+      const { data, error } = await supabase
+        .from('products')
+        .select('brand_id, brand_name')
+        .order('brand_name');
 
-  if (error) throw new Error(error.message);
-  const unique = [...new Map((data || []).map((b: any) => [b.brand_id, b])).values()];
-  return { brands: unique };
+      if (error) throw new Error(error.message);
+      const unique = [...new Map((data || []).map((b: any) => [b.brand_id, b])).values()];
+      return { brands: unique };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 // ── Wardrobe AI (via Edge Function) ──────────────────────────────────────────
 
 export const extractWardrobeMetadata = async (image_base64: string) => {
-  return callEdgeFunction('ai-features', { action: 'extract-wardrobe-metadata', image_base64 });
+  return fetchWithRetry(
+    () => callEdgeFunction('ai-features', { action: 'extract-wardrobe-metadata', image_base64 }),
+    { maxRetries: 3, baseDelay: 2000 }
+  );
 };
 
 export const getMixMatchSuggestion = async (data: { wardrobe_items: any[] }) => {
-  return callEdgeFunction('ai-features', { action: 'mix-match', ...data });
+  return fetchWithRetry(
+    () => callEdgeFunction('ai-features', { action: 'mix-match', ...data }),
+    { maxRetries: 3, baseDelay: 2000 }
+  );
 };
 
 // ── AI Features (via Edge Function) ─────────────────────────────────────────
@@ -434,7 +490,10 @@ export const generateOutfit = async (data: {
   anchor_item?: object;
   wardrobe_summary?: object[];
 }) => {
-  return callEdgeFunction('ai-features', { action: 'outfit-generate', ...data });
+  return fetchWithRetry(
+    () => callEdgeFunction('ai-features', { action: 'outfit-generate', ...data }),
+    { maxRetries: 3, baseDelay: 2000 }
+  );
 };
 
 export const sendChatMessage = async (data: {
@@ -442,15 +501,24 @@ export const sendChatMessage = async (data: {
   image_base64?: string;
   conversation_history?: object[];
 }) => {
-  return callEdgeFunction('ai-features', { action: 'chat', ...data });
+  return fetchWithRetry(
+    () => callEdgeFunction('ai-features', { action: 'chat', ...data }),
+    { maxRetries: 3, baseDelay: 2000 }
+  );
 };
 
 export const analyzeColorProfile = async (image_base64: string) => {
-  return callEdgeFunction('ai-features', { action: 'color-analysis', image_base64 });
+  return fetchWithRetry(
+    () => callEdgeFunction('ai-features', { action: 'color-analysis', image_base64 }),
+    { maxRetries: 3, baseDelay: 2000 }
+  );
 };
 
 export const getExploreTranslations = async (category?: string) => {
-  return callEdgeFunction('ai-features', { action: 'explore-translations', category });
+  return fetchWithRetry(
+    () => callEdgeFunction('ai-features', { action: 'explore-translations', category }),
+    { maxRetries: 1, baseDelay: 1000 }
+  );
 };
 
 // ── Referral System (direct Supabase) ───────────────────────────────────────
@@ -462,58 +530,68 @@ export interface ReferralCodeResponse {
 }
 
 export const getReferralCode = async (): Promise<ReferralCodeResponse> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('referral_code')
-    .eq('id', user.id)
-    .single();
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('referral_code')
+        .eq('id', user.id)
+        .single();
 
-  let code = profile?.referral_code;
-  if (!code) {
-    code = generateReferralCode();
-    await supabase.from('profiles').update({ referral_code: code }).eq('id', user.id);
-  }
+      let code = profile?.referral_code;
+      if (!code) {
+        code = generateReferralCode();
+        await supabase.from('profiles').update({ referral_code: code }).eq('id', user.id);
+      }
 
-  const { count } = await supabase
-    .from('profiles')
-    .select('id', { count: 'exact', head: true })
-    .eq('referred_by', code);
+      const { count } = await supabase
+        .from('profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('referred_by', code);
 
-  return { success: true, referral_code: code, claims: count || 0 };
+      return { success: true, referral_code: code, claims: count || 0 };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 export const claimReferralCode = async (code: string): Promise<{ success: boolean; message: string }> => {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  return fetchWithRetry(
+    async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
 
-  // Check if referral code exists
-  const { data: referrer } = await supabase
-    .from('profiles')
-    .select('id')
-    .eq('referral_code', code)
-    .single();
+      // Check if referral code exists
+      const { data: referrer } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('referral_code', code)
+        .single();
 
-  if (!referrer) return { success: false, message: 'Invalid referral code.' };
-  if (referrer.id === user.id) return { success: false, message: 'Cannot use your own code.' };
+      if (!referrer) return { success: false, message: 'Invalid referral code.' };
+      if (referrer.id === user.id) return { success: false, message: 'Cannot use your own code.' };
 
-  // Check if already referred
-  const { data: self } = await supabase
-    .from('profiles')
-    .select('referred_by')
-    .eq('id', user.id)
-    .single();
+      // Check if already referred
+      const { data: self } = await supabase
+        .from('profiles')
+        .select('referred_by')
+        .eq('id', user.id)
+        .single();
 
-  if (self?.referred_by) return { success: false, message: 'Already used a referral code.' };
+      if (self?.referred_by) return { success: false, message: 'Already used a referral code.' };
 
-  await supabase.from('profiles').update({ referred_by: code }).eq('id', user.id);
+      await supabase.from('profiles').update({ referred_by: code }).eq('id', user.id);
 
-  // Give both users bonus credits
-  await addCreditsToAccount(3, 'referral');
+      // Give both users bonus credits
+      await addCreditsToAccount(3, 'referral');
 
-  return { success: true, message: 'Referral code applied! You received 3 bonus credits.' };
+      return { success: true, message: 'Referral code applied! You received 3 bonus credits.' };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
+  );
 };
 
 // ── Shop URL helper ─────────────────────────────────────────────────────────

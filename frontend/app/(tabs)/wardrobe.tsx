@@ -1,5 +1,5 @@
 // app/(tabs)/wardrobe.tsx — Zeba Saved Looks grid (modernized)
-import React, { useRef, useCallback } from 'react';
+import React, { useRef, useCallback, useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,20 +7,21 @@ import {
   FlatList,
   Pressable,
   Image,
-  Alert,
   Dimensions,
+  RefreshControl,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { Heart, X, Sparkle } from '../../icons';
+import { Heart, X, Sparkle, ArrowsClockwise } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useStore, type SavedLook } from '../../store/useStore';
-import { removeLookFromDisk, getLookUri } from '../../services/lookStorage';
+import { removeLookFromDisk, getLookUri, getIndex as getSavedLooksIndex, lookExistsOnDisk } from '../../services/lookStorage';
+import { useToast } from '../../components/ToastProvider';
 
 const { width: W } = Dimensions.get('window');
 const CARD_W = (W - 52) / 2;
@@ -28,26 +29,63 @@ const CARD_W = (W - 52) / 2;
 export default function SavedLooksScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { savedLooks, removeSavedLook } = useStore();
+  const { savedLooks, removeSavedLook, addSavedLook } = useStore();
+  const toast = useToast();
+  const [refreshing, setRefreshing] = useState(false);
+  const pendingDeleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [sortNewest, setSortNewest] = useState(true);
   const hasAnimated = useRef(false);
   const entering = hasAnimated.current ? undefined : FadeInDown.delay(50).duration(400).easing(Easing.out(Easing.cubic));
   const enteringUp = hasAnimated.current ? undefined : FadeInUp.delay(120).duration(400).easing(Easing.out(Easing.cubic));
   if (!hasAnimated.current) hasAnimated.current = true;
 
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const index = await getSavedLooksIndex();
+      const existingIds = new Set(savedLooks.map((l) => l.id));
+      for (const meta of index) {
+        if (!existingIds.has(meta.id) && lookExistsOnDisk(meta.id)) {
+          addSavedLook({
+            id: meta.id,
+            imageBase64: '',
+            createdAt: meta.createdAt,
+            fileUri: getLookUri(meta.id),
+          });
+        }
+      }
+    } catch {}
+    setRefreshing(false);
+  }, [savedLooks, addSavedLook]);
+
   const handleDelete = useCallback((look: SavedLook) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    Alert.alert('Remove Look', 'Delete this saved look?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    // Optimistic removal from UI
+    removeSavedLook(look.id);
+
+    // Delayed disk removal — gives user time to undo
+    if (pendingDeleteTimer.current) clearTimeout(pendingDeleteTimer.current);
+    pendingDeleteTimer.current = setTimeout(() => {
+      removeLookFromDisk(look.id);
+    }, 4000);
+
+    toast.show({
+      type: 'success',
+      message: 'Look removed from your wardrobe.',
+      duration: 4000,
+      action: {
+        label: 'Undo',
         onPress: () => {
-          removeLookFromDisk(look.id);
-          removeSavedLook(look.id);
+          if (pendingDeleteTimer.current) {
+            clearTimeout(pendingDeleteTimer.current);
+            pendingDeleteTimer.current = null;
+          }
+          addSavedLook(look);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         },
       },
-    ]);
-  }, [removeSavedLook]);
+    });
+  }, [removeSavedLook, addSavedLook, toast]);
 
   const formatDate = (iso: string) => {
     const d = new Date(iso);
@@ -65,6 +103,44 @@ export default function SavedLooksScreen() {
     return formatDate(iso);
   };
 
+  const renderLookItem = useCallback(({ item: look, index }: { item: SavedLook; index: number }) => (
+    <Animated.View
+      entering={FadeInDown.delay(60 + index * 40).duration(300)}
+      style={styles.card}
+    >
+      <Pressable
+        style={({ pressed }) => [styles.cardInner, pressed && { opacity: 0.85 }]}
+        onLongPress={() => handleDelete(look)}
+        accessibilityRole="button"
+        accessibilityLabel={`Saved look from ${timeAgo(look.createdAt)}. Long press to delete.`}
+      >
+        <Image
+          source={{ uri: look.fileUri || (look.imageBase64 ? `data:image/jpeg;base64,${look.imageBase64}` : getLookUri(look.id)) }}
+          style={styles.cardImage}
+          resizeMode="cover"
+        />
+        <LinearGradient
+          colors={['transparent', 'rgba(0,0,0,0.45)']}
+          style={styles.cardOverlay}
+        />
+        <View style={styles.cardFooter}>
+          <Text style={styles.cardDate}>{timeAgo(look.createdAt)}</Text>
+          <Pressable onPress={() => handleDelete(look)} hitSlop={14} style={styles.deleteBtn} accessibilityRole="button" accessibilityLabel="Delete this look">
+            <X size={14} color="rgba(255,255,255,0.8)" />
+          </Pressable>
+        </View>
+      </Pressable>
+    </Animated.View>
+  ), [handleDelete]);
+
+  const sortedLooks = useMemo(() => {
+    const sorted = [...savedLooks].sort((a, b) => {
+      const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return sortNewest ? diff : -diff;
+    });
+    return sorted;
+  }, [savedLooks, sortNewest]);
+
   const TAB_BAR_HEIGHT = 72;
 
   return (
@@ -77,6 +153,20 @@ export default function SavedLooksScreen() {
             <View style={styles.countBadge}>
               <Text style={styles.countText}>{savedLooks.length}</Text>
             </View>
+          )}
+          {savedLooks.length > 1 && (
+            <Pressable
+              style={styles.sortPill}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setSortNewest((p) => !p);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={sortNewest ? 'Sort oldest first' : 'Sort newest first'}
+            >
+              <ArrowsClockwise size={12} color={colors.text.secondary} />
+              <Text style={styles.sortPillText}>{sortNewest ? 'Newest' : 'Oldest'}</Text>
+            </Pressable>
           )}
         </View>
         <Text style={styles.subtitle}>
@@ -103,6 +193,8 @@ export default function SavedLooksScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               router.replace('/');
             }}
+            accessibilityRole="button"
+            accessibilityLabel="Try an outfit"
           >
             <LinearGradient
               colors={[colors.accent.gradient1, colors.accent.gradient2]}
@@ -117,7 +209,7 @@ export default function SavedLooksScreen() {
         </Animated.View>
       ) : (
         <FlatList
-          data={savedLooks}
+          data={sortedLooks}
           keyExtractor={(item) => item.id}
           numColumns={2}
           columnWrapperStyle={styles.row}
@@ -126,36 +218,19 @@ export default function SavedLooksScreen() {
             { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 32 },
           ]}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.accent.primary}
+              colors={[colors.accent.primary]}
+            />
+          }
           initialNumToRender={6}
           maxToRenderPerBatch={4}
           windowSize={5}
-          renderItem={({ item: look, index }) => (
-            <Animated.View
-              entering={FadeIn.delay(60 + index * 40).duration(300)}
-              style={styles.card}
-            >
-              <Pressable
-                style={styles.cardInner}
-                onLongPress={() => handleDelete(look)}
-              >
-                <Image
-                  source={{ uri: look.fileUri || (look.imageBase64 ? `data:image/jpeg;base64,${look.imageBase64}` : getLookUri(look.id)) }}
-                  style={styles.cardImage}
-                  resizeMode="cover"
-                />
-                <LinearGradient
-                  colors={['transparent', 'rgba(0,0,0,0.45)']}
-                  style={styles.cardOverlay}
-                />
-                <View style={styles.cardFooter}>
-                  <Text style={styles.cardDate}>{timeAgo(look.createdAt)}</Text>
-                  <Pressable onPress={() => handleDelete(look)} hitSlop={14} style={styles.deleteBtn}>
-                    <X size={14} color="rgba(255,255,255,0.8)" />
-                  </Pressable>
-                </View>
-              </Pressable>
-            </Animated.View>
-          )}
+          removeClippedSubviews
+          renderItem={renderLookItem}
         />
       )}
     </View>
@@ -195,6 +270,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'DMSans_700Bold',
     color: colors.text.inverse,
+  },
+  sortPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.bg.tertiary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    marginLeft: 'auto',
+  },
+  sortPillText: {
+    fontSize: 11,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.text.secondary,
+    letterSpacing: 0.2,
   },
   subtitle: {
     ...typography.bodySmall,
@@ -306,11 +397,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   deleteBtn: {
-    padding: 4,
+    padding: 6,
     backgroundColor: 'rgba(0,0,0,0.3)',
-    borderRadius: 10,
-    width: 24,
-    height: 24,
+    borderRadius: 14,
+    width: 28,
+    height: 28,
     justifyContent: 'center',
     alignItems: 'center',
   },
