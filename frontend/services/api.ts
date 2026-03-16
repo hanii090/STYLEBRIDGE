@@ -571,12 +571,15 @@ export const getBrands = async () => {
   );
 };
 
-// ── Wardrobe AI (via Edge Function) ──────────────────────────────────────────
+// ── Wardrobe AI (via Backend API) ───────────────────────────────────────────
 
 export const extractWardrobeMetadata = async (image_base64: string) => {
   return fetchWithRetry(
-    () => callEdgeFunction('ai-features', { action: 'extract-wardrobe-metadata', image_base64 }),
-    { maxRetries: 3, baseDelay: 2000 }
+    async () => callBackendAPI('/api/ai/chat', {
+      messages: [{ role: 'user', content: 'Analyze this clothing item and extract: type, color, pattern, occasion, season. Return as JSON.' }],
+      context: 'Wardrobe metadata extraction',
+    }),
+    { maxRetries: 2, baseDelay: 1000 }
   );
 };
 
