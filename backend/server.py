@@ -865,12 +865,33 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
         
         print("[FAL] Compressing and preparing images...")
         
-        # Compress user image
-        user_bytes = b64_module.b64decode(user_b64)
-        user_img = Image.open(io.BytesIO(user_bytes))
+        # Helper to decode and validate base64
+        def decode_and_open_image(b64_str: str, name: str) -> Image.Image:
+            # Clean base64 string
+            b64_clean = b64_str.strip()
+            if "," in b64_clean:
+                b64_clean = b64_clean.split(",")[1]
+            
+            # Fix padding if needed
+            padding = 4 - (len(b64_clean) % 4)
+            if padding != 4:
+                b64_clean += "=" * padding
+            
+            try:
+                img_bytes = b64_module.b64decode(b64_clean)
+            except Exception as e:
+                raise ValueError(f"Failed to decode {name} base64: {e}")
+            
+            try:
+                img = Image.open(io.BytesIO(img_bytes))
+                return img
+            except Exception as e:
+                raise ValueError(f"Failed to open {name} image: {e}")
+        
+        # Process user image
+        user_img = decode_and_open_image(user_b64, "user")
         if user_img.mode == 'RGBA':
             user_img = user_img.convert('RGB')
-        # Resize if too large (max 1024px on longest side)
         max_size = 1024
         if max(user_img.size) > max_size:
             ratio = max_size / max(user_img.size)
@@ -880,9 +901,8 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
         user_img.save(user_buffer, format='JPEG', quality=85)
         user_compressed = b64_module.b64encode(user_buffer.getvalue()).decode('utf-8')
         
-        # Compress outfit image
-        outfit_bytes = b64_module.b64decode(outfit_b64)
-        outfit_img = Image.open(io.BytesIO(outfit_bytes))
+        # Process outfit image
+        outfit_img = decode_and_open_image(outfit_b64, "outfit")
         if outfit_img.mode == 'RGBA':
             outfit_img = outfit_img.convert('RGB')
         if max(outfit_img.size) > max_size:
@@ -893,7 +913,7 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
         outfit_img.save(outfit_buffer, format='JPEG', quality=85)
         outfit_compressed = b64_module.b64encode(outfit_buffer.getvalue()).decode('utf-8')
         
-        print(f"[FAL] Compressed: user={len(user_compressed)//1024}KB, outfit={len(outfit_compressed)//1024}KB")
+        print(f"[FAL] Compressed: user={len(user_compressed)//1024}KB ({user_img.size}), outfit={len(outfit_compressed)//1024}KB ({outfit_img.size})")
         
         # Create data URIs
         person_uri = f"data:image/jpeg;base64,{user_compressed}"
@@ -906,7 +926,7 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
             }
             
             # Try synchronous endpoint first
-            print("[FAL] Calling synchronous API...")
+            print("[FAL] Calling FAL API...")
             resp = await client.post(
                 "https://fal.run/fal-ai/fashn/tryon",
                 headers=headers,
@@ -938,9 +958,13 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                 
                 return {"image": None, "error": "No image URL in response"}
             
-            print(f"[FAL] Error {resp.status_code}: {resp.text[:500]}")
-            return {"image": None, "error": f"FAL error {resp.status_code}: {resp.text[:200]}"}
+            error_text = resp.text[:500]
+            print(f"[FAL] Error {resp.status_code}: {error_text}")
+            return {"image": None, "error": f"FAL error {resp.status_code}: {error_text[:200]}"}
             
+    except ValueError as ve:
+        print(f"[FAL] Validation error: {str(ve)}")
+        return {"image": None, "error": str(ve)}
     except Exception as e:
         print(f"[FAL] Error: {str(e)}")
         import traceback
