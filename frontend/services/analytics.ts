@@ -2,7 +2,7 @@
 // Events are logged locally and can be flushed to the backend.
 // This avoids third-party SDK dependencies while still tracking key metrics.
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from './safeStorage';
 
 // ── Event Types ─────────────────────────────────────────────────────────────
 
@@ -71,7 +71,7 @@ export async function track(
       },
     };
 
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await safeStorage.getItem(STORAGE_KEY);
     const queue: AnalyticsPayload[] = raw ? JSON.parse(raw) : [];
 
     queue.push(payload);
@@ -81,7 +81,7 @@ export async function track(
       ? queue.slice(queue.length - MAX_QUEUE_SIZE)
       : queue;
 
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+    await safeStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
   } catch {
     // Silently fail — analytics should never crash the app
   }
@@ -92,7 +92,7 @@ export async function track(
  */
 export async function getQueue(): Promise<AnalyticsPayload[]> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await safeStorage.getItem(STORAGE_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -104,7 +104,7 @@ export async function getQueue(): Promise<AnalyticsPayload[]> {
  */
 export async function clearQueue(): Promise<void> {
   try {
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    await safeStorage.removeItem(STORAGE_KEY);
   } catch {}
 }
 

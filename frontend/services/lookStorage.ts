@@ -1,7 +1,7 @@
 // services/lookStorage.ts — File-based storage for saved try-on looks
 // Moves base64 images out of Zustand RAM and onto disk.
 import { File, Paths, Directory } from 'expo-file-system';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from './safeStorage';
 
 const LOOKS_DIR_NAME = 'saved_looks';
 const INDEX_KEY = '@saved_looks_index';
@@ -46,7 +46,7 @@ export async function saveLookToDisk(id: string, base64: string): Promise<SavedL
     const removed = index.splice(100);
     removed.forEach((r) => { try { fileForId(r.id).delete(); } catch {} });
   }
-  await AsyncStorage.setItem(INDEX_KEY, JSON.stringify(index));
+  await safeStorage.setItem(INDEX_KEY, JSON.stringify(index));
   return meta;
 }
 
@@ -55,7 +55,7 @@ export async function removeLookFromDisk(id: string): Promise<void> {
   try { fileForId(id).delete(); } catch {}
   const index = await getIndex();
   const updated = index.filter((m) => m.id !== id);
-  await AsyncStorage.setItem(INDEX_KEY, JSON.stringify(updated));
+  await safeStorage.setItem(INDEX_KEY, JSON.stringify(updated));
 }
 
 /** Get the file URI for a look (for Image source) */
@@ -70,7 +70,7 @@ export function lookExistsOnDisk(id: string): boolean {
 
 /** Get the ordered list of saved look metadata */
 export async function getIndex(): Promise<SavedLookMeta[]> {
-  const raw = await AsyncStorage.getItem(INDEX_KEY);
+  const raw = await safeStorage.getItem(INDEX_KEY);
   if (!raw) return [];
   try { return JSON.parse(raw); } catch { return []; }
 }

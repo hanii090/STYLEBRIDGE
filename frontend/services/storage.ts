@@ -3,7 +3,7 @@
 // persistence across app restarts. Call hydrateStorage() at app boot to
 // load persisted values into the cache before any reads occur.
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { safeStorage } from './safeStorage';
 
 // ── Typed keys ───────────────────────────────────────────────────────────────
 
@@ -20,7 +20,7 @@ const _map = new Map<string, string>();
 export async function hydrateStorage(): Promise<void> {
   try {
     const keys = Object.values(STORAGE_KEYS) as string[];
-    const pairs = await AsyncStorage.multiGet(keys);
+    const pairs = await safeStorage.multiGet(keys);
     for (const [key, value] of pairs) {
       if (value !== null) _map.set(key, value);
     }
@@ -33,11 +33,11 @@ const _store = {
   getString: (k: string): string | undefined => _map.get(k),
   set: (k: string, v: string): void => {
     _map.set(k, v);
-    AsyncStorage.setItem(k, v).catch(() => {});
+    safeStorage.setItem(k, v).catch(() => {});
   },
   delete: (k: string): void => {
     _map.delete(k);
-    AsyncStorage.removeItem(k).catch(() => {});
+    safeStorage.removeItem(k).catch(() => {});
   },
 };
 
