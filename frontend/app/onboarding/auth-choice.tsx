@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Sparkle, Lock } from '../../icons';
-import { JhalakLogoMark } from '../../icons/JhalakLogo';
+import { ZebaLogoMark } from '../../icons/ZebaLogo';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -57,7 +57,7 @@ export default function AuthChoiceScreen() {
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
       {/* Hero */}
       <Animated.View style={[styles.hero, heroStyle]}>
-        <JhalakLogoMark size={72} />
+        <ZebaLogoMark size={72} />
         <Text style={styles.heroTitle}>Almost there!</Text>
         <Text style={styles.heroSub}>
           Create a free account to save your AI try-on looks and unlock unlimited styling.

@@ -1,5 +1,5 @@
 """
-scraper.py — Shopify product catalogue scraper for Jhalak.
+scraper.py — Shopify product catalogue scraper for Zeba.
 
 Fetches /products.json feeds from Pakistani fashion brands, enriches with
 colour + occasion tags, and upserts into Supabase (PostgreSQL).
@@ -697,7 +697,7 @@ async def run_scraper(sb, brand_ids: Optional[List[str]] = None) -> Dict:
 
     async with httpx.AsyncClient(
         headers={
-            "User-Agent": "Mozilla/5.0 (compatible; Jhalak/1.0; +https://jhalak.app)",
+            "User-Agent": "Mozilla/5.0 (compatible; Zeba/1.0; +https://zeba.app)",
             "Accept": "application/json",
         },
         follow_redirects=True,

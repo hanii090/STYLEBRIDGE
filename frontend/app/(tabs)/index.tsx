@@ -112,7 +112,7 @@ export default function HomeScreen() {
         entering={entering}
         style={styles.header}
       >
-        <Text style={styles.headerTitle}>Jhalak</Text>
+        <Text style={styles.headerTitle}>Zeba</Text>
         {!isPro && (
           <Pressable style={styles.proBadge} onPress={() => router.push('/paywall' as any)} accessibilityLabel="Upgrade to Pro" accessibilityRole="button">
             <Text style={styles.proBadgeText}>

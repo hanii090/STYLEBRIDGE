@@ -138,7 +138,7 @@ security = HTTPBearer(auto_error=False)
 limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
 
 # Create the main app
-app = FastAPI(title="Jhalak API")
+app = FastAPI(title="Zeba API")
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore
 
@@ -155,7 +155,7 @@ logger = logging.getLogger(__name__)
 # ── Startup validation ────────────────────────────────────────────────────────
 @app.on_event('startup')
 async def _startup_checks():
-    logger.info("Jhalak API starting up...")
+    logger.info("Zeba API starting up...")
     if not TOGETHER_API_KEY:
         logger.warning('TOGETHER_API_KEY is not set — Together AI (primary) disabled.')
     if not GEMINI_API_KEY:
@@ -920,7 +920,7 @@ async def generate_tryon_from_outfit_image(
 
 @api_router.get("/")
 async def root():
-    return {"message": "Jhalak API", "version": "1.0.0"}
+    return {"message": "Zeba API", "version": "1.0.0"}
 
 @api_router.get("/health")
 async def health_check():

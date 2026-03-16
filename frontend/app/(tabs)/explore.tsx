@@ -1,4 +1,4 @@
-// app/(tabs)/explore.tsx - Jhalak Explore grid with gender-filtered API data
+// app/(tabs)/explore.tsx - Zeba Explore grid with gender-filtered API data
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,

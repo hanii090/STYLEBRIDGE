@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: jhalak-api
+    name: zeba-api
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt

@@ -1,4 +1,4 @@
-// app/(tabs)/_layout.tsx - Jhalak 4-tab layout: Try On | Explore | Saved | Profile
+// app/(tabs)/_layout.tsx - Zeba 4-tab layout: Try On | Explore | Saved | Profile
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { View, Text, StyleSheet, Pressable } from 'react-native';

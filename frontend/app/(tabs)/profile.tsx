@@ -1,4 +1,4 @@
-// app/(tabs)/profile.tsx - Jhalak Profile screen with warm design
+// app/(tabs)/profile.tsx - Zeba Profile screen with warm design
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
@@ -76,7 +76,7 @@ const settingsItems = [
   {
     id: 'about',
     icon: Info,
-    title: 'About Jhalak',
+    title: 'About Zeba',
     subtitle: 'Version 1.0.0',
   },
 ];
@@ -144,7 +144,7 @@ export default function ProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await Share.share({
-        message: `Join me on Jhalak — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started. ✨`,
+        message: `Join me on Zeba — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started. ✨`,
       });
     } catch {}
   }, [referralCode]);
@@ -277,7 +277,7 @@ export default function ProfileScreen() {
                 </View>
               )}
             </View>
-            <Text style={styles.referralSub}>Share your code and grow the Jhalak community</Text>
+            <Text style={styles.referralSub}>Share your code and grow the Zeba community</Text>
             <View style={styles.referralCodeRow}>
               <Text style={styles.referralCodeText}>{referralCode}</Text>
               <Pressable style={styles.referralCopyBtn} onPress={handleCopyCode}>

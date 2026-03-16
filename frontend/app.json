@@ -1,25 +1,26 @@
 {
   "expo": {
-    "name": "Jhalak",
-    "slug": "jhalak",
+    "name": "Zeba",
+    "slug": "zeba",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "jhalak",
+    "scheme": "zeba",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.jhalak.app",
-      "buildNumber": "1",
+      "bundleIdentifier": "com.zeba.app",
+      "buildNumber": "2",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "Jhalak uses your photos for AI virtual try-on and styling.",
-        "NSCameraUsageDescription": "Jhalak uses your camera to capture outfit photos for virtual try-on.",
-        "NSPhotoLibraryAddUsageDescription": "Jhalak saves your styled outfit images to your photo library."
+        "NSPhotoLibraryUsageDescription": "Zeba uses your photos for AI virtual try-on and styling.",
+        "NSCameraUsageDescription": "Zeba uses your camera to capture outfit photos for virtual try-on.",
+        "NSPhotoLibraryAddUsageDescription": "Zeba saves your styled outfit images to your photo library.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.jhalak.app",
+      "package": "com.zeba.app",
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
@@ -53,8 +54,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Jhalak uses your photos for AI virtual try-on.",
-          "cameraPermission": "Jhalak uses your camera to capture outfit photos."
+          "photosPermission": "Zeba uses your photos for AI virtual try-on.",
+          "cameraPermission": "Zeba uses your camera to capture outfit photos."
         }
       ],
       [

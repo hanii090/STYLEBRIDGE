@@ -1,12 +1,20 @@
 import pytest
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 import copy
 
 import sys
 import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../backend')))
 
+# Set env vars before importing server
+os.environ.setdefault("SUPABASE_URL", "https://fake.supabase.co")
+os.environ.setdefault("SUPABASE_SERVICE_KEY", "fake-service-key")
+os.environ.setdefault("JWT_SECRET", "test-secret-key-for-testing")
+os.environ.setdefault("GEMINI_API_KEY", "fake-gemini-key-12345")
+
 from server import find_product_matches
+
+pytestmark = pytest.mark.asyncio
 
 # Mock data for our tests
 MOCK_PRODUCTS = [
@@ -42,12 +50,20 @@ MOCK_PRODUCTS = [
 
 @pytest.fixture
 def mock_sb():
-    with patch('server._sb') as mock_sb:
-        mock_sb.return_value = copy.deepcopy(MOCK_PRODUCTS)
-        yield mock_sb
+    """Patch _sb to run the lambda synchronously (bypass asyncio.to_thread)."""
+    async def run_sync(fn):
+        return fn()
+    with patch('server._sb', side_effect=run_sync) as m:
+        yield m
+
+@pytest.fixture
+def mock_fetch(mock_sb):
+    """Patch _fetch_products_by_category to return MOCK_PRODUCTS."""
+    with patch('server._fetch_products_by_category', return_value=copy.deepcopy(MOCK_PRODUCTS)) as m:
+        yield m
 
 @pytest.mark.asyncio
-async def test_find_product_matches_filters_by_occasion(mock_sb):
+async def test_find_product_matches_filters_by_occasion(mock_fetch):
     """Test that products are correctly filtered by occasion when matches exist."""
     results = await find_product_matches(
         garment_type="top",
@@ -63,7 +79,7 @@ async def test_find_product_matches_filters_by_occasion(mock_sb):
     assert "p3" in ids
 
 @pytest.mark.asyncio
-async def test_find_product_matches_any_occasion(mock_sb):
+async def test_find_product_matches_any_occasion(mock_fetch):
     """Test that 'any' or empty occasion returns all products, sorted by color."""
     for occasion in ["any", "ANY", "", None]:
         results = await find_product_matches(
@@ -77,7 +93,7 @@ async def test_find_product_matches_any_occasion(mock_sb):
         assert results[0]["id"] == "p1"
 
 @pytest.mark.asyncio
-async def test_find_product_matches_fallback_when_no_match(mock_sb):
+async def test_find_product_matches_fallback_when_no_match(mock_fetch):
     """Test that it falls back to all products (sorted by color) if no occasion matches."""
     results = await find_product_matches(
         garment_type="top",
@@ -92,7 +108,7 @@ async def test_find_product_matches_fallback_when_no_match(mock_sb):
     assert results[0]["id"] == "p3"
 
 @pytest.mark.asyncio
-async def test_find_product_matches_color_sorting(mock_sb):
+async def test_find_product_matches_color_sorting(mock_fetch):
     """Test that results are correctly sorted by color distance."""
     results = await find_product_matches(
         garment_type="top",
@@ -105,7 +121,7 @@ async def test_find_product_matches_color_sorting(mock_sb):
     assert results[0]["id"] == "p2" # p2 is Green
 
 @pytest.mark.asyncio
-async def test_find_product_matches_respects_limit(mock_sb):
+async def test_find_product_matches_respects_limit(mock_fetch):
     """Test that the limit parameter restricts the number of returned items."""
     results = await find_product_matches(
         garment_type="top",
@@ -117,9 +133,9 @@ async def test_find_product_matches_respects_limit(mock_sb):
     assert len(results) == 2
 
 @pytest.mark.asyncio
-async def test_find_product_matches_empty_products(mock_sb):
+async def test_find_product_matches_empty_products(mock_fetch):
     """Test behavior when no products are found from DB."""
-    mock_sb.return_value = []
+    mock_fetch.return_value = []
     results = await find_product_matches(
         garment_type="top",
         color_hex="#FF0000",

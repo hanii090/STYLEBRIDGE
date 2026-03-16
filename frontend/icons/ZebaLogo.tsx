@@ -1,18 +1,18 @@
-// icons/JhalakLogo.tsx — Jhalak brand logo using Meghan font
+// icons/ZebaLogo.tsx — Zeba brand logo using Meghan font
 import React from 'react';
 import { Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../theme/colors';
 import { fonts } from '../theme/typography';
 
-interface JhalakLogoProps {
+interface ZebaLogoProps {
   size?: number;
   color?: string;
   gradient?: boolean;
   style?: any;
 }
 
-export function JhalakLogo({ size = 36, color, gradient = true, style }: JhalakLogoProps) {
+export function ZebaLogo({ size = 36, color, gradient = true, style }: ZebaLogoProps) {
   const textStyle = {
     fontFamily: fonts.logo.regular,
     fontSize: size,
@@ -24,7 +24,7 @@ export function JhalakLogo({ size = 36, color, gradient = true, style }: JhalakL
   if (!gradient) {
     return (
       <Text style={[textStyle, style]} allowFontScaling={false}>
-        Jhalak
+        Zeba
       </Text>
     );
   }
@@ -33,13 +33,13 @@ export function JhalakLogo({ size = 36, color, gradient = true, style }: JhalakL
   return (
     <View style={style}>
       <Text style={textStyle} allowFontScaling={false}>
-        Jhalak
+        Zeba
       </Text>
     </View>
   );
 }
 
-export function JhalakLogoMark({ size = 48, style }: { size?: number; style?: any }) {
+export function ZebaLogoMark({ size = 48, style }: { size?: number; style?: any }) {
   return (
     <LinearGradient
       colors={[colors.accent.gradient1, colors.accent.gradient2]}
@@ -70,7 +70,7 @@ export function JhalakLogoMark({ size = 48, style }: { size?: number; style?: an
         }}
         allowFontScaling={false}
       >
-        J
+        Z
       </Text>
     </LinearGradient>
   );

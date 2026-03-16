@@ -1,4 +1,4 @@
-// app/index.tsx - Splash screen with Jhalak branding + Meghan font
+// app/index.tsx - Splash screen with Zeba branding + Meghan font
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, {
@@ -97,13 +97,13 @@ export default function SplashScreen() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
         >
-          <Text style={styles.logoText}>J</Text>
+          <Text style={styles.logoText}>Z</Text>
         </LinearGradient>
       </Animated.View>
       
       {/* Brand name in Meghan font */}
       <Animated.View style={[styles.textContainer, textAnimatedStyle]}>
-        <Text style={styles.brandName}>Jhalak</Text>
+        <Text style={styles.brandName}>Zeba</Text>
         <Text style={styles.tagline}>AI-powered virtual try-on</Text>
       </Animated.View>
     </View>

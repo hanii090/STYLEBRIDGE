@@ -101,13 +101,13 @@ export default function WelcomeScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={styles.logoLetter}>J</Text>
+            <Text style={styles.logoLetter}>Z</Text>
           </LinearGradient>
         </Animated.View>
 
         {/* Brand name */}
         <Animated.View style={nameStyle}>
-          <Text style={styles.brandName}>Jhalak</Text>
+          <Text style={styles.brandName}>Zeba</Text>
         </Animated.View>
 
         {/* Divider */}

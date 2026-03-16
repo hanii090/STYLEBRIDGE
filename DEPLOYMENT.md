@@ -1,4 +1,4 @@
-# Jhalak — Expo Build & TestFlight Deployment Guide
+# Zeba — Expo Build & TestFlight Deployment Guide
 
 ## Prerequisites
 
@@ -55,10 +55,10 @@ Edit `eas.json` → `submit.production.ios`:
 2. Click **My Apps** → **+** → **New App**
 3. Fill in:
    - **Platform**: iOS
-   - **Name**: Jhalak
+   - **Name**: Zeba
    - **Primary Language**: English
-   - **Bundle ID**: `com.jhalak.app` (register this first in Apple Developer → Identifiers)
-   - **SKU**: `jhalak-ios`
+   - **Bundle ID**: `com.zeba.app` (register this first in Apple Developer → Identifiers)
+   - **SKU**: `zeba-ios`
 
 ## Step 5: Build for iOS
 

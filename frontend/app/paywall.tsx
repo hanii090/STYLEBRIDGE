@@ -26,7 +26,7 @@ import { getOfferings, purchasePackage, restorePurchases } from '../services/rev
 import { saveSubscription } from '../services/api';
 import { usePurchases } from '../hooks/usePurchases';
 import { Crown, Sparkle, Check, X } from '../icons';
-import { JhalakLogoMark } from '../icons/JhalakLogo';
+import { ZebaLogoMark } from '../icons/ZebaLogo';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { radius } from '../theme/spacing';
@@ -222,7 +222,7 @@ export default function PaywallScreen() {
           >
             <Crown size={32} color={colors.text.inverse} weight="fill" />
           </LinearGradient>
-          <Text style={styles.heroTitle}>Jhalak Pro</Text>
+          <Text style={styles.heroTitle}>Zeba Pro</Text>
           <Text style={styles.heroSub}>
             Unlock unlimited AI virtual try-ons{'\n'}and premium features
           </Text>

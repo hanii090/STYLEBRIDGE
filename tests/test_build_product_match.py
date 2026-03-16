@@ -1,37 +1,19 @@
 import sys
+import os
 from unittest.mock import MagicMock, patch
 import pytest
 
-# Mock external modules safely using patch.dict to avoid poisoning the global test cache
-mock_modules = {
-    'fastapi': MagicMock(),
-    'fastapi.security': MagicMock(),
-    'fastapi.responses': MagicMock(),
-    'dotenv': MagicMock(),
-    'starlette.middleware.cors': MagicMock(),
-    'slowapi': MagicMock(),
-    'slowapi.util': MagicMock(),
-    'slowapi.errors': MagicMock(),
-    'supabase': MagicMock(),
-    'pydantic': MagicMock(),
-    'jose': MagicMock(),
-    'passlib.context': MagicMock()
-}
+pytestmark = pytest.mark.asyncio
 
-class MockBaseModel:
-    pass
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../backend')))
 
-def mock_field(*args, **kwargs):
-    return MagicMock()
+# Set env vars before importing server
+os.environ.setdefault("SUPABASE_URL", "https://fake.supabase.co")
+os.environ.setdefault("SUPABASE_SERVICE_KEY", "fake-service-key")
+os.environ.setdefault("JWT_SECRET", "test-secret-key-for-testing")
+os.environ.setdefault("GEMINI_API_KEY", "fake-gemini-key-12345")
 
-mock_modules['pydantic'].BaseModel = MockBaseModel
-mock_modules['pydantic'].Field = mock_field
-mock_modules['pydantic'].EmailStr = str
-
-sys.path.append('.')
-
-with patch.dict('sys.modules', mock_modules):
-    from backend.server import build_product_match
+from server import build_product_match
 
 @pytest.mark.asyncio
 async def test_build_product_match_basic():

@@ -30,9 +30,9 @@
   "submit": {
     "production": {
       "ios": {
-        "appleId": "your-apple-id@email.com",
-        "ascAppId": "your-app-store-connect-app-id",
-        "appleTeamId": "YOUR_TEAM_ID_HERE"
+        "appleId": "24.hours.hanii@gmail.com",
+        "ascAppId": "",
+        "appleTeamId": "8FBDZ37PVV"
       },
       "android": {
         "serviceAccountKeyPath": "./google-services-account.json",

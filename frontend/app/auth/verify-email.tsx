@@ -7,7 +7,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { EnvelopeSimple, ArrowRight } from '../../icons';
-import { JhalakLogoMark } from '../../icons/JhalakLogo';
+import { ZebaLogoMark } from '../../icons/ZebaLogo';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';

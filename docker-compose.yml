@@ -1,4 +1,4 @@
-# docker-compose.yml — Run Jhalak backend locally with Docker
+# docker-compose.yml — Run Zeba backend locally with Docker
 # Usage:  docker compose up --build
 # The backend will be available at http://localhost:8001
 
