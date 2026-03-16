@@ -145,7 +145,7 @@ export default function ExploreScreen() {
       if (gender) {
         const gLower = gender.toLowerCase();
         products = products.filter((p) =>
-          !p.vibes || p.vibes.some((v) => v.toLowerCase().includes(gLower)) || true
+          !p.vibes || p.vibes.some((v) => v.toLowerCase().includes(gLower))
         );
       }
 
@@ -155,7 +155,7 @@ export default function ExploreScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedGender]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 

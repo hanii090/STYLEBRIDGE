@@ -1,4 +1,4 @@
-// app/onboarding/index.tsx — Premium splash screen (Mobbin-inspired)
+// app/onboarding/index.tsx — Premium welcome screen (Mobbin-inspired)
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, useWindowDimensions } from 'react-native';
 import Animated, {
@@ -7,129 +7,169 @@ import Animated, {
   withTiming,
   withDelay,
   withSpring,
+  withRepeat,
   withSequence,
   Easing,
+  interpolate,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../theme/colors';
 import { typography, fonts } from '../../theme/typography';
+import { radius } from '../../theme/spacing';
+import { ArrowRight } from '../../icons';
 import * as Haptics from 'expo-haptics';
+
+// Floating orb component for ambient background
+function FloatingOrb({ delay, x, y, size, color }: { delay: number; x: number; y: number; size: number; color: string }) {
+  const anim = useSharedValue(0);
+  useEffect(() => {
+    anim.value = withDelay(delay, withRepeat(
+      withSequence(
+        withTiming(1, { duration: 4000, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 4000, easing: Easing.inOut(Easing.sin) }),
+      ), -1, true
+    ));
+  }, []);
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(anim.value, [0, 1], [0, -20]) },
+      { scale: interpolate(anim.value, [0, 1], [1, 1.15]) },
+    ],
+    opacity: interpolate(anim.value, [0, 1], [0.15, 0.3]),
+  }));
+  return (
+    <Animated.View style={[{ position: 'absolute', left: x, top: y, width: size, height: size, borderRadius: size / 2, backgroundColor: color }, style]} />
+  );
+}
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: W } = useWindowDimensions();
+  const { width: W, height: H } = useWindowDimensions();
 
-  // Animation values
-  const glowScale = useSharedValue(0.6);
-  const glowOpacity = useSharedValue(0);
-  const logoScale = useSharedValue(0.5);
+  // Staggered entrance animations
+  const logoScale = useSharedValue(0.3);
   const logoOpacity = useSharedValue(0);
-  const nameOpacity = useSharedValue(0);
-  const nameY = useSharedValue(12);
-  const tagOpacity = useSharedValue(0);
-  const dividerW = useSharedValue(0);
+  const logoRotate = useSharedValue(-8);
+  const titleOpacity = useSharedValue(0);
+  const titleY = useSharedValue(24);
+  const subtitleOpacity = useSharedValue(0);
+  const subtitleY = useSharedValue(16);
+  const featsOpacity = useSharedValue(0);
+  const featsY = useSharedValue(20);
   const btnOpacity = useSharedValue(0);
-  const btnY = useSharedValue(20);
+  const btnY = useSharedValue(30);
 
   useEffect(() => {
-    // Glow behind logo
-    glowScale.value = withDelay(100, withSpring(1, { damping: 20, stiffness: 80 }));
-    glowOpacity.value = withDelay(100, withTiming(1, { duration: 800 }));
-    // Logo mark
-    logoScale.value = withDelay(300, withSpring(1, { damping: 14, stiffness: 120 }));
-    logoOpacity.value = withDelay(300, withTiming(1, { duration: 600 }));
-    // Brand name
-    nameOpacity.value = withDelay(700, withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) }));
-    nameY.value = withDelay(700, withSpring(0, { damping: 18, stiffness: 100 }));
-    // Tagline
-    tagOpacity.value = withDelay(1000, withTiming(1, { duration: 500 }));
-    // Divider line
-    dividerW.value = withDelay(1100, withTiming(48, { duration: 600, easing: Easing.out(Easing.cubic) }));
+    // Logo: bounce in with slight rotation
+    logoScale.value = withDelay(200, withSpring(1, { damping: 12, stiffness: 100 }));
+    logoOpacity.value = withDelay(200, withTiming(1, { duration: 500 }));
+    logoRotate.value = withDelay(200, withSpring(0, { damping: 14, stiffness: 90 }));
+    // Title
+    titleOpacity.value = withDelay(600, withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) }));
+    titleY.value = withDelay(600, withSpring(0, { damping: 20, stiffness: 100 }));
+    // Subtitle
+    subtitleOpacity.value = withDelay(850, withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) }));
+    subtitleY.value = withDelay(850, withSpring(0, { damping: 20, stiffness: 100 }));
+    // Features
+    featsOpacity.value = withDelay(1100, withTiming(1, { duration: 500 }));
+    featsY.value = withDelay(1100, withSpring(0, { damping: 20, stiffness: 100 }));
     // Buttons
-    btnOpacity.value = withDelay(1300, withTiming(1, { duration: 500 }));
-    btnY.value = withDelay(1300, withSpring(0, { damping: 18, stiffness: 100 }));
+    btnOpacity.value = withDelay(1400, withTiming(1, { duration: 500 }));
+    btnY.value = withDelay(1400, withSpring(0, { damping: 18, stiffness: 90 }));
   }, []);
 
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: glowOpacity.value,
-    transform: [{ scale: glowScale.value }],
-  }));
   const logoStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,
-    transform: [{ scale: logoScale.value }],
+    transform: [{ scale: logoScale.value }, { rotate: `${logoRotate.value}deg` }],
   }));
-  const nameStyle = useAnimatedStyle(() => ({
-    opacity: nameOpacity.value,
-    transform: [{ translateY: nameY.value }],
+  const titleStyle = useAnimatedStyle(() => ({
+    opacity: titleOpacity.value,
+    transform: [{ translateY: titleY.value }],
   }));
-  const tagStyle = useAnimatedStyle(() => ({ opacity: tagOpacity.value }));
-  const dividerStyle = useAnimatedStyle(() => ({ width: dividerW.value }));
+  const subtitleStyle = useAnimatedStyle(() => ({
+    opacity: subtitleOpacity.value,
+    transform: [{ translateY: subtitleY.value }],
+  }));
+  const featsStyle = useAnimatedStyle(() => ({
+    opacity: featsOpacity.value,
+    transform: [{ translateY: featsY.value }],
+  }));
   const btnStyle = useAnimatedStyle(() => ({
     opacity: btnOpacity.value,
     transform: [{ translateY: btnY.value }],
   }));
 
+  const FEATURES = [
+    { icon: '📸', label: 'Screenshot any outfit' },
+    { icon: '✨', label: 'AI tries it on you' },
+    { icon: '💾', label: 'Save & share looks' },
+  ];
+
   return (
     <View style={styles.container}>
-      {/* Subtle radial gradient background */}
+      {/* Background gradient */}
       <LinearGradient
-        colors={[colors.accent.primary + '08', colors.bg.primary, colors.bg.primary]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFillObject}
         locations={[0, 0.5, 1]}
       />
 
-      {/* Center content */}
-      <View style={styles.centerContent}>
-        {/* Glow ring */}
-        <Animated.View style={[styles.glow, glowStyle]}>
-          <LinearGradient
-            colors={[colors.accent.primary + '18', colors.accent.primary + '04', 'transparent']}
-            style={styles.glowGradient}
-            start={{ x: 0.5, y: 0.5 }}
-            end={{ x: 1, y: 1 }}
-          />
-        </Animated.View>
+      {/* Ambient floating orbs */}
+      <FloatingOrb delay={0} x={W * 0.1} y={H * 0.12} size={120} color={colors.accent.primary} />
+      <FloatingOrb delay={1200} x={W * 0.65} y={H * 0.08} size={80} color={colors.metallic.gold} />
+      <FloatingOrb delay={600} x={W * 0.7} y={H * 0.35} size={100} color={colors.metallic.rose} />
+      <FloatingOrb delay={1800} x={W * 0.05} y={H * 0.42} size={60} color={colors.semantic.success} />
 
+      {/* Main content */}
+      <View style={[styles.content, { paddingTop: insets.top + 80 }]}>
         {/* Logo mark */}
-        <Animated.View style={logoStyle}>
+        <Animated.View style={[styles.logoWrap, logoStyle]}>
           <LinearGradient
             colors={[colors.accent.gradient1, colors.accent.gradient2]}
             style={styles.logoMark}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            <Text style={styles.logoLetter}>Z</Text>
+            <Text style={styles.logoLetter} allowFontScaling={false}>Z</Text>
           </LinearGradient>
         </Animated.View>
 
-        {/* Brand name */}
-        <Animated.View style={nameStyle}>
-          <Text style={styles.brandName}>Zeba</Text>
+        {/* Brand name + tagline */}
+        <Animated.View style={titleStyle}>
+          <Text style={styles.brandName} allowFontScaling={false}>Zeba</Text>
         </Animated.View>
 
-        {/* Divider */}
-        <Animated.View style={[styles.divider, dividerStyle]} />
-
-        {/* Tagline */}
-        <Animated.View style={tagStyle}>
+        <Animated.View style={subtitleStyle}>
           <Text style={styles.tagline}>Your AI Style Studio</Text>
           <Text style={styles.subTagline}>
-            Screenshot any outfit. Try it on virtually.{'\n'}Discover your perfect look.
+            See an outfit you love on social media?{'\n'}Try it on yourself in seconds with AI.
           </Text>
+        </Animated.View>
+
+        {/* Feature pills */}
+        <Animated.View style={[styles.featurePills, featsStyle]}>
+          {FEATURES.map((f, i) => (
+            <View key={i} style={styles.featurePill}>
+              <Text style={styles.featureIcon}>{f.icon}</Text>
+              <Text style={styles.featureLabel}>{f.label}</Text>
+            </View>
+          ))}
         </Animated.View>
       </View>
 
       {/* Bottom CTAs */}
-      <Animated.View style={[styles.bottomContent, { paddingBottom: insets.bottom + 36 }, btnStyle]}>
+      <Animated.View style={[styles.bottomContent, { paddingBottom: insets.bottom + 32 }, btnStyle]}>
         <Pressable
           style={styles.ctaBtn}
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
             router.push('/onboarding/slides');
           }}
+          accessibilityLabel="Get Started"
+          accessibilityRole="button"
         >
           <LinearGradient
             colors={[colors.accent.gradient1, colors.accent.gradient2]}
@@ -138,6 +178,7 @@ export default function WelcomeScreen() {
             end={{ x: 1, y: 0 }}
           >
             <Text style={styles.ctaText}>Get Started</Text>
+            <ArrowRight size={18} color={colors.text.inverse} weight="bold" />
           </LinearGradient>
         </Pressable>
 
@@ -147,6 +188,8 @@ export default function WelcomeScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push('/onboarding/auth-choice');
           }}
+          accessibilityLabel="I already have an account"
+          accessibilityRole="button"
         >
           <Text style={styles.loginText}>I already have an account</Text>
         </Pressable>
@@ -160,101 +203,126 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.primary,
   },
-  centerContent: {
+  content: {
     flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 40,
+    paddingHorizontal: 32,
   },
-  glow: {
-    position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    overflow: 'hidden',
-  },
-  glowGradient: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 140,
+  logoWrap: {
+    marginBottom: 20,
   },
   logoMark: {
-    width: 88,
-    height: 88,
-    borderRadius: 24,
+    width: 96,
+    height: 96,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 12,
-    marginBottom: 24,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.45,
+    shadowRadius: 24,
+    elevation: 16,
   },
   logoLetter: {
-    fontSize: 42,
+    fontSize: 46,
     fontFamily: fonts.logo.regular,
-    color: colors.text.inverse,
+    color: '#FFFFFF',
     letterSpacing: 0.5,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   brandName: {
     fontFamily: fonts.logo.regular,
-    fontSize: 48,
+    fontSize: 56,
     color: colors.text.primary,
-    letterSpacing: 1,
+    letterSpacing: 2,
     marginBottom: 16,
-  },
-  divider: {
-    height: 2,
-    backgroundColor: colors.accent.primary,
-    borderRadius: 1,
-    marginBottom: 16,
-    opacity: 0.5,
+    textAlign: 'center',
   },
   tagline: {
-    ...typography.headlineSmall,
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 18,
     color: colors.text.primary,
     textAlign: 'center',
-    letterSpacing: 0.5,
-    marginBottom: 8,
+    letterSpacing: 0.3,
+    marginBottom: 10,
   },
   subTagline: {
     ...typography.bodyMedium,
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
+    marginBottom: 8,
+  },
+  featurePills: {
+    marginTop: 32,
+    gap: 10,
+    alignItems: 'center',
+    width: '100%',
+  },
+  featurePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card.bg,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+    width: '100%',
+    maxWidth: 280,
+  },
+  featureIcon: {
+    fontSize: 18,
+  },
+  featureLabel: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 14,
+    color: colors.text.primary,
+    letterSpacing: 0.1,
   },
   bottomContent: {
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
     gap: 14,
   },
   ctaBtn: {
     width: '100%',
-    borderRadius: 16,
+    borderRadius: radius.xl,
     overflow: 'hidden',
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 10,
   },
   ctaGrad: {
     paddingVertical: 18,
+    flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 16,
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: radius.xl,
   },
   ctaText: {
-    ...typography.labelLarge,
+    fontFamily: fonts.sans.semiBold,
     color: colors.text.inverse,
     fontSize: 17,
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
   },
   loginBtn: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   loginText: {
-    ...typography.bodyMedium,
+    fontFamily: fonts.sans.medium,
+    fontSize: 14,
     color: colors.text.tertiary,
+    letterSpacing: 0.2,
   },
 });

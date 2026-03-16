@@ -20,9 +20,9 @@ export default function VerifyEmailScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFill}
-        locations={[0, 0.6, 1]}
+        locations={[0, 0.5, 1]}
       />
 
       <View style={[styles.content, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 40 }]}>

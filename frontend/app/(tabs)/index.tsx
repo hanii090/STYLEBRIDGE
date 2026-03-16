@@ -565,11 +565,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  zoneClearText: {
-    color: '#FFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
   zonePlaceholder: {
     alignItems: 'center',
     gap: 6,

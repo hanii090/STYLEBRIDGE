@@ -225,7 +225,7 @@ export default function TryOnResultScreen() {
         )}
 
         {hasResult && saved && (
-          <Pressable onPress={() => router.replace('/wardrobe')} style={styles.viewSavedBtn}>
+          <Pressable onPress={() => router.replace('/(tabs)/wardrobe')} style={styles.viewSavedBtn}>
             <Text style={styles.viewSavedLink}>View Saved Looks →</Text>
           </Pressable>
         )}

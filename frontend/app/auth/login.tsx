@@ -72,9 +72,9 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFill}
-        locations={[0, 0.6, 1]}
+        locations={[0, 0.5, 1]}
       />
 
       <ScrollView
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 3,
   },
-  formTitle: { ...typography.headlineLarge, color: colors.text.primary, marginBottom: 20 },
+  formTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 26, lineHeight: 32, color: colors.text.primary, marginBottom: 20 },
   serverError: {
     backgroundColor: colors.semantic.error + '18',
     borderRadius: radius.md,

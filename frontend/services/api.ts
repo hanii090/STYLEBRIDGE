@@ -8,7 +8,9 @@ const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-async function callEdgeFunction(fnName: string, body: object) {
+async function callEdgeFunction(fnName: string, body: object, signal?: AbortSignal) {
+  const action = (body as any)?.action || fnName;
+  console.log(`[API] callEdgeFunction — ${fnName}/${action}`);
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token || SUPABASE_ANON_KEY;
 
@@ -20,12 +22,16 @@ async function callEdgeFunction(fnName: string, body: object) {
       'apikey': SUPABASE_ANON_KEY,
     },
     body: JSON.stringify(body),
+    signal,
   });
   if (!resp.ok) {
     const text = await resp.text().catch(() => 'Unknown error');
+    console.error(`[API] Edge Function ${fnName}/${action} failed (${resp.status}):`, text);
     throw new Error(`Edge Function error (${resp.status}): ${text}`);
   }
-  return resp.json();
+  const json = await resp.json();
+  console.log(`[API] Edge Function ${fnName}/${action} — success`);
+  return json;
 }
 
 function generateReferralCode(): string {
@@ -79,17 +85,56 @@ function profileToAuthUser(profile: any, email: string, id: string): AuthUser {
   };
 }
 
+// Helper: fetch profile with retry (trigger may not have fired yet)
+async function fetchProfileWithRetry(userId: string, maxRetries = 3): Promise<any> {
+  for (let i = 0; i < maxRetries; i++) {
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single();
+    if (profile) return profile;
+    if (error) console.warn(`[API] Profile fetch attempt ${i + 1} failed:`, error.message);
+    // Wait before retry (trigger may still be running)
+    if (i < maxRetries - 1) await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+  }
+  return null; // Profile doesn't exist yet — build from auth metadata
+}
+
+// Helper: ensure profile row exists (create if trigger didn't fire)
+async function ensureProfile(userId: string, email: string, name: string): Promise<any> {
+  let profile = await fetchProfileWithRetry(userId, 3);
+  if (profile) return profile;
+
+  // Trigger didn't create the row — insert manually
+  console.warn('[API] Profile not found after retries, creating manually');
+  const { data: created, error: insertErr } = await supabase
+    .from('profiles')
+    .upsert({ id: userId, email, name }, { onConflict: 'id' })
+    .select()
+    .single();
+  if (insertErr) console.warn('[API] Manual profile insert failed:', insertErr.message);
+  return created || null;
+}
+
 export const register = async (data: {
   email: string;
   password: string;
   name: string;
 }): Promise<RegisterResponse> => {
+  console.log('[API] register — starting signup for', data.email);
   const { data: authData, error } = await supabase.auth.signUp({
     email: data.email,
     password: data.password,
     options: { data: { name: data.name } },
   });
-  if (error) throw new Error(error.message);
+
+  if (error) {
+    console.error('[API] register — signUp error:', error.message, error.status);
+    throw new Error(error.message);
+  }
+
+  console.log('[API] register — signUp success, session:', !!authData.session, 'user:', !!authData.user);
 
   const needsConfirm = !authData.session;
   if (needsConfirm) {
@@ -101,7 +146,9 @@ export const register = async (data: {
   }
 
   const user = authData.user!;
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  const profile = await ensureProfile(user.id, user.email!, data.name);
+  console.log('[API] register — profile resolved:', !!profile);
+
   return {
     token: authData.session!.access_token,
     user_id: user.id,
@@ -113,14 +160,21 @@ export const login = async (data: {
   email: string;
   password: string;
 }): Promise<AuthResponse> => {
+  console.log('[API] login — signing in', data.email);
   const { data: authData, error } = await supabase.auth.signInWithPassword({
     email: data.email,
     password: data.password,
   });
-  if (error) throw new Error(error.message);
+
+  if (error) {
+    console.error('[API] login — error:', error.message, error.status);
+    throw new Error(error.message);
+  }
 
   const user = authData.user!;
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  const profile = await ensureProfile(user.id, user.email!, user.email!.split('@')[0]);
+  console.log('[API] login — profile resolved:', !!profile);
+
   return {
     token: authData.session!.access_token,
     user: profileToAuthUser(profile, user.email!, user.id),
@@ -131,7 +185,7 @@ export const getMe = async (): Promise<{ user: AuthUser }> => {
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user) throw new Error(error?.message || 'Not authenticated');
 
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+  const profile = await fetchProfileWithRetry(user.id, 2);
   return { user: profileToAuthUser(profile, user.email!, user.id) };
 };
 
@@ -169,8 +223,9 @@ export interface GenerateTryOnResponse {
 export const generateTryOnFromImage = async (data: {
   user_photo_base64: string;
   outfit_image_base64: string;
-}): Promise<GenerateTryOnResponse> => {
-  return callEdgeFunction('tryon-generate', data);
+}, signal?: AbortSignal): Promise<GenerateTryOnResponse> => {
+  console.log('[API] generateTryOnFromImage — starting (user photo:', data.user_photo_base64.length, 'chars, outfit:', data.outfit_image_base64.length, 'chars)');
+  return callEdgeFunction('tryon-generate', data, signal);
 };
 
 // ── Subscriptions (direct Supabase) ─────────────────────────────────────────
@@ -184,19 +239,29 @@ export interface SaveSubscriptionRequest {
 }
 
 export const saveSubscription = async (data: SaveSubscriptionRequest) => {
+  console.log('[API] saveSubscription —', data.plan_id);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
-  const { error } = await supabase.from('subscriptions').upsert({
+  // Deactivate any existing active subscriptions first
+  await supabase.from('subscriptions')
+    .update({ status: 'replaced', updated_at: new Date().toISOString() })
+    .eq('user_id', user.id)
+    .eq('status', 'active');
+
+  const { error } = await supabase.from('subscriptions').insert({
     user_id: user.id,
     plan_id: data.plan_id,
     status: data.status || 'active',
     platform: data.platform || 'ios',
     product_identifier: data.product_identifier || null,
     expires_at: data.expires_at || null,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: 'user_id' });
-  if (error) throw new Error(error.message);
+  });
+  if (error) {
+    console.error('[API] saveSubscription failed:', error.message);
+    throw new Error(error.message);
+  }
+  console.log('[API] saveSubscription — success');
   return { success: true };
 };
 
@@ -232,6 +297,7 @@ export const getCreditsBalance = async () => {
 };
 
 export const addCreditsToAccount = async (amount: number, source = 'iap') => {
+  console.log('[API] addCreditsToAccount —', amount, source);
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not authenticated');
 
@@ -240,7 +306,10 @@ export const addCreditsToAccount = async (amount: number, source = 'iap') => {
     amount,
     source,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error('[API] addCreditsToAccount failed:', error.message);
+    throw new Error(error.message);
+  }
   return { success: true, amount };
 };
 
@@ -272,6 +341,7 @@ export interface ProductSearchParams {
 }
 
 export const searchProducts = async (params: ProductSearchParams) => {
+  console.log('[API] searchProducts —', JSON.stringify(params));
   let query = supabase
     .from('products')
     .select('*')
@@ -438,6 +508,3 @@ export const openShopUrl = async (
   }
 };
 
-// Legacy default export (for profile.tsx that imports `api` default)
-const api = { supabase };
-export default api;

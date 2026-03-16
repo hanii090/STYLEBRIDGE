@@ -27,11 +27,12 @@ import { supabase } from '../services/supabase';
 import { hydrateStorage } from '../services/storage';
 import { useStore } from '../store/useStore';
 import { initRevenueCat, identifyUser } from '../services/revenuecat';
+import { getIndex as getSavedLooksIndex, getLookUri, lookExistsOnDisk } from '../services/lookStorage';
 
 SplashScreen.preventAutoHideAsync();
 
 function AuthGuard() {
-  const { setCurrentUser } = useStore();
+  const { setCurrentUser, addSavedLook, savedLooks } = useStore();
 
   useEffect(() => {
     // Init RevenueCat (anonymous until user logs in)
@@ -51,6 +52,27 @@ function AuthGuard() {
       }
     };
     checkAuth();
+
+    // Rehydrate saved looks from disk into Zustand store
+    const rehydrateLooks = async () => {
+      if (savedLooks.length > 0) return; // already populated
+      try {
+        const index = await getSavedLooksIndex();
+        for (const meta of index) {
+          if (lookExistsOnDisk(meta.id)) {
+            addSavedLook({
+              id: meta.id,
+              imageBase64: '',
+              createdAt: meta.createdAt,
+              fileUri: getLookUri(meta.id),
+            });
+          }
+        }
+      } catch {
+        // Disk read failed — continue with empty looks
+      }
+    };
+    rehydrateLooks();
   }, []);
 
   return null;

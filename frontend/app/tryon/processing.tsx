@@ -154,10 +154,15 @@ export default function ProcessingScreen() {
       controller.abort();
       Alert.alert(
         'Taking too long',
-        'The AI is still processing. This can happen with complex outfits. Please try again with clearer photos.',
+        'The AI wasn\'t able to generate your look in time. This can happen with complex outfits or unclear photos.',
         [
-          { text: 'Try Again', onPress: () => router.replace('/') },
-          { text: 'Wait', style: 'cancel' },
+          {
+            text: 'Try Again',
+            onPress: () => {
+              setPendingTryOn(null);
+              router.replace('/');
+            },
+          },
         ]
       );
     }, TIMEOUT_MS);
@@ -165,7 +170,7 @@ export default function ProcessingScreen() {
     generateTryOnFromImage({
       user_photo_base64: pendingTryOn.userPhoto,
       outfit_image_base64: pendingTryOn.outfitPhoto,
-    })
+    }, controller.signal)
       .then(async (res) => {
         if (timedOut || cancelled) return;
         clearTimeout(timer);
@@ -208,8 +213,8 @@ export default function ProcessingScreen() {
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
-        locations={[0, 0.6, 1]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
+        locations={[0, 0.5, 1]}
         style={StyleSheet.absoluteFill}
       />
 

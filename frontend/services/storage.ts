@@ -8,7 +8,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // ── Typed keys ───────────────────────────────────────────────────────────────
 
 export const STORAGE_KEYS = {
-  AUTH_TOKEN: 'auth_token',
   HAS_SEEN_ONBOARDING: 'has_seen_onboarding',
   ONBOARDING_QUIZ: 'onboarding_quiz',
   USER_PROFILE: 'user_profile',
@@ -55,17 +54,6 @@ export function storageSet(key: string, value: string): void {
 export function storageDelete(key: string): void {
   _store.delete(key);
 }
-
-// ── Auth ─────────────────────────────────────────────────────────────────────
-
-export const getAuthToken = (): string | null =>
-  storageGet(STORAGE_KEYS.AUTH_TOKEN);
-
-export const setAuthToken = (token: string): void =>
-  storageSet(STORAGE_KEYS.AUTH_TOKEN, token);
-
-export const clearAuthToken = (): void =>
-  storageDelete(STORAGE_KEYS.AUTH_TOKEN);
 
 // ── Onboarding ───────────────────────────────────────────────────────────────
 

@@ -123,7 +123,7 @@ export default function ProfileScreen() {
       setAlreadyClaimed(true);
       setClaimInput('');
     } catch (err: any) {
-      const detail = err?.response?.data?.detail || 'Could not claim this code. Please try again.';
+      const detail = err?.message || 'Could not claim this code. Please try again.';
       Alert.alert('Referral Error', detail);
     } finally {
       setClaiming(false);
@@ -193,7 +193,7 @@ export default function ProfileScreen() {
   const handleSettingPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (id === 'subscription') {
-      router.push('/subscription');
+      router.push('/paywall');
     } else if (id === 'preferences') {
       router.push('/profile/style-profile');
     }

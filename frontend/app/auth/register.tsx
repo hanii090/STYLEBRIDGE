@@ -81,9 +81,9 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFill}
-        locations={[0, 0.6, 1]}
+        locations={[0, 0.5, 1]}
       />
 
       <ScrollView
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { ...typography.labelLarge, color: colors.accent.primary },
   logoContainer: { alignItems: 'center', marginBottom: 36 },
-  brandName: { ...typography.headlineLarge, color: colors.text.primary, marginTop: 14 },
+  brandName: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 26, lineHeight: 32, color: colors.text.primary, marginTop: 14 },
   tagline: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 4 },
   form: {
     backgroundColor: colors.glass.bg,
