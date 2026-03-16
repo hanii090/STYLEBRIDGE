@@ -781,61 +781,79 @@ async def _together_image_edit(
     return None
 
 
+# Gemini models to try for image generation, in order of preference
+_GEMINI_IMAGE_MODELS = [
+    "gemini-2.0-flash-exp",
+    "gemini-2.0-flash-preview-image-generation",
+]
+
 async def _gemini_image_edit(
     parts: list,
     prompt: str,
-    max_retries: int = 3,
+    max_retries: int = 2,
 ) -> Optional[str]:
-    """Call Gemini image-generation model (fallback); return base64 PNG or None."""
+    """Call Gemini image-generation model; return base64 PNG or None."""
     if not GEMINI_API_KEY:
         logger.error("GEMINI_API_KEY not set — cannot generate image")
         return None
-    model = "gemini-2.0-flash-preview-image-generation"
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-    payload = {
-        "contents": [{"role": "user", "parts": [{"text": prompt}] + parts}],
-        "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
-    }
-    for attempt in range(max_retries + 1):
-        try:
-            async with httpx.AsyncClient(timeout=180) as c:
-                r = await c.post(url, json=payload)
-                if r.status_code == 429:
-                    logger.warning(f"Gemini rate limited, attempt {attempt + 1}")
-                    await asyncio.sleep(3 * (attempt + 1))
-                    continue
-                r.raise_for_status()
-                resp_json = r.json()
-                candidates = resp_json.get("candidates", [])
-                if not candidates:
-                    logger.warning(f"No candidates in Gemini response: {resp_json.get('error', 'unknown')}")
-                    continue
-                for part in candidates[0].get("content", {}).get("parts", []):
-                    if "inline_data" in part:
-                        return part["inline_data"]["data"]
-                logger.warning(f"No image in Gemini response parts")
-        except httpx.TimeoutException:
-            logger.warning(f"Gemini image gen timeout on attempt {attempt + 1}/{max_retries + 1}")
-        except Exception as e:
-            logger.warning(f"Gemini image gen attempt {attempt + 1}/{max_retries + 1} error: {e}")
-        if attempt < max_retries:
-            await asyncio.sleep(2 * (attempt + 1))
-    logger.error("All Gemini image generation attempts failed")
+
+    for model in _GEMINI_IMAGE_MODELS:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}] + parts}],
+            "generationConfig": {"responseModalities": ["IMAGE", "TEXT"]},
+        }
+        for attempt in range(max_retries + 1):
+            try:
+                async with httpx.AsyncClient(timeout=180) as c:
+                    r = await c.post(url, json=payload)
+                    if r.status_code == 429:
+                        logger.warning(f"Gemini [{model}] rate limited, attempt {attempt + 1}")
+                        await asyncio.sleep(3 * (attempt + 1))
+                        continue
+                    if r.status_code in (400, 404):
+                        logger.warning(f"Gemini [{model}] returned {r.status_code}, trying next model")
+                        break  # try next model
+                    r.raise_for_status()
+                    resp_json = r.json()
+                    candidates = resp_json.get("candidates", [])
+                    if not candidates:
+                        logger.warning(f"Gemini [{model}] no candidates: {resp_json.get('error', resp_json.get('promptFeedback', 'unknown'))}")
+                        continue
+                    found_text = None
+                    for part in candidates[0].get("content", {}).get("parts", []):
+                        if "inline_data" in part:
+                            logger.info(f"Gemini [{model}] returned image successfully")
+                            return part["inline_data"]["data"]
+                        if "text" in part:
+                            found_text = part["text"][:200]
+                    if found_text:
+                        logger.warning(f"Gemini [{model}] returned text instead of image: {found_text}")
+                    else:
+                        logger.warning(f"Gemini [{model}] no image or text in response parts")
+            except httpx.TimeoutException:
+                logger.warning(f"Gemini [{model}] timeout attempt {attempt + 1}/{max_retries + 1}")
+            except Exception as e:
+                logger.warning(f"Gemini [{model}] attempt {attempt + 1}/{max_retries + 1} error: {e}")
+            if attempt < max_retries:
+                await asyncio.sleep(2 * (attempt + 1))
+        logger.warning(f"Gemini [{model}] exhausted retries, trying next model...")
+    logger.error("All Gemini image generation models/attempts failed")
     return None
 
 
 async def _generate_image_with_fallback(parts: list, prompt: str) -> Optional[str]:
-    """Try Together AI first (primary), then Gemini (fallback) for image generation."""
-    # Primary: Together AI
-    result = await _together_image_edit(parts, prompt)
-    if result:
-        logger.info("Image generated via Together AI (primary)")
-        return result
-    # Fallback: Gemini
-    logger.info("Together AI failed, falling back to Gemini")
+    """Try Gemini first (primary), then Together AI (fallback) for image generation."""
+    # Primary: Gemini (reliable key)
     result = await _gemini_image_edit(parts, prompt)
     if result:
-        logger.info("Image generated via Gemini (fallback)")
+        logger.info("Image generated via Gemini (primary)")
+        return result
+    # Fallback: Together AI
+    logger.info("Gemini failed, falling back to Together AI")
+    result = await _together_image_edit(parts, prompt)
+    if result:
+        logger.info("Image generated via Together AI (fallback)")
     return result
 
 
@@ -876,34 +894,17 @@ async def generate_tryon_from_outfit_image(
             logger.warning(f"Large images detected — user={user_kb}KB, outfit={outfit_kb}KB. May cause timeouts.")
 
         prompt = (
-            "VIRTUAL FASHION TRY-ON — IMAGE GENERATION TASK\n\n"
-            "You are given TWO images:\n"
-            "  • IMAGE 1 (first image): A photo of a PERSON — this is the model.\n"
-            "  • IMAGE 2 (second image): A photo of CLOTHING/OUTFIT to try on.\n\n"
-            "GENERATE a single, high-resolution, photorealistic image showing the person "
-            "from IMAGE 1 wearing the clothing from IMAGE 2.\n\n"
-            "MANDATORY REQUIREMENTS:\n"
-            "1. IDENTITY PRESERVATION: The person's face, hair colour, hairstyle, skin tone, "
-            "body shape, body proportions, and ALL distinguishing physical features MUST be "
-            "pixel-perfect identical to IMAGE 1. Do NOT alter the person in any way.\n"
-            "2. CLOTHING TRANSFER: Replace ONLY the clothing on the person with the exact "
-            "garments shown in IMAGE 2. Preserve every detail — colours, patterns, textures, "
-            "prints, embroidery, buttons, zippers, neckline, sleeve length, hem length.\n"
-            "3. POSE & BACKGROUND: Keep the person's original pose and background from IMAGE 1. "
-            "Do NOT change the setting or body position.\n"
-            "4. REALISM: The final image must look like a real photograph — natural lighting, "
-            "accurate shadows on the new clothing, proper fabric draping and wrinkles, "
-            "correct proportions where the clothing meets the body.\n"
-            "5. QUALITY: Output one high-quality image at the highest resolution possible. "
-            "No watermarks, no text overlays, no split images, no side-by-side comparisons.\n\n"
-            "IMPORTANT: You MUST output an image. Do NOT respond with only text. "
-            "Generate and return a photorealistic image."
+            "Generate a photorealistic image of the person from IMAGE 1 wearing the exact "
+            "clothing from IMAGE 2. Keep the person's face, hair, skin tone, body shape, "
+            "and pose identical. Only replace the clothes. Keep the same background. "
+            "The result must look like a real photograph with natural lighting and shadows. "
+            "Output a single high-quality image only — no text, no watermarks, no side-by-side."
         )
         parts = [
             {"inline_data": {"mime_type": "image/jpeg", "data": user_b64}},
             {"inline_data": {"mime_type": "image/jpeg", "data": outfit_b64}},
         ]
-        logger.info("Starting image generation with primary (Together AI) + fallback (Gemini)...")
+        logger.info("Starting image generation with primary (Gemini) + fallback (Together AI)...")
         generated = await _generate_image_with_fallback(parts, prompt)
         if generated:
             logger.info(f"Try-on image generated successfully ({len(generated)//1024}KB)")
@@ -1114,6 +1115,109 @@ async def get_subscription_status(
     except Exception as e:
         logger.error(f"Get subscription error: {e}")
         return {"success": True, "subscription": None, "is_pro": False}
+
+
+# ==================== Credits & Usage Routes ====================
+
+FREE_MONTHLY_LIMIT = 5  # free tier: 5 try-ons per calendar month
+
+@api_router.get("/credits/balance")
+async def get_credits_balance(
+    request: Request,
+    current_user: Dict = Depends(require_user),
+):
+    """Get current user's credit balance and monthly usage."""
+    try:
+        sb = get_supabase()
+        uid = current_user["id"]
+        # Get credit balance from users table (default 0)
+        user_res = await _sb(lambda: sb.table('users').select('tryon_credits').eq('id', uid).limit(1).execute())
+        credits = 0
+        if user_res and user_res.data and len(user_res.data) > 0:
+            credits = user_res.data[0].get('tryon_credits', 0) or 0
+        # Count this month's usage
+        month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+        usage_res = await _sb(lambda: sb.table('tryon_usage').select('id', count='exact').eq('user_id', uid).gte('created_at', month_start).execute())
+        monthly_used = usage_res.count if usage_res and hasattr(usage_res, 'count') and usage_res.count is not None else (len(usage_res.data) if usage_res and usage_res.data else 0)
+        return {"success": True, "credits": credits, "monthly_used": monthly_used, "free_limit": FREE_MONTHLY_LIMIT}
+    except Exception as e:
+        logger.error(f"Get credits balance error: {e}")
+        return {"success": True, "credits": 0, "monthly_used": 0, "free_limit": FREE_MONTHLY_LIMIT}
+
+
+class AddCreditsRequest(BaseModel):
+    amount: int = Field(ge=1, le=1000)
+    source: str = "iap"  # iap, promo, admin
+
+@api_router.post("/credits/add")
+async def add_credits(
+    request: Request,
+    body: AddCreditsRequest,
+    current_user: Dict = Depends(require_user),
+):
+    """Add credits to user's balance (after IAP purchase)."""
+    try:
+        sb = get_supabase()
+        uid = current_user["id"]
+        # Get current balance
+        user_res = await _sb(lambda: sb.table('users').select('tryon_credits').eq('id', uid).limit(1).execute())
+        current = 0
+        if user_res and user_res.data and len(user_res.data) > 0:
+            current = user_res.data[0].get('tryon_credits', 0) or 0
+        new_balance = current + body.amount
+        await _sb(lambda: sb.table('users').update({'tryon_credits': new_balance}).eq('id', uid).execute())
+        logger.info(f"Credits added: user={uid}, amount={body.amount}, source={body.source}, new_balance={new_balance}")
+        return {"success": True, "credits": new_balance}
+    except Exception as e:
+        logger.error(f"Add credits error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.post("/credits/use")
+async def use_credit(
+    request: Request,
+    current_user: Dict = Depends(require_user),
+):
+    """Record a try-on usage. Deducts from free monthly allowance first, then credits."""
+    try:
+        sb = get_supabase()
+        uid = current_user["id"]
+        now = datetime.utcnow()
+
+        # Check if user is pro (unlimited)
+        sub_res = await _sb(lambda: sb.table('subscriptions').select('status').eq('user_id', uid).limit(1).execute())
+        is_pro = sub_res and sub_res.data and len(sub_res.data) > 0 and sub_res.data[0].get('status') == 'active'
+
+        if not is_pro:
+            # Count this month's usage
+            month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat()
+            usage_res = await _sb(lambda: sb.table('tryon_usage').select('id', count='exact').eq('user_id', uid).gte('created_at', month_start).execute())
+            monthly_used = usage_res.count if usage_res and hasattr(usage_res, 'count') and usage_res.count is not None else (len(usage_res.data) if usage_res and usage_res.data else 0)
+
+            if monthly_used >= FREE_MONTHLY_LIMIT:
+                # Check credits
+                user_res = await _sb(lambda: sb.table('users').select('tryon_credits').eq('id', uid).limit(1).execute())
+                credits = 0
+                if user_res and user_res.data and len(user_res.data) > 0:
+                    credits = user_res.data[0].get('tryon_credits', 0) or 0
+                if credits <= 0:
+                    raise HTTPException(status_code=403, detail="No try-ons remaining. Upgrade to Pro or buy a credits pack.")
+                # Deduct credit
+                await _sb(lambda: sb.table('users').update({'tryon_credits': credits - 1}).eq('id', uid).execute())
+
+        # Record usage
+        usage_doc = {
+            "id": str(uuid.uuid4()),
+            "user_id": uid,
+            "created_at": now.isoformat(),
+        }
+        await _sb(lambda: sb.table('tryon_usage').insert(usage_doc).execute())
+        return {"success": True}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Use credit error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ==================== Translate Routes ====================

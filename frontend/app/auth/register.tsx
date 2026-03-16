@@ -204,6 +204,11 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.glass.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
   serverError: {
     backgroundColor: colors.semantic.error + '18',
@@ -224,7 +229,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   submitBtn: { marginTop: 16 },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 32, gap: 4 },
   footerText: { ...typography.bodyMedium, color: colors.text.secondary },
   footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
 });

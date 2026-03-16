@@ -1,5 +1,5 @@
 // app/paywall.tsx — Professional Apple-inspired paywall with trial timeline
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,9 +13,6 @@ import Animated, {
   FadeInDown,
   FadeInUp,
   Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -23,127 +20,92 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type PurchasesPackage } from 'react-native-purchases';
 import { getOfferings, purchasePackage, restorePurchases } from '../services/revenuecat';
-import { saveSubscription } from '../services/api';
+import { saveSubscription, addCreditsToAccount } from '../services/api';
 import { usePurchases } from '../hooks/usePurchases';
 import { Crown, Sparkle, Check, X } from '../icons';
-import { ZebaLogoMark } from '../icons/ZebaLogo';
 import { colors } from '../theme/colors';
 import { typography } from '../theme/typography';
 import { radius } from '../theme/spacing';
 
 const FEATURES = [
-  { icon: Sparkle, title: 'Unlimited AI Try-Ons', sub: 'No daily limits' },
+  { icon: Sparkle, title: 'Unlimited AI Try-Ons', sub: 'No monthly limits' },
   { icon: Crown, title: 'Priority Processing', sub: 'Faster generation' },
   { icon: Sparkle, title: 'Unlimited Saved Looks', sub: 'Build your lookbook' },
   { icon: Crown, title: 'Ad-Free Experience', sub: 'Zero interruptions' },
 ];
 
-const TIMELINE = [
-  { day: 'Today', label: 'Full access unlocked', active: true },
-  { day: 'Day 5', label: 'Reminder before trial ends', active: false },
-  { day: 'Day 7', label: 'Subscription starts', active: false },
+type PlanOption = 'monthly' | 'yearly' | 'credits';
+
+const PLANS: { id: PlanOption; name: string; price: string; detail: string; badge?: string }[] = [
+  { id: 'yearly', name: 'Zeba Unlimited', price: '£24.99', detail: '/year', badge: 'BEST VALUE' },
+  { id: 'monthly', name: 'Zeba Unlimited', price: '£3.99', detail: '/month' },
+  { id: 'credits', name: 'Credits Pack', price: '£1.99', detail: '20 try-ons' },
 ];
-
-function PlanCard({
-  pkg,
-  isSelected,
-  isAnnual,
-  formatPrice,
-  periodLabel,
-  onSelect,
-}: {
-  pkg: PurchasesPackage;
-  isSelected: boolean;
-  isAnnual: boolean;
-  formatPrice: (p: PurchasesPackage) => string;
-  periodLabel: (p: PurchasesPackage) => string;
-  onSelect: () => void;
-}) {
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
-  useEffect(() => {
-    scale.value = withSpring(isSelected ? 1.03 : 1, { damping: 16, stiffness: 160 });
-  }, [isSelected]);
-
-  return (
-    <Pressable onPress={onSelect}>
-      <Animated.View
-        style={[
-          styles.planCard,
-          isSelected && styles.planCardSelected,
-          animStyle,
-        ]}
-      >
-        {isAnnual && (
-          <View style={styles.saveBadge}>
-            <Text style={styles.saveBadgeText}>BEST VALUE</Text>
-          </View>
-        )}
-        {isAnnual && <View style={{ height: 6 }} />}
-        {isSelected && (
-          <View style={styles.planCheck}>
-            <Check size={14} color={colors.text.inverse} weight="bold" />
-          </View>
-        )}
-        <Text style={[styles.planPrice, isSelected && styles.planPriceSelected]}>
-          {formatPrice(pkg)}
-        </Text>
-        <Text style={[styles.planPeriod, isSelected && styles.planPeriodSelected]}>
-          per {periodLabel(pkg)}
-        </Text>
-        {isAnnual && (
-          <Text style={styles.planSavings}>Save 50%</Text>
-        )}
-      </Animated.View>
-    </Pressable>
-  );
-}
 
 export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { refresh } = usePurchases();
+  const { refresh, addCredits, freeRemaining, creditBalance } = usePurchases();
 
   const [offering, setOffering] = useState<any>(null);
-  const [selectedPkg, setSelectedPkg] = useState<PurchasesPackage | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<PlanOption>('yearly');
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
-  const [loadingOffering, setLoadingOffering] = useState(true);
+
+  // Map RevenueCat packages by type
+  const [pkgMap, setPkgMap] = useState<Record<string, PurchasesPackage>>({});
 
   useEffect(() => {
     getOfferings().then((o) => {
       setOffering(o);
       if (o?.availablePackages?.length) {
-        const annual = o.availablePackages.find((p: PurchasesPackage) =>
-          p.packageType === 'ANNUAL' || p.identifier.includes('year')
-        );
-        setSelectedPkg(annual ?? o.availablePackages[0]);
+        const map: Record<string, PurchasesPackage> = {};
+        for (const pkg of o.availablePackages) {
+          const id = pkg.identifier.toLowerCase();
+          if (id.includes('year') || pkg.packageType === 'ANNUAL') map['yearly'] = pkg;
+          else if (id.includes('month') || pkg.packageType === 'MONTHLY') map['monthly'] = pkg;
+          else if (id.includes('credit')) map['credits'] = pkg;
+        }
+        setPkgMap(map);
       }
-      setLoadingOffering(false);
     });
   }, []);
 
   const handlePurchase = async () => {
-    if (!selectedPkg) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setPurchasing(true);
     try {
-      const success = await purchasePackage(selectedPkg);
-      if (success) {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        await refresh();
-        // Persist subscription to Supabase (fire-and-forget)
-        try {
-          const period = periodLabel(selectedPkg);
-          await saveSubscription({
-            plan_id: period === 'year' ? 'pro_yearly' : 'pro_monthly',
-            status: 'active',
-            platform: 'ios',
-            product_identifier: selectedPkg.identifier,
-          });
-        } catch {}
-        router.back();
+      const pkg = pkgMap[selectedPlan];
+      if (pkg) {
+        const success = await purchasePackage(pkg);
+        if (success) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          if (selectedPlan === 'credits') {
+            await addCredits(20);
+            try { await addCreditsToAccount(20, 'iap'); } catch {}
+            Alert.alert('Credits Added!', '20 try-on credits have been added to your account.', [
+              { text: 'Continue', onPress: () => router.back() },
+            ]);
+          } else {
+            await refresh();
+            try {
+              await saveSubscription({
+                plan_id: selectedPlan === 'yearly' ? 'pro_yearly' : 'pro_monthly',
+                status: 'active',
+                platform: 'ios',
+                product_identifier: pkg.identifier,
+              });
+            } catch {}
+            router.back();
+          }
+          return;
+        }
+      } else {
+        // RevenueCat not configured — show info
+        Alert.alert(
+          'Coming Soon',
+          `The ${selectedPlan} plan will be available shortly. Check back soon!`
+        );
       }
     } catch (e: any) {
       Alert.alert('Purchase failed', e?.message ?? 'Something went wrong. Please try again.');
@@ -160,7 +122,6 @@ export default function PaywallScreen() {
       if (restored) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         await refresh();
-        // Persist restored subscription to Supabase
         try {
           await saveSubscription({
             plan_id: 'pro_restored',
@@ -186,16 +147,12 @@ export default function PaywallScreen() {
     router.back();
   };
 
-  const formatPrice = (pkg: PurchasesPackage) => {
-    const p = pkg.product;
-    return p.priceString ?? `${p.price}`;
-  };
-
-  const periodLabel = (pkg: PurchasesPackage) => {
-    const id = pkg.identifier.toLowerCase();
-    if (id.includes('year') || pkg.packageType === 'ANNUAL') return 'year';
-    return 'month';
-  };
+  const ctaLabel = selectedPlan === 'credits' ? 'Buy Credits Pack' : 'Start Free Trial';
+  const ctaSub = selectedPlan === 'yearly'
+    ? '£24.99/year. Cancel anytime.'
+    : selectedPlan === 'monthly'
+    ? '£3.99/month. Cancel anytime.'
+    : '£1.99 one-time — 20 credits added instantly.';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -246,62 +203,57 @@ export default function PaywallScreen() {
           ))}
         </Animated.View>
 
-        {/* Trial timeline */}
+        {/* Free tier info */}
         <Animated.View
           entering={FadeInDown.delay(200).duration(400).easing(Easing.out(Easing.cubic))}
-          style={styles.timelineCard}
+          style={styles.freeCard}
         >
-          <Text style={styles.timelineTitle}>How your free trial works</Text>
-          {TIMELINE.map((step, i) => (
-            <View key={i} style={styles.timelineRow}>
-              <View style={styles.timelineLeft}>
-                <View style={[styles.timelineDot, step.active && styles.timelineDotActive]} />
-                {i < TIMELINE.length - 1 && <View style={styles.timelineLine} />}
-              </View>
-              <View style={styles.timelineContent}>
-                <Text style={[styles.timelineDay, step.active && styles.timelineDayActive]}>
-                  {step.day}
-                </Text>
-                <Text style={styles.timelineLabel}>{step.label}</Text>
-              </View>
-            </View>
-          ))}
+          <View style={styles.freeCardHeader}>
+            <Text style={styles.freeCardTitle}>Free Plan</Text>
+            <Text style={styles.freeCardBadge}>Current</Text>
+          </View>
+          <Text style={styles.freeCardDetail}>5 free try-ons per month</Text>
+          <Text style={styles.freeCardRemaining}>
+            {freeRemaining} free remaining{creditBalance > 0 ? ` · ${creditBalance} credits` : ''}
+          </Text>
         </Animated.View>
 
         {/* Plan selector */}
         <Animated.View
           entering={FadeInDown.delay(260).duration(400).easing(Easing.out(Easing.cubic))}
-          style={styles.plansRow}
+          style={styles.plansColumn}
         >
-          {loadingOffering ? (
-            <ActivityIndicator color={colors.accent.primary} style={{ marginVertical: 24 }} />
-          ) : offering?.availablePackages?.length ? (
-            offering.availablePackages.map((pkg: PurchasesPackage) => {
-              const isSelected = selectedPkg?.identifier === pkg.identifier;
-              const period = periodLabel(pkg);
-              const isAnnual = period === 'year';
-              return (
-                <PlanCard
-                  key={pkg.identifier}
-                  pkg={pkg}
-                  isSelected={isSelected}
-                  isAnnual={isAnnual}
-                  formatPrice={formatPrice}
-                  periodLabel={periodLabel}
-                  onSelect={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setSelectedPkg(pkg);
-                  }}
-                />
-              );
-            })
-          ) : (
-            <View style={styles.noOffering}>
-              <Text style={styles.noOfferingText}>
-                Subscription plans are not yet configured.{'\n'}Check back soon!
-              </Text>
-            </View>
-          )}
+          {PLANS.map((plan) => {
+            const isSelected = selectedPlan === plan.id;
+            return (
+              <Pressable
+                key={plan.id}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedPlan(plan.id);
+                }}
+                style={[styles.planCard, isSelected && styles.planCardSelected]}
+              >
+                {plan.badge && (
+                  <View style={styles.saveBadge}>
+                    <Text style={styles.saveBadgeText}>{plan.badge}</Text>
+                  </View>
+                )}
+                {isSelected && (
+                  <View style={styles.planCheck}>
+                    <Check size={14} color={colors.text.inverse} weight="bold" />
+                  </View>
+                )}
+                <View style={styles.planInfo}>
+                  <Text style={[styles.planName, isSelected && styles.planNameSelected]}>{plan.name}</Text>
+                  <Text style={styles.planDetail}>{plan.detail}</Text>
+                </View>
+                <Text style={[styles.planPrice, isSelected && styles.planPriceSelected]}>
+                  {plan.price}
+                </Text>
+              </Pressable>
+            );
+          })}
         </Animated.View>
 
         {/* Social proof */}
@@ -318,13 +270,13 @@ export default function PaywallScreen() {
           style={styles.ctaContainer}
         >
           <Pressable
-            style={[styles.ctaBtn, (!selectedPkg || purchasing) && styles.ctaBtnDisabled]}
+            style={[styles.ctaBtn, purchasing && styles.ctaBtnDisabled]}
             onPress={handlePurchase}
-            disabled={!selectedPkg || purchasing}
+            disabled={purchasing}
           >
             <LinearGradient
               colors={
-                selectedPkg && !purchasing
+                !purchasing
                   ? [colors.accent.gradient1, colors.accent.gradient2]
                   : [colors.bg.tertiary, colors.bg.tertiary]
               }
@@ -335,20 +287,12 @@ export default function PaywallScreen() {
               {purchasing ? (
                 <ActivityIndicator color={colors.text.inverse} />
               ) : (
-                <Text style={styles.ctaBtnText}>
-                  {selectedPkg
-                    ? `Start Free Trial`
-                    : 'Subscribe'}
-                </Text>
+                <Text style={styles.ctaBtnText}>{ctaLabel}</Text>
               )}
             </LinearGradient>
           </Pressable>
 
-          <Text style={styles.ctaPriceNote}>
-            {selectedPkg
-              ? `Then ${formatPrice(selectedPkg)}/${periodLabel(selectedPkg)}. Cancel anytime.`
-              : ''}
-          </Text>
+          <Text style={styles.ctaPriceNote}>{ctaSub}</Text>
 
           <Pressable onPress={handleRestore} disabled={restoring} style={styles.restoreBtn}>
             <Text style={styles.restoreBtnText}>
@@ -385,9 +329,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.bg.tertiary,
+    backgroundColor: colors.bg.secondary,
     justifyContent: 'center',
     alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.card.border,
   },
   hero: {
     alignItems: 'center',
@@ -428,6 +374,11 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 16,
     marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
   },
   featureItem: {
     flexDirection: 'row',
@@ -451,89 +402,76 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     marginTop: 1,
   },
-  timelineCard: {
+  freeCard: {
     backgroundColor: colors.card.bg,
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.card.border,
     padding: 18,
     marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
   },
-  timelineTitle: {
-    ...typography.labelMedium,
-    color: colors.text.secondary,
-    marginBottom: 16,
-    textTransform: 'none' as any,
-  },
-  timelineRow: {
+  freeCardHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    minHeight: 44,
-  },
-  timelineLeft: {
-    width: 24,
+    justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 6,
   },
-  timelineDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: colors.neutral.sand,
-    backgroundColor: colors.bg.primary,
-  },
-  timelineDotActive: {
-    borderColor: colors.accent.primary,
-    backgroundColor: colors.accent.primary,
-  },
-  timelineLine: {
-    width: 2,
-    flex: 1,
-    backgroundColor: colors.neutral.sand,
-    marginVertical: 2,
-  },
-  timelineContent: {
-    flex: 1,
-    paddingLeft: 12,
-    paddingBottom: 12,
-  },
-  timelineDay: {
-    ...typography.labelSmall,
-    color: colors.text.tertiary,
-    fontSize: 11,
-    textTransform: 'none' as any,
-  },
-  timelineDayActive: {
-    color: colors.accent.primary,
-  },
-  timelineLabel: {
-    ...typography.bodyMedium,
+  freeCardTitle: {
+    ...typography.headlineSmall,
     color: colors.text.primary,
-    marginTop: 1,
   },
-  plansRow: {
-    flexDirection: 'row',
+  freeCardBadge: {
+    ...typography.caption,
+    color: colors.accent.primary,
+    fontFamily: 'DMSans_600SemiBold',
+    backgroundColor: colors.accent.muted,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  freeCardDetail: {
+    ...typography.bodySmall,
+    color: colors.text.secondary,
+  },
+  freeCardRemaining: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 4,
+  },
+  plansColumn: {
     gap: 12,
     marginBottom: 16,
   },
   planCard: {
-    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: radius.xl,
     borderWidth: 2,
     borderColor: colors.card.border,
     backgroundColor: colors.card.bg,
-    paddingHorizontal: 12,
-    paddingBottom: 18,
-    paddingTop: 18,
-    alignItems: 'center',
-    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 18,
+    gap: 12,
     position: 'relative',
-    minHeight: 110,
-    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   planCardSelected: {
     borderColor: colors.accent.primary,
     backgroundColor: colors.accent.muted,
+    shadowColor: colors.accent.primary,
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 4,
   },
   planCheck: {
     position: 'absolute',
@@ -568,38 +506,28 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textAlign: 'center',
   },
+  planInfo: {
+    flex: 1,
+  },
+  planName: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+  },
+  planNameSelected: {
+    color: colors.accent.primary,
+  },
+  planDetail: {
+    ...typography.caption,
+    color: colors.text.tertiary,
+    marginTop: 2,
+  },
   planPrice: {
     ...typography.headlineLarge,
     color: colors.text.secondary,
-    fontSize: 22,
-    textAlign: 'center',
+    fontSize: 20,
   },
   planPriceSelected: {
     color: colors.accent.primary,
-  },
-  planPeriod: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-  },
-  planPeriodSelected: {
-    color: colors.accent.secondary,
-  },
-  planSavings: {
-    ...typography.caption,
-    color: colors.metallic.gold,
-    fontFamily: 'DMSans_600SemiBold',
-    marginTop: 2,
-  },
-  noOffering: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 16,
-  },
-  noOfferingText: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-    textAlign: 'center',
-    lineHeight: 20,
   },
   socialProof: {
     alignItems: 'center',
@@ -648,7 +576,7 @@ const styles = StyleSheet.create({
   restoreBtn: {
     paddingVertical: 12,
     paddingHorizontal: 24,
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     borderWidth: 1,
     borderColor: colors.card.border,
     backgroundColor: colors.bg.secondary,

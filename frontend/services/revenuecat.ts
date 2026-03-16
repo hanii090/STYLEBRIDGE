@@ -15,14 +15,22 @@ let _initialized = false;
 
 export function initRevenueCat(userId?: string) {
   if (_initialized) return;
+  if (Platform.OS === 'web') {
+    console.info('[RevenueCat] Skipped — not supported on web.');
+    return;
+  }
   const apiKey = Platform.OS === 'ios' ? RC_IOS_KEY : RC_ANDROID_KEY;
   if (!apiKey) {
     console.warn('[RevenueCat] No API key set — purchases disabled.');
     return;
   }
-  Purchases.setLogLevel(LOG_LEVEL.WARN);
-  Purchases.configure({ apiKey, appUserID: userId ?? null });
-  _initialized = true;
+  try {
+    Purchases.setLogLevel(LOG_LEVEL.WARN);
+    Purchases.configure({ apiKey, appUserID: userId ?? null });
+    _initialized = true;
+  } catch (e) {
+    console.warn('[RevenueCat] Init failed:', e);
+  }
 }
 
 export async function identifyUser(userId: string) {

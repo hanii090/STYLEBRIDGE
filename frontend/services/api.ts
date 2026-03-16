@@ -210,6 +210,23 @@ export const getSubscriptionStatus = async () => {
   return res.data;
 };
 
+// ── Credits ──────────────────────────────────────────────────────────────────
+
+export const getCreditsBalance = async () => {
+  const res = await api.get('/credits/balance');
+  return res.data;
+};
+
+export const addCreditsToAccount = async (amount: number, source = 'iap') => {
+  const res = await api.post('/credits/add', { amount, source });
+  return res.data;
+};
+
+export const useCredit = async () => {
+  const res = await api.post('/credits/use');
+  return res.data;
+};
+
 // ── Wardrobe ──────────────────────────────────────────────────────────────────
 
 export const getMixMatchSuggestion = async (data: MixMatchRequest): Promise<MixMatchResponse> => {

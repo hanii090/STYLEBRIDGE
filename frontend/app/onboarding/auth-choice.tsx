@@ -105,16 +105,6 @@ export default function AuthChoiceScreen() {
 
       </View>
 
-      {/* Continue as Guest */}
-      <Animated.View style={[styles.guestRow, disclaimerStyle]}>
-        <Pressable
-          style={styles.guestBtn}
-          onPress={() => markSeenAndGo('/(tabs)')}
-        >
-          <Text style={styles.guestText}>Continue as Guest</Text>
-        </Pressable>
-      </Animated.View>
-
       <Animated.View style={[styles.disclaimer, disclaimerStyle]}>
         <Text style={styles.disclaimerText}>
           By continuing you agree to our Terms of Service and Privacy Policy.
@@ -187,15 +177,7 @@ const styles = StyleSheet.create({
   secondaryIcon: { width: 28, alignItems: 'center' as const },
   secondaryLabel: { ...typography.headlineSmall, color: colors.text.primary },
   secondarySub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 2 },
-  guestRow: { alignItems: 'center', marginTop: 8 },
-  guestBtn: { paddingVertical: 12, paddingHorizontal: 24 },
-  guestText: {
-    ...typography.bodyMedium,
-    color: colors.accent.primary,
-    fontFamily: 'DMSans_600SemiBold',
-    textDecorationLine: 'underline',
-  },
-  disclaimer: { alignItems: 'center', marginTop: 16 },
+  disclaimer: { alignItems: 'center', marginTop: 24 },
   disclaimerText: {
     ...typography.labelSmall,
     color: colors.text.tertiary,

@@ -1,28 +1,42 @@
-// app/(tabs)/index.tsx - Screenshot Try-On home screen
-import React, { useState, useRef } from 'react';
+// app/(tabs)/index.tsx - Screenshot Try-On home screen (modernized)
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
   Image,
-  Alert,
   ScrollView,
+  Dimensions,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+  Easing,
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  withSequence,
+  withSpring,
+  interpolate,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImageManipulator from 'expo-image-manipulator';
-import { Camera, GalleryIcon, Check } from '../../icons';
+import { Camera, GalleryIcon, Check, Sparkle, Crown, Plus } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography, fonts } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useStore } from '../../store/useStore';
 import { usePurchases } from '../../hooks/usePurchases';
 import { requestMediaLibraryPermission, requestCameraPermission } from '../../services/imageUtils';
+
+const { width: SCREEN_W } = Dimensions.get('window');
+const ZONE_W = (SCREEN_W - 52) / 2;
 
 async function pickBase64(useCamera: boolean, allowCrop = true): Promise<string | null> {
   const ok = useCamera
@@ -40,7 +54,6 @@ async function pickBase64(useCamera: boolean, allowCrop = true): Promise<string 
     ? await ImagePicker.launchCameraAsync(opts)
     : await ImagePicker.launchImageLibraryAsync(opts);
   if (result.canceled || !result.assets[0].base64) return null;
-  // Compress large images to avoid API payload issues
   const b64 = result.assets[0].base64;
   if (b64.length > 2 * 1024 * 1024) {
     try {
@@ -55,11 +68,30 @@ async function pickBase64(useCamera: boolean, allowCrop = true): Promise<string 
   return b64;
 }
 
+function PulsingDot({ delay = 0 }: { delay?: number }) {
+  const scale = useSharedValue(1);
+  useEffect(() => {
+    scale.value = withRepeat(
+      withSequence(
+        withTiming(1.4, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
+        withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.sin) })
+      ),
+      -1,
+      false,
+    );
+  }, []);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: interpolate(scale.value, [1, 1.4], [0.5, 0.2]),
+  }));
+  return <Animated.View style={[styles.pulsingDot, style]} />;
+}
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { setPendingTryOn } = useStore();
-  const { canTryOn, isPro, dailyUsed, recordUsage } = usePurchases();
+  const { canTryOn, isPro, freeRemaining, creditBalance, recordUsage } = usePurchases();
 
   const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
   const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
@@ -69,6 +101,12 @@ export default function HomeScreen() {
   if (!hasAnimated.current) hasAnimated.current = true;
 
   const canGenerate = !!(screenshotB64 && userPhotoB64);
+
+  // CTA button press animation
+  const ctaScale = useSharedValue(1);
+  const ctaAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: ctaScale.value }],
+  }));
 
   const pickScreenshot = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -85,6 +123,10 @@ export default function HomeScreen() {
   const handleTryItOn = async () => {
     if (!canGenerate) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    ctaScale.value = withSequence(
+      withSpring(0.95, { damping: 10 }),
+      withSpring(1, { damping: 8 }),
+    );
 
     if (!canTryOn) {
       router.push('/paywall' as any);
@@ -96,7 +138,7 @@ export default function HomeScreen() {
     router.push('/tryon/processing' as any);
   };
 
-  const freeRemaining = isPro ? null : Math.max(0, 1 - dailyUsed);
+  const showFreeNote = !isPro && (freeRemaining > 0 || creditBalance > 0);
 
   const TAB_BAR_HEIGHT = 72;
 
@@ -108,84 +150,122 @@ export default function HomeScreen() {
       bounces={false}
     >
       {/* Header */}
-      <Animated.View
-        entering={entering}
-        style={styles.header}
-      >
-        <Text style={styles.headerTitle}>Zeba</Text>
+      <Animated.View entering={entering} style={styles.header}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.headerTitle}>Zeba</Text>
+          {isPro && (
+            <View style={styles.proActiveBadge}>
+              <Crown size={10} color={colors.metallic.gold} weight="fill" />
+              <Text style={styles.proActiveText}>PRO</Text>
+            </View>
+          )}
+        </View>
         {!isPro && (
           <Pressable style={styles.proBadge} onPress={() => router.push('/paywall' as any)} accessibilityLabel="Upgrade to Pro" accessibilityRole="button">
-            <Text style={styles.proBadgeText}>
-              {freeRemaining === 0 ? 'Upgrade' : `${freeRemaining} free left`}
-            </Text>
+            <LinearGradient
+              colors={[colors.accent.gradient1, colors.accent.gradient2]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.proBadgeGradient}
+            >
+              <Crown size={12} color={colors.text.inverse} weight="fill" />
+              <Text style={styles.proBadgeText}>
+                {freeRemaining === 0 && creditBalance === 0 ? 'Go Pro' : `${freeRemaining + creditBalance} left`}
+              </Text>
+            </LinearGradient>
           </Pressable>
         )}
       </Animated.View>
 
-      {/* Hero label */}
-      <Animated.View
-        entering={entering}
-        style={styles.hero}
-      >
-        <Text style={styles.heroTitle}>Try on any outfit{'\n'}from any screenshot</Text>
+      {/* Hero */}
+      <Animated.View entering={entering} style={styles.hero}>
+        <Text style={styles.heroTitle}>Try on any outfit</Text>
+        <Text style={styles.heroTitleAccent}>from a screenshot</Text>
         <Text style={styles.heroSub}>
-          Upload a TikTok or Instagram screenshot, then upload your photo — AI swaps the clothes onto you.
+          Screenshot from TikTok or Instagram, upload your photo, and see the outfit on you in seconds.
         </Text>
       </Animated.View>
 
+      {/* Step indicators */}
+      <Animated.View entering={entering} style={styles.stepsRow}>
+        <View style={styles.stepPill}>
+          <View style={[styles.stepNum, screenshotB64 && styles.stepNumDone]}>
+            {screenshotB64 ? <Check size={10} color={colors.text.inverse} weight="bold" /> : <Text style={styles.stepNumText}>1</Text>}
+          </View>
+          <Text style={[styles.stepLabel, screenshotB64 && styles.stepLabelDone]}>Screenshot</Text>
+        </View>
+        <View style={styles.stepDivider} />
+        <View style={styles.stepPill}>
+          <View style={[styles.stepNum, userPhotoB64 && styles.stepNumDone]}>
+            {userPhotoB64 ? <Check size={10} color={colors.text.inverse} weight="bold" /> : <Text style={styles.stepNumText}>2</Text>}
+          </View>
+          <Text style={[styles.stepLabel, userPhotoB64 && styles.stepLabelDone]}>Your Photo</Text>
+        </View>
+        <View style={styles.stepDivider} />
+        <View style={styles.stepPill}>
+          <View style={[styles.stepNum, canGenerate && styles.stepNumDone]}>
+            {canGenerate ? <Sparkle size={10} color={colors.text.inverse} weight="fill" /> : <Text style={styles.stepNumText}>3</Text>}
+          </View>
+          <Text style={[styles.stepLabel, canGenerate && styles.stepLabelDone]}>Generate</Text>
+        </View>
+      </Animated.View>
+
       {/* Upload zones */}
-      <Animated.View
-        entering={entering}
-        style={styles.zonesRow}
-      >
-        {/* Screenshot zone */}
+      <Animated.View entering={entering} style={styles.zonesRow}>
         <UploadZone
-          label="Screenshot"
-          hint="Crop the outfit from TikTok, Instagram, or Pinterest"
+          label="Outfit Screenshot"
+          emoji="📸"
+          hint="TikTok, Instagram, Pinterest"
           imageB64={screenshotB64}
           onGallery={() => pickScreenshot(false)}
           onCamera={() => pickScreenshot(true)}
+          onClear={() => setScreenshotB64(null)}
         />
-        {/* Your photo zone */}
         <UploadZone
           label="Your Photo"
-          hint="Full body, front-facing, good lighting, plain background"
+          emoji="🤳"
+          hint="Full body, front-facing"
           imageB64={userPhotoB64}
           onGallery={() => pickYourPhoto(false)}
           onCamera={() => pickYourPhoto(true)}
+          onClear={() => setUserPhotoB64(null)}
         />
       </Animated.View>
 
       {/* CTA */}
-      <Animated.View
-        entering={enteringUp}
-        style={styles.ctaContainer}
-      >
+      <Animated.View entering={enteringUp} style={styles.ctaContainer}>
         <Pressable
-          style={[styles.ctaBtn, !canGenerate && styles.ctaBtnDisabled]}
           onPress={handleTryItOn}
           disabled={!canGenerate}
           accessibilityLabel={canGenerate ? 'Try it on' : 'Upload both photos to continue'}
           accessibilityRole="button"
         >
-          <LinearGradient
-            colors={canGenerate
-              ? [colors.accent.gradient1, colors.accent.gradient2]
-              : [colors.bg.tertiary, colors.bg.tertiary]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.ctaGradient}
-          >
-            <Text style={[styles.ctaText, !canGenerate && styles.ctaTextDisabled]}>
-              {canGenerate ? 'Try It On  →' : 'Upload both photos to continue'}
-            </Text>
-          </LinearGradient>
+          <Animated.View style={[styles.ctaBtn, !canGenerate && styles.ctaBtnDisabled, ctaAnimStyle]}>
+            <LinearGradient
+              colors={canGenerate
+                ? [colors.accent.gradient1, colors.accent.gradient2]
+                : [colors.bg.tertiary, colors.bg.tertiary]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.ctaGradient}
+            >
+              {canGenerate && <Sparkle size={18} color={colors.text.inverse} weight="fill" />}
+              <Text style={[styles.ctaText, !canGenerate && styles.ctaTextDisabled]}>
+                {canGenerate ? 'Try It On' : 'Upload both photos'}
+              </Text>
+            </LinearGradient>
+          </Animated.View>
         </Pressable>
 
-        {!isPro && freeRemaining !== null && freeRemaining > 0 && (
-          <Text style={styles.freeNote}>
-            {freeRemaining} free try-on left today · <Text style={styles.freeNoteLink} onPress={() => router.push('/paywall' as any)}>Go Pro for unlimited</Text>
-          </Text>
+        {showFreeNote && (
+          <Pressable onPress={() => router.push('/paywall' as any)} style={styles.freeNoteBtn}>
+            <Text style={styles.freeNote}>
+              {freeRemaining > 0
+                ? `${freeRemaining} free this month`
+                : `${creditBalance} credits left`}
+            </Text>
+            <Text style={styles.freeNoteLink}>Get more →</Text>
+          </Pressable>
         )}
       </Animated.View>
     </ScrollView>
@@ -194,21 +274,29 @@ export default function HomeScreen() {
 
 const UploadZone = React.memo(function UploadZone({
   label,
+  emoji,
   hint,
   imageB64,
   onGallery,
   onCamera,
+  onClear,
 }: {
   label: string;
+  emoji: string;
   hint: string;
   imageB64: string | null;
   onGallery: () => void;
   onCamera: () => void;
+  onClear: () => void;
 }) {
   return (
     <View style={styles.zoneWrapper}>
-      <Text style={styles.zoneLabel}>{label}</Text>
-      <Pressable style={[styles.zoneCard, imageB64 && styles.zoneCardFilled]} onPress={onGallery} accessibilityLabel={`Pick ${label} from gallery`} accessibilityRole="button">
+      <Pressable
+        style={[styles.zoneCard, imageB64 && styles.zoneCardFilled]}
+        onPress={onGallery}
+        accessibilityLabel={`Pick ${label} from gallery`}
+        accessibilityRole="button"
+      >
         {imageB64 ? (
           <>
             <Image
@@ -216,21 +304,38 @@ const UploadZone = React.memo(function UploadZone({
               style={styles.zoneImage}
               resizeMode="cover"
             />
-            <View style={styles.zoneCheck}>
-              <Check size={14} color={colors.text.inverse} weight="bold" />
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.5)']}
+              style={styles.zoneImageOverlay}
+            />
+            <View style={styles.zoneFilledLabel}>
+              <Check size={12} color={colors.text.inverse} weight="bold" />
+              <Text style={styles.zoneFilledText}>{label}</Text>
             </View>
+            <Pressable style={styles.zoneClearBtn} onPress={onClear} hitSlop={8}>
+              <Text style={styles.zoneClearText}>✕</Text>
+            </Pressable>
           </>
         ) : (
           <View style={styles.zonePlaceholder}>
-            <GalleryIcon size={28} color={colors.text.tertiary} />
-            <Text style={styles.zonePlaceholderText}>Gallery</Text>
+            <View style={styles.zonePlaceholderIcon}>
+              <Text style={{ fontSize: 28 }}>{emoji}</Text>
+            </View>
+            <Text style={styles.zonePlaceholderTitle}>{label}</Text>
+            <Text style={styles.zonePlaceholderHint}>{hint}</Text>
+            <View style={styles.zoneUploadBadge}>
+              <Plus size={12} color={colors.accent.primary} weight="bold" />
+              <Text style={styles.zoneUploadText}>Upload</Text>
+            </View>
           </View>
         )}
       </Pressable>
-      <Pressable style={styles.zoneCameraBtn} onPress={onCamera} accessibilityLabel={`Take ${label} with camera`} accessibilityRole="button">
-        <Text style={styles.zoneCameraBtnText}>Use Camera</Text>
-      </Pressable>
-      <Text style={styles.zoneHint}>{hint}</Text>
+      {!imageB64 && (
+        <Pressable style={styles.zoneCameraBtn} onPress={onCamera} accessibilityLabel={`Take ${label} with camera`} accessibilityRole="button">
+          <Camera size={14} color={colors.text.secondary} />
+          <Text style={styles.zoneCameraBtnText}>Camera</Text>
+        </Pressable>
+      )}
     </View>
   );
 });
@@ -248,60 +353,151 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    marginBottom: 28,
     paddingTop: 8,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   headerTitle: {
     fontFamily: fonts.logo.regular,
-    fontSize: 24,
+    fontSize: 26,
     color: colors.accent.primary,
     letterSpacing: 0.5,
   },
-  proBadge: {
-    backgroundColor: colors.accent.muted,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+  proActiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.metallic.gold + '18',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: radius.full,
     borderWidth: 1,
-    borderColor: colors.accent.primary + '40',
+    borderColor: colors.metallic.gold + '30',
+  },
+  proActiveText: {
+    fontSize: 9,
+    fontFamily: 'DMSans_700Bold',
+    color: colors.metallic.gold,
+    letterSpacing: 1.5,
+  },
+  proBadge: {
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  proBadgeGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   proBadgeText: {
-    ...typography.labelSmall,
-    color: colors.accent.primary,
-    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    fontFamily: 'DMSans_700Bold',
+    color: colors.text.inverse,
+    letterSpacing: 0.5,
   },
   hero: {
-    marginBottom: 28,
-    gap: 8,
+    marginBottom: 20,
+    gap: 2,
   },
   heroTitle: {
-    ...typography.displaySmall,
+    ...typography.displayLarge,
     color: colors.text.primary,
+    fontSize: 30,
     lineHeight: 36,
+  },
+  heroTitleAccent: {
+    ...typography.displayLarge,
+    color: colors.accent.primary,
+    fontSize: 30,
+    lineHeight: 36,
+    marginBottom: 10,
   },
   heroSub: {
     ...typography.bodyMedium,
     color: colors.text.secondary,
     lineHeight: 22,
   },
+  stepsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20,
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+  },
+  stepPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stepNum: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.bg.tertiary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepNumDone: {
+    backgroundColor: colors.accent.primary,
+  },
+  stepNumText: {
+    fontSize: 10,
+    fontFamily: 'DMSans_700Bold',
+    color: colors.text.tertiary,
+  },
+  stepLabel: {
+    ...typography.labelSmall,
+    color: colors.text.tertiary,
+    fontSize: 10,
+    textTransform: 'none' as any,
+    letterSpacing: 0,
+  },
+  stepLabelDone: {
+    color: colors.accent.primary,
+  },
+  stepDivider: {
+    width: 20,
+    height: 1,
+    backgroundColor: colors.card.border,
+    marginHorizontal: 8,
+  },
+  pulsingDot: {
+    position: 'absolute',
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.accent.primary,
+  },
   zonesRow: {
     flexDirection: 'row',
-    gap: 14,
-    marginBottom: 20,
+    gap: 12,
+    marginBottom: 24,
   },
   zoneWrapper: {
     flex: 1,
-    gap: 6,
-  },
-  zoneLabel: {
-    ...typography.labelMedium,
-    color: colors.text.primary,
+    gap: 8,
   },
   zoneCard: {
-    height: 240,
+    height: 220,
     borderRadius: radius.xl,
     backgroundColor: colors.card.bg,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.card.border,
     borderStyle: 'dashed',
     justifyContent: 'center',
@@ -311,63 +507,136 @@ const styles = StyleSheet.create({
   zoneCardFilled: {
     borderStyle: 'solid',
     borderColor: colors.accent.primary,
+    borderWidth: 2,
   },
   zoneImage: {
     width: '100%',
     height: '100%',
   },
-  zoneCheck: {
+  zoneImageOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 60,
+  },
+  zoneFilledLabel: {
+    position: 'absolute',
+    bottom: 10,
+    left: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  zoneFilledText: {
+    fontSize: 10,
+    fontFamily: 'DMSans_600SemiBold',
+    color: '#FFF',
+    letterSpacing: 0.3,
+  },
+  zoneClearBtn: {
     position: 'absolute',
     top: 8,
     right: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.accent.primary,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  zoneClearText: {
+    color: '#FFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   zonePlaceholder: {
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 12,
   },
-  zonePlaceholderText: {
-    ...typography.bodySmall,
+  zonePlaceholderIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.accent.muted,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  zonePlaceholderTitle: {
+    ...typography.headlineSmall,
+    color: colors.text.primary,
+    textAlign: 'center',
+  },
+  zonePlaceholderHint: {
+    ...typography.caption,
     color: colors.text.tertiary,
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+  zoneUploadBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    backgroundColor: colors.accent.muted,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+  zoneUploadText: {
+    ...typography.labelSmall,
+    color: colors.accent.primary,
+    fontSize: 10,
+    textTransform: 'none' as any,
+    letterSpacing: 0.3,
+    fontFamily: 'DMSans_600SemiBold',
   },
   zoneCameraBtn: {
-    backgroundColor: colors.bg.secondary,
-    borderRadius: radius.md,
-    paddingVertical: 8,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.lg,
+    paddingVertical: 10,
     borderWidth: 1,
     borderColor: colors.card.border,
   },
   zoneCameraBtnText: {
-    ...typography.labelSmall,
+    fontSize: 11,
+    fontFamily: 'DMSans_500Medium',
     color: colors.text.secondary,
   },
-  zoneHint: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-    fontSize: 10,
-    textAlign: 'center',
-  },
   ctaContainer: {
-    gap: 10,
+    gap: 12,
     alignItems: 'center',
   },
   ctaBtn: {
     width: '100%',
     borderRadius: radius.full,
     overflow: 'hidden',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
   },
   ctaBtnDisabled: {
-    opacity: 0.7,
+    shadowOpacity: 0,
+    elevation: 0,
   },
   ctaGradient: {
+    flexDirection: 'row',
+    gap: 8,
     paddingVertical: 18,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   ctaText: {
     ...typography.labelLarge,
@@ -378,14 +647,19 @@ const styles = StyleSheet.create({
   ctaTextDisabled: {
     color: colors.text.tertiary,
   },
+  freeNoteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   freeNote: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
-    textAlign: 'center',
-    fontSize: 11,
+    fontSize: 12,
   },
   freeNoteLink: {
+    fontSize: 12,
+    fontFamily: 'DMSans_600SemiBold',
     color: colors.accent.primary,
-    textDecorationLine: 'underline',
   },
 });

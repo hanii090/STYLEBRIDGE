@@ -1,4 +1,4 @@
-// app/(tabs)/profile.tsx - Zeba Profile screen with warm design
+// app/(tabs)/profile.tsx - Zeba Profile screen (modernized)
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
@@ -236,33 +236,36 @@ export default function ProfileScreen() {
       >
         {/* Profile Header */}
         <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))}>
-          <Card variant="elevated" style={styles.profileCard}>
+          <View style={styles.profileCard}>
             <View style={styles.avatarContainer}>
-              <LinearGradient
-                colors={[colors.accent.primary, colors.accent.gradient2]}
-                style={styles.avatarInner}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-              >
-                <Text style={styles.avatarInitials}>
-                  {displayName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
-                </Text>
-              </LinearGradient>
+              <View style={styles.avatarRing}>
+                <LinearGradient
+                  colors={[colors.accent.gradient1, colors.accent.gradient2]}
+                  style={styles.avatarInner}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                >
+                  <Text style={styles.avatarInitials}>
+                    {displayName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
+                  </Text>
+                </LinearGradient>
+              </View>
             </View>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>{displayName}</Text>
-              <Text style={styles.memberSince}>Member since {memberLabel}</Text>
-            </View>
-          </Card>
+            <Text style={styles.profileName}>{displayName}</Text>
+            <Text style={styles.memberSince}>Member since {memberLabel}</Text>
+          </View>
         </Animated.View>
 
         {/* Stats */}
         <Animated.View entering={FadeInDown.delay(200).duration(600).easing(Easing.out(Easing.cubic))} style={styles.statsContainer}>
-          {stats.map((stat) => (
-            <View key={stat.label} style={styles.statItem}>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
+          {stats.map((stat, i) => (
+            <React.Fragment key={stat.label}>
+              {i > 0 && <View style={styles.statDivider} />}
+              <View style={styles.statItem}>
+                <Text style={styles.statValue}>{stat.value}</Text>
+                <Text style={styles.statLabel}>{stat.label}</Text>
+              </View>
+            </React.Fragment>
           ))}
         </Animated.View>
 
@@ -561,65 +564,70 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   profileCard: {
-    flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 24,
+    gap: 8,
   },
   avatarContainer: {
-    marginRight: 16,
+    marginBottom: 4,
+  },
+  avatarRing: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    padding: 3,
+    borderWidth: 2,
+    borderColor: colors.accent.primary + '30',
   },
   avatarInner: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: '100%',
+    height: '100%',
+    borderRadius: 35,
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarInitials: {
-    ...typography.displaySmall,
-    color: colors.text.inverse,
     fontFamily: 'DMSans_700Bold',
-    fontSize: 22,
-  },
-  profileInfo: {
-    flex: 1,
+    fontSize: 24,
+    color: colors.text.inverse,
   },
   profileName: {
     ...typography.headlineLarge,
     color: colors.text.primary,
-    marginBottom: 4,
   },
   memberSince: {
-    ...typography.bodySmall,
+    ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 2,
   },
   statsContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 32,
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 28,
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: colors.card.border,
   },
   statItem: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 16,
-    backgroundColor: colors.card.bg,
-    borderRadius: radius.lg,
-    shadowColor: colors.card.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: colors.card.border,
   },
   statValue: {
-    ...typography.displaySmall,
+    ...typography.headlineLarge,
     color: colors.text.primary,
   },
   statLabel: {
     ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 4,
   },
   sectionHeader: {
     marginBottom: 16,
@@ -632,7 +640,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...typography.headlineMedium,
     color: colors.text.primary,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   savedScroll: {
     gap: 12,
@@ -689,9 +697,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 20,
-    marginTop: 20,
+    paddingVertical: 16,
+    marginTop: 16,
     gap: 8,
+    backgroundColor: colors.semantic.error + '08',
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.semantic.error + '15',
   },
   signOutText: {
     ...typography.labelLarge,
@@ -711,11 +723,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: 16,
     gap: 8,
-    shadowColor: colors.card.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   aiIcon: {
     width: 48,
@@ -780,10 +794,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card.bg,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.accent.primary + '30',
-    padding: 16,
+    borderColor: colors.card.border,
+    padding: 18,
     marginBottom: 20,
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   referralHeader: {
     flexDirection: 'row',

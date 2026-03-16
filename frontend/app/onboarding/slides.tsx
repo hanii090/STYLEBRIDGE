@@ -241,7 +241,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
     padding: 8,
   },
-  skipText: { ...typography.bodyMedium, color: 'rgba(255,255,255,0.55)' },
+  skipText: { ...typography.bodyMedium, color: 'rgba(255,255,255,0.6)', fontFamily: 'DMSans_500Medium' },
   card: {
     position: 'absolute',
     bottom: 0,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     paddingTop: 24,
   },
-  dots: { flexDirection: 'row', gap: 6, marginBottom: 20 },
+  dots: { flexDirection: 'row', gap: 6, marginBottom: 22 },
   dot: { height: 4, borderRadius: 2 },
   title: {
     ...typography.displayMedium,
@@ -265,14 +265,14 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   nextBtn: {
-    borderRadius: 16,
+    borderRadius: 20,
     paddingVertical: 18,
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 10,
   },
   nextText: {
     ...typography.labelLarge,

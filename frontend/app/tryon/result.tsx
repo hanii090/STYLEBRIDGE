@@ -1,4 +1,4 @@
-// app/tryon/result.tsx - Try-on result screen
+// app/tryon/result.tsx - Try-on result screen (modernized)
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -10,14 +10,16 @@ import {
   Platform,
   ScrollView,
   Linking,
+  Dimensions,
 } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import Animated, { FadeIn, FadeInUp, Easing } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, FadeInDown, Easing, useSharedValue, useAnimatedStyle, withSpring, withSequence } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { X, Heart, ArrowsClockwise, Warning, ShareNetwork, ShoppingBag } from '../../icons';
+import { X, Heart, ArrowsClockwise, Warning, ShareNetwork, ShoppingBag, Sparkle, Check } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -25,6 +27,10 @@ import { Button } from '../../components/ui';
 import { useStore, type SavedLook } from '../../store/useStore';
 import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 import { openShopUrl, searchProducts } from '../../services/api';
+
+const { width: SCREEN_W } = Dimensions.get('window');
+const IMAGE_W = Math.min(SCREEN_W - 60, 300);
+const IMAGE_H = IMAGE_W * 1.35;
 
 const PAKISTANI_BRANDS = [
   { name: 'Khaadi', url: 'https://khaadi.co.uk', color: '#8B4513' },
@@ -49,13 +55,14 @@ export default function TryOnResultScreen() {
 
   const hasResult = !!(tryOnResult && tryOnResult.length > 0);
 
+  // Save button animation
+  const saveScale = useSharedValue(1);
+  const saveStyle = useAnimatedStyle(() => ({ transform: [{ scale: saveScale.value }] }));
+
   useEffect(() => {
-    // Fetch related products for the shop section
     searchProducts({ limit: 6 })
       .then((res) => {
-        if (res?.products?.length) {
-          setShopProducts(res.products.slice(0, 6));
-        }
+        if (res?.products?.length) setShopProducts(res.products.slice(0, 6));
       })
       .catch(() => {});
   }, []);
@@ -69,8 +76,8 @@ export default function TryOnResultScreen() {
   const handleSave = async () => {
     if (!hasResult || saved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    saveScale.value = withSequence(withSpring(1.15, { damping: 8 }), withSpring(1, { damping: 10 }));
     const id = Date.now().toString();
-    // Save base64 to file system
     const meta = await saveLookToDisk(id, tryOnResult!);
     const look: SavedLook = {
       id: meta.id,
@@ -112,32 +119,45 @@ export default function TryOnResultScreen() {
       contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + 32 }]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Close button */}
-      <Pressable style={styles.closeButton} onPress={handleClose} accessibilityLabel="Close" accessibilityRole="button">
-        <X size={22} color={colors.text.primary} weight="bold" />
-      </Pressable>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <Pressable style={styles.closeButton} onPress={handleClose} accessibilityLabel="Close" accessibilityRole="button">
+          <X size={18} color={colors.text.secondary} weight="bold" />
+        </Pressable>
+        {hasResult && (
+          <Animated.View entering={FadeIn.delay(300).duration(300)}>
+            <View style={styles.resultBadge}>
+              <Sparkle size={12} color={colors.metallic.gold} weight="fill" />
+              <Text style={styles.resultBadgeText}>AI Generated</Text>
+            </View>
+          </Animated.View>
+        )}
+        <View style={{ width: 40 }} />
+      </View>
 
       {/* Result image */}
       <Animated.View
-        entering={FadeIn.delay(80).duration(360).easing(Easing.out(Easing.cubic))}
+        entering={FadeInDown.delay(80).duration(500).easing(Easing.out(Easing.cubic))}
         style={styles.imageContainer}
       >
         {hasResult ? (
-          <>
+          <View style={styles.imageFrame}>
             <Image
               source={{ uri: `data:image/jpeg;base64,${tryOnResult}` }}
               style={styles.resultImage}
               resizeMode="cover"
             />
-            <View style={styles.imageBorder} />
-          </>
+            <View style={styles.imageShadowOverlay} />
+          </View>
         ) : (
-          <View style={[styles.resultImage, styles.placeholderImage]}>
-            <Warning size={44} color={colors.text.tertiary} weight="thin" />
-            <Text style={styles.placeholderText}>Generation failed</Text>
-            <Text style={styles.placeholderSub}>
-              Try again with a clearer full-body photo and a screenshot with a visible outfit.
-            </Text>
+          <View style={[styles.imageFrame, styles.placeholderFrame]}>
+            <View style={styles.placeholderInner}>
+              <Warning size={44} color={colors.text.tertiary} weight="thin" />
+              <Text style={styles.placeholderText}>Generation failed</Text>
+              <Text style={styles.placeholderSub}>
+                Try again with a clearer full-body photo and a screenshot with a visible outfit.
+              </Text>
+            </View>
           </View>
         )}
       </Animated.View>
@@ -145,8 +165,8 @@ export default function TryOnResultScreen() {
       {/* Assessment pill */}
       {hasResult && (
         <Animated.View
-          entering={FadeInUp.delay(200).duration(320).easing(Easing.out(Easing.cubic))}
-          style={styles.assessmentPill}
+          entering={FadeInUp.delay(300).duration(400).easing(Easing.out(Easing.cubic))}
+          style={styles.assessmentCard}
         >
           <View style={styles.assessmentDot} />
           <Text style={styles.assessmentText} numberOfLines={2}>
@@ -157,44 +177,42 @@ export default function TryOnResultScreen() {
 
       {/* Actions */}
       <Animated.View
-        entering={FadeInUp.delay(260).duration(320).easing(Easing.out(Easing.cubic))}
+        entering={FadeInUp.delay(400).duration(400).easing(Easing.out(Easing.cubic))}
         style={styles.actions}
       >
         {hasResult && (
           <View style={styles.actionsRow}>
-            <Pressable
-              style={[styles.actionBtn, saved && styles.actionBtnSaved]}
-              onPress={handleSave}
-              accessibilityLabel={saved ? 'Look saved' : 'Save this look'}
-              accessibilityRole="button"
-            >
-              <Heart
-                size={20}
-                color={saved ? colors.text.inverse : colors.accent.primary}
-                weight={saved ? 'fill' : 'regular'}
-              />
-              <Text style={[styles.actionBtnText, saved && styles.actionBtnTextSaved]}>
-                {saved ? 'Saved!' : 'Save'}
-              </Text>
+            <Pressable onPress={handleSave} accessibilityLabel={saved ? 'Look saved' : 'Save this look'} accessibilityRole="button">
+              <Animated.View style={[styles.actionBtn, saved && styles.actionBtnSaved, saveStyle]}>
+                <Heart
+                  size={20}
+                  color={saved ? colors.text.inverse : colors.accent.primary}
+                  weight={saved ? 'fill' : 'regular'}
+                />
+                <Text style={[styles.actionBtnText, saved && styles.actionBtnTextSaved]}>
+                  {saved ? 'Saved!' : 'Save'}
+                </Text>
+              </Animated.View>
             </Pressable>
 
-            <Pressable style={styles.actionBtn} onPress={handleShare} disabled={sharing} accessibilityLabel="Share this look" accessibilityRole="button">
-              <ShareNetwork size={20} color={colors.accent.primary} />
-              <Text style={styles.actionBtnText}>Share</Text>
+            <Pressable onPress={handleShare} disabled={sharing} accessibilityLabel="Share this look" accessibilityRole="button">
+              <View style={styles.actionBtn}>
+                <ShareNetwork size={20} color={colors.accent.primary} />
+                <Text style={styles.actionBtnText}>Share</Text>
+              </View>
             </Pressable>
           </View>
         )}
 
-        <Button
-          title="Try Another Outfit"
-          variant={hasResult ? 'outline' : 'primary'}
-          onPress={handleTryAnother}
-          icon={<ArrowsClockwise size={18} color={hasResult ? colors.accent.primary : colors.text.inverse} />}
-          fullWidth
-        />
+        <Pressable style={styles.tryAnotherBtn} onPress={handleTryAnother}>
+          <ArrowsClockwise size={18} color={hasResult ? colors.accent.primary : colors.text.inverse} />
+          <Text style={[styles.tryAnotherText, !hasResult && { color: colors.text.inverse }]}>
+            Try Another Outfit
+          </Text>
+        </Pressable>
 
         {hasResult && saved && (
-          <Pressable onPress={() => router.replace('/wardrobe')}>
+          <Pressable onPress={() => router.replace('/wardrobe')} style={styles.viewSavedBtn}>
             <Text style={styles.viewSavedLink}>View Saved Looks →</Text>
           </Pressable>
         )}
@@ -202,16 +220,19 @@ export default function TryOnResultScreen() {
 
       {/* Shop Similar in Pakistan */}
       <Animated.View
-        entering={FadeInUp.delay(400).duration(400).easing(Easing.out(Easing.cubic))}
+        entering={FadeInUp.delay(550).duration(400).easing(Easing.out(Easing.cubic))}
         style={styles.shopSection}
       >
         <View style={styles.shopHeader}>
-          <ShoppingBag size={20} color={colors.accent.primary} />
-          <Text style={styles.shopTitle}>Shop Similar in Pakistan</Text>
+          <View style={styles.shopIconBg}>
+            <ShoppingBag size={18} color={colors.accent.primary} weight="duotone" />
+          </View>
+          <View>
+            <Text style={styles.shopTitle}>Shop Similar</Text>
+            <Text style={styles.shopSub}>Top Pakistani brands</Text>
+          </View>
         </View>
-        <Text style={styles.shopSub}>Find similar outfits from top Pakistani brands</Text>
 
-        {/* Product cards from API */}
         {shopProducts.length > 0 && (
           <ScrollView
             horizontal
@@ -232,15 +253,16 @@ export default function TryOnResultScreen() {
                     <ShoppingBag size={24} color={colors.text.tertiary} />
                   </View>
                 )}
-                <Text style={styles.productName} numberOfLines={2}>{p.name}</Text>
-                <Text style={styles.productBrand}>{p.brand_name || p.brand_id}</Text>
-                {p.price_raw && <Text style={styles.productPrice}>{p.price_raw}</Text>}
+                <View style={styles.productInfo}>
+                  <Text style={styles.productName} numberOfLines={2}>{p.name}</Text>
+                  <Text style={styles.productBrand}>{p.brand_name || p.brand_id}</Text>
+                  {p.price_raw && <Text style={styles.productPrice}>{p.price_raw}</Text>}
+                </View>
               </Pressable>
             ))}
           </ScrollView>
         )}
 
-        {/* Brand quick-links */}
         <View style={styles.brandsGrid}>
           {PAKISTANI_BRANDS.map((brand) => (
             <Pressable
@@ -267,39 +289,83 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
   },
-  closeButton: {
-    alignSelf: 'flex-end',
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
     marginTop: 8,
     marginBottom: 16,
+  },
+  closeButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.card.bg,
+    backgroundColor: colors.bg.secondary,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.card.border,
   },
+  resultBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.metallic.gold + '15',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.metallic.gold + '25',
+  },
+  resultBadgeText: {
+    fontSize: 10,
+    fontFamily: 'DMSans_600SemiBold',
+    color: colors.metallic.gold,
+    letterSpacing: 0.5,
+  },
   imageContainer: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
     marginBottom: 16,
-    minHeight: 380,
+  },
+  imageFrame: {
+    borderRadius: radius['2xl'],
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    elevation: 12,
+    backgroundColor: colors.card.bg,
+    borderWidth: 2,
+    borderColor: colors.card.border,
   },
   resultImage: {
-    width: 260,
-    height: 360,
-    borderRadius: radius.xl,
-    zIndex: 2,
+    width: IMAGE_W,
+    height: IMAGE_H,
   },
-  placeholderImage: {
-    backgroundColor: colors.bg.tertiary,
+  imageShadowOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 40,
+    backgroundColor: 'transparent',
+  },
+  placeholderFrame: {
+    borderColor: colors.bg.tertiary,
+    borderStyle: 'dashed',
+  },
+  placeholderInner: {
+    width: IMAGE_W,
+    height: IMAGE_H,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 24,
+    backgroundColor: colors.bg.secondary,
   },
   placeholderText: {
     ...typography.headlineSmall,
@@ -312,46 +378,40 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-  imageBorder: {
-    position: 'absolute',
-    top: -3,
-    left: '50%',
-    marginLeft: -133,
-    width: 266,
-    height: 366,
-    borderRadius: radius.xl + 3,
-    backgroundColor: colors.accent.primary,
-    opacity: 0.25,
-    zIndex: 1,
-  },
-  assessmentPill: {
+  assessmentCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: colors.card.bg,
-    borderRadius: radius.full,
-    paddingVertical: 8,
+    borderRadius: radius.xl,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderWidth: 1,
     borderColor: colors.card.border,
-    marginBottom: 16,
-    maxWidth: '90%',
+    marginBottom: 20,
+    maxWidth: '95%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   assessmentDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: colors.accent.primary,
+    backgroundColor: colors.semantic.success,
     flexShrink: 0,
   },
   assessmentText: {
     ...typography.bodySmall,
     color: colors.text.secondary,
     flex: 1,
+    lineHeight: 18,
   },
   actions: {
     width: '100%',
-    gap: 10,
+    gap: 12,
     alignItems: 'center',
   },
   actionsRow: {
@@ -365,32 +425,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: radius.lg,
+    paddingVertical: 16,
+    borderRadius: radius.xl,
     backgroundColor: colors.card.bg,
     borderWidth: 1.5,
-    borderColor: colors.accent.primary + '50',
+    borderColor: colors.accent.primary + '40',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   actionBtnSaved: {
     backgroundColor: colors.accent.primary,
     borderColor: colors.accent.primary,
+    shadowColor: colors.accent.primary,
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
   },
   actionBtnText: {
-    ...typography.labelMedium,
+    ...typography.labelLarge,
     color: colors.accent.primary,
   },
   actionBtnTextSaved: {
     color: colors.text.inverse,
   },
+  tryAnotherBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    width: '100%',
+    paddingVertical: 16,
+    borderRadius: radius.xl,
+    borderWidth: 1.5,
+    borderColor: colors.card.border,
+    backgroundColor: colors.bg.secondary,
+  },
+  tryAnotherText: {
+    ...typography.labelLarge,
+    color: colors.accent.primary,
+  },
+  viewSavedBtn: {
+    paddingVertical: 4,
+  },
   viewSavedLink: {
     ...typography.bodySmall,
     color: colors.accent.primary,
-    textDecorationLine: 'underline',
-    paddingVertical: 4,
+    fontFamily: 'DMSans_600SemiBold',
   },
   shopSection: {
     width: '100%',
-    marginTop: 24,
+    marginTop: 28,
     paddingTop: 24,
     borderTopWidth: 1,
     borderTopColor: colors.card.border,
@@ -398,26 +485,34 @@ const styles = StyleSheet.create({
   shopHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
+    gap: 12,
+    marginBottom: 16,
+  },
+  shopIconBg: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.accent.muted,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   shopTitle: {
     ...typography.headlineSmall,
     color: colors.text.primary,
   },
   shopSub: {
-    ...typography.bodySmall,
+    ...typography.caption,
     color: colors.text.tertiary,
-    marginBottom: 16,
+    marginTop: 1,
   },
   productScroll: {
-    gap: 12,
+    gap: 10,
     paddingRight: 4,
   },
   productCard: {
     width: 140,
     backgroundColor: colors.card.bg,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.card.border,
     overflow: 'hidden',
@@ -425,29 +520,27 @@ const styles = StyleSheet.create({
   productImage: {
     width: '100%',
     height: 140,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+  },
+  productInfo: {
+    padding: 10,
+    gap: 2,
   },
   productName: {
     ...typography.labelSmall,
     color: colors.text.primary,
-    paddingHorizontal: 8,
-    paddingTop: 8,
-    lineHeight: 16,
+    lineHeight: 15,
+    textTransform: 'none' as any,
+    letterSpacing: 0,
   },
   productBrand: {
-    ...typography.labelSmall,
+    ...typography.caption,
     color: colors.text.tertiary,
-    paddingHorizontal: 8,
-    paddingTop: 2,
     fontSize: 10,
   },
   productPrice: {
-    ...typography.labelMedium,
+    ...typography.labelLarge,
     color: colors.accent.primary,
-    paddingHorizontal: 8,
-    paddingTop: 4,
-    paddingBottom: 8,
+    marginTop: 2,
   },
   brandsGrid: {
     flexDirection: 'row',
@@ -473,5 +566,7 @@ const styles = StyleSheet.create({
   brandName: {
     ...typography.labelSmall,
     color: colors.text.secondary,
+    textTransform: 'none' as any,
+    letterSpacing: 0,
   },
 });
