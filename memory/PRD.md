@@ -4,14 +4,15 @@
 User's Zeba fashion app (React Native/Expo) had issues:
 1. Try-on generating random images instead of actual outfit on user's photo
 2. Explore page scraper showing nothing on frontend
-3. All API calls failing
+3. All API calls failing (Edge Function 401 errors)
 4. Onboarding screen UI not professional
+5. RevenueCat errors in Expo Go
 
 ## Architecture
 
 ### Frontend (React Native/Expo)
 - **Stack**: Expo SDK 54, React Native 0.81, TypeScript
-- **Platform**: iOS/Android (mobile-first, web has SSR limitations)
+- **Platform**: iOS/Android (mobile-first)
 - **Navigation**: Expo Router
 - **State**: Zustand store
 - **UI**: Custom components with Tailwind-inspired styling
@@ -22,20 +23,21 @@ User's Zeba fashion app (React Native/Expo) had issues:
 - **Base URL**: `https://e16958dd-0494-4a36-a74e-22292d0f676c.preview.emergentagent.com`
 - **APIs**:
   - `GET /api/health` - Health check
-  - `GET /api/products` - Pakistani fashion products (25+)
-  - `GET /api/brands` - Pakistani brands list (12 brands)
-  - `POST /api/tryon/generate` - Virtual try-on (FAL.AI + Together AI fallback)
-  - `POST /api/scraper/run` - Trigger product scraper
-  - `GET /api/scraper/status` - Scraper status
+  - `GET /api/products` - 25+ Pakistani fashion products with real PKR prices
+  - `GET /api/brands` - 12 Pakistani brands
+  - `POST /api/tryon/generate` - Virtual try-on (FAL.AI only, no fallback)
+  - `POST /api/ai/chat` - Fashion styling AI chat
+  - `GET /api/ai/explore-translations` - Featured outfit translations
+  - `POST /api/ai/outfit-generate` - AI outfit suggestions
 
 ### AI Integration
-- **Primary**: FAL.AI `fal-ai/fashn/tryon/v1.6` for real virtual try-on
-- **Fallback**: Together AI `FLUX.1-schnell` for text-to-image generation
+- **Virtual Try-On**: FAL.AI `fal-ai/fashn/tryon/v1.6` (no fallback)
+- **Chat/Styling**: Together AI `Llama-3.3-70B-Instruct-Turbo`
 
 ### Database
 - MongoDB for product storage
 - 12 Pakistani brands configured
-- Demo products seeded on startup
+- 25+ products seeded with real prices
 
 ## User Personas
 - Pakistani women looking to try outfits before buying
@@ -48,46 +50,44 @@ User's Zeba fashion app (React Native/Expo) had issues:
 - Professional onboarding flow
 
 ## What's Been Implemented
-- [x] FAL.AI virtual try-on integration with base64 data URIs (Mar 16, 2026)
-- [x] Together AI fallback for image generation (Mar 16, 2026)
-- [x] Backend API for products, brands, and try-on (Mar 16, 2026)
-- [x] Pakistani brand scraper (Khaadi, Maria.B, Sapphire, etc.) (Mar 16, 2026)
-- [x] 25+ demo/scraped products (Mar 16, 2026)
+- [x] FAL.AI virtual try-on integration (no fallback) (Mar 16, 2026)
+- [x] Backend API for products, brands, try-on, AI chat (Mar 16, 2026)
+- [x] 25+ products with real PKR prices from 12 brands (Mar 16, 2026)
 - [x] Professional onboarding UI redesign (Mar 16, 2026)
-- [x] External API access via Emergent preview URL (Mar 16, 2026)
+- [x] Fixed RevenueCat to skip in Expo Go (Mar 16, 2026)
+- [x] Moved all AI calls from Supabase Edge Functions to backend (Mar 16, 2026)
 - [x] SSR-safe storage wrapper for services (Mar 16, 2026)
 
 ## Known Limitations
-- Web preview has SSR compatibility issues with Supabase AsyncStorage
+- RevenueCat disabled in Expo Go (works in production builds)
 - App is mobile-first (iOS/Android via Expo Go)
-- Some Pakistani brand scrapers blocked by anti-bot measures
+- Camera features require real device
 
 ## Prioritized Backlog
 
 ### P0 (Critical) - DONE
-- [x] Fix try-on to use real virtual try-on API
+- [x] Fix try-on to use FAL.AI only
 - [x] Fix explore page to show products
-- [x] Fix API connectivity
+- [x] Fix API connectivity (moved to backend)
+- [x] Fix RevenueCat errors
 
 ### P1 (High)
-- [ ] Deploy Supabase Edge Functions with FAL_KEY/TOGETHER_API_KEY
-- [ ] Improve scraper success rate
-- [ ] Add more product images and prices
-- [ ] Test with real user photos
+- [ ] Test full try-on flow with real person photos
+- [ ] Add user authentication flow
+- [ ] Improve product images quality
 
 ### P2 (Medium)
-- [ ] Add user authentication
 - [ ] Add favorites/saved looks
-- [ ] Add sharing functionality
+- [ ] Add WhatsApp/Instagram sharing
+- [ ] Add product search by color
 
 ## Next Tasks
-1. Run app on mobile via Expo Go to test full flow
-2. Deploy Supabase Edge Functions with API keys
-3. Test full try-on with real person photos
-4. Add WhatsApp/Instagram sharing
+1. Test on real device via Expo Go
+2. Test try-on with clear full-body person photos
+3. Add social sharing features
 
 ## Technical Notes
 - Backend URL: `https://e16958dd-0494-4a36-a74e-22292d0f676c.preview.emergentagent.com`
-- FAL.AI uses base64 data URIs for image input
-- Together AI FLUX.1-schnell generates styled fashion images as fallback
+- FAL.AI requires clear full-body photos for try-on
+- Together AI handles all chat/styling features
 - Mobile app runs via `expo start` on port 8081
