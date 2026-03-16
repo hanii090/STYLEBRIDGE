@@ -20,6 +20,7 @@ import json
 import re
 import math
 import httpx
+from functools import lru_cache
 from io import BytesIO
 from PIL import Image as PILImage
 import secrets
@@ -120,6 +121,13 @@ async def upload_image_to_storage(image_base64: str, path: str) -> str:
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
 TOGETHER_API_KEY = os.environ.get('TOGETHER_API_KEY', '')
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
 # JWT / Auth config
 _JWT_SECRET_DEFAULT = 'change-me-in-production-please'
 JWT_SECRET = os.environ.get('JWT_SECRET', _JWT_SECRET_DEFAULT)
@@ -144,13 +152,6 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # ty
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 # ── Startup validation ────────────────────────────────────────────────────────
 @app.on_event('startup')
@@ -324,6 +325,7 @@ async def require_user(
 
 # ── Colour distance helper (hue ±15%) ────────────────────────────────────────
 
+@lru_cache(maxsize=1024)
 def hex_to_hsl(hex_color: str) -> tuple:
     """Convert hex colour to HSL."""
     hex_color = hex_color.lstrip('#')
@@ -345,6 +347,7 @@ def hex_to_hsl(hex_color: str) -> tuple:
         h = 60 * ((r - g) / delta + 4)
     return h, s, l
 
+@lru_cache(maxsize=1024)
 def colour_distance_hue(hex1: str, hex2: str) -> float:
     """Return hue distance in degrees (0–180)."""
     try:
@@ -865,8 +868,10 @@ async def generate_tryon_from_outfit_image(
     """Generate virtual try-on from a reference outfit image using Together AI (primary) + Gemini (fallback)."""
     try:
         # Resize images — 1024px for quality, 80% JPEG for payload size
-        user_b64 = await asyncio.to_thread(_resize_base64_image, user_photo_base64, 1024, 80)
-        outfit_b64 = await asyncio.to_thread(_resize_base64_image, outfit_image_base64, 1024, 80)
+        user_b64, outfit_b64 = await asyncio.gather(
+            asyncio.to_thread(_resize_base64_image, user_photo_base64, 1024, 80),
+            asyncio.to_thread(_resize_base64_image, outfit_image_base64, 1024, 80)
+        )
         user_kb = len(user_b64) // 1024
         outfit_kb = len(outfit_b64) // 1024
         logger.info(f"Try-on images resized: user={user_kb}KB, outfit={outfit_kb}KB")
