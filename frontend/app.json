@@ -30,7 +30,8 @@
         "android.permission.CAMERA",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -62,11 +63,13 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "your-eas-project-id-here"
-      }
+        "projectId": "038a3c02-c947-4569-8639-7d8c41d25ced"
+      },
+      "router": {}
     },
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "owner": "rehan9"
   }
 }

@@ -55,10 +55,17 @@ export default function RegisterScreen() {
     setServerError(null);
     try {
       const res = await register({ name: nameValue.trim(), email: emailValue.trim(), password: passwordValue });
-      setCurrentUser(res.user);
-      setHasSeenOnboarding();
-      setHasCompletedOnboarding(true);
-      router.replace('/(tabs)');
+      if (res.requires_confirmation) {
+        // Email confirmation required — navigate to verify screen
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        router.replace({ pathname: '/auth/verify-email', params: { email: emailValue.trim() } } as any);
+      } else if (res.token && res.user) {
+        // Legacy flow (fallback if Supabase Auth not configured)
+        setCurrentUser(res.user);
+        setHasSeenOnboarding();
+        setHasCompletedOnboarding(true);
+        router.replace('/(tabs)');
+      }
     } catch (err: any) {
       const msg = err?.response?.data?.detail || 'Registration failed. Please try again.';
       setServerError(msg);

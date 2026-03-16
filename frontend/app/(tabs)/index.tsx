@@ -78,7 +78,7 @@ export default function HomeScreen() {
 
   const pickYourPhoto = async (useCamera = false) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    const b64 = await pickBase64(useCamera);
+    const b64 = await pickBase64(useCamera, false);
     if (b64) setUserPhotoB64(b64);
   };
 
@@ -141,7 +141,7 @@ export default function HomeScreen() {
         {/* Screenshot zone */}
         <UploadZone
           label="Screenshot"
-          hint="TikTok · Instagram · Pinterest"
+          hint="Crop the outfit from TikTok, Instagram, or Pinterest"
           imageB64={screenshotB64}
           onGallery={() => pickScreenshot(false)}
           onCamera={() => pickScreenshot(true)}
@@ -149,7 +149,7 @@ export default function HomeScreen() {
         {/* Your photo zone */}
         <UploadZone
           label="Your Photo"
-          hint="Front-facing, full body"
+          hint="Full body, front-facing, good lighting, plain background"
           imageB64={userPhotoB64}
           onGallery={() => pickYourPhoto(false)}
           onCamera={() => pickYourPhoto(true)}

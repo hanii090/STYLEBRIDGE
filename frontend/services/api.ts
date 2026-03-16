@@ -70,11 +70,20 @@ export interface AuthResponse {
   user: AuthUser;
 }
 
+export interface RegisterResponse {
+  requires_confirmation?: boolean;
+  email?: string;
+  message?: string;
+  user_id?: string;
+  token?: string;
+  user?: AuthUser;
+}
+
 export const register = async (data: {
   email: string;
   password: string;
   name: string;
-}): Promise<AuthResponse> => {
+}): Promise<RegisterResponse> => {
   const res = await api.post('/auth/register', data);
   if (res.data.token) setStoredToken(res.data.token);
   return res.data;
@@ -178,6 +187,26 @@ export const generateTryOnFromImage = async (data: {
   outfit_image_base64: string;
 }): Promise<GenerateTryOnResponse> => {
   const res = await api.post('/tryon/generate-from-image', data);
+  return res.data;
+};
+
+// ── Subscriptions ─────────────────────────────────────────────────────────
+
+export interface SaveSubscriptionRequest {
+  plan_id: string;
+  status?: string;
+  platform?: string;
+  product_identifier?: string;
+  expires_at?: string;
+}
+
+export const saveSubscription = async (data: SaveSubscriptionRequest) => {
+  const res = await api.post('/subscriptions/save', data);
+  return res.data;
+};
+
+export const getSubscriptionStatus = async () => {
+  const res = await api.get('/subscriptions/status');
   return res.data;
 };
 

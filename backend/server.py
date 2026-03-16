@@ -790,7 +790,7 @@ async def _gemini_image_edit(
     if not GEMINI_API_KEY:
         logger.error("GEMINI_API_KEY not set — cannot generate image")
         return None
-    model = "gemini-2.0-flash-exp-image-generation"
+    model = "gemini-2.0-flash-preview-image-generation"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}] + parts}],
@@ -864,38 +864,56 @@ async def generate_tryon_from_outfit_image(
 ) -> tuple:
     """Generate virtual try-on from a reference outfit image using Together AI (primary) + Gemini (fallback)."""
     try:
-        # Resize images to reduce payload and improve API reliability
-        user_b64 = await asyncio.to_thread(_resize_base64_image, user_photo_base64, 768, 85)
-        outfit_b64 = await asyncio.to_thread(_resize_base64_image, outfit_image_base64, 768, 85)
-        logger.info(f"Try-on images resized: user={len(user_b64)//1024}KB, outfit={len(outfit_b64)//1024}KB")
+        # Resize images — 1024px for quality, 80% JPEG for payload size
+        user_b64 = await asyncio.to_thread(_resize_base64_image, user_photo_base64, 1024, 80)
+        outfit_b64 = await asyncio.to_thread(_resize_base64_image, outfit_image_base64, 1024, 80)
+        user_kb = len(user_b64) // 1024
+        outfit_kb = len(outfit_b64) // 1024
+        logger.info(f"Try-on images resized: user={user_kb}KB, outfit={outfit_kb}KB")
+
+        # Warn if images are very large (>2MB each) — may cause API timeouts
+        if user_kb > 2048 or outfit_kb > 2048:
+            logger.warning(f"Large images detected — user={user_kb}KB, outfit={outfit_kb}KB. May cause timeouts.")
 
         prompt = (
-            "You are a virtual fashion try-on AI. You are given two images:\n"
-            "IMAGE 1: A photo of a person (the model).\n"
-            "IMAGE 2: A photo of an outfit or clothing item.\n\n"
-            "YOUR TASK: Generate a single photorealistic image showing the person from IMAGE 1 "
-            "wearing the exact outfit/clothing from IMAGE 2.\n\n"
-            "CRITICAL RULES:\n"
-            "1. The person's face, hair, skin tone, body shape, and ALL physical features must remain "
-            "COMPLETELY IDENTICAL to IMAGE 1.\n"
-            "2. Only replace the clothing with what is shown in IMAGE 2.\n"
-            "3. Match the exact colors, patterns, and style of the outfit from IMAGE 2.\n"
-            "4. The result must look natural and photorealistic — like a real photo.\n"
-            "5. Maintain proper lighting, shadows, and proportions.\n"
-            "6. Output a single high-quality image."
+            "VIRTUAL FASHION TRY-ON — IMAGE GENERATION TASK\n\n"
+            "You are given TWO images:\n"
+            "  • IMAGE 1 (first image): A photo of a PERSON — this is the model.\n"
+            "  • IMAGE 2 (second image): A photo of CLOTHING/OUTFIT to try on.\n\n"
+            "GENERATE a single, high-resolution, photorealistic image showing the person "
+            "from IMAGE 1 wearing the clothing from IMAGE 2.\n\n"
+            "MANDATORY REQUIREMENTS:\n"
+            "1. IDENTITY PRESERVATION: The person's face, hair colour, hairstyle, skin tone, "
+            "body shape, body proportions, and ALL distinguishing physical features MUST be "
+            "pixel-perfect identical to IMAGE 1. Do NOT alter the person in any way.\n"
+            "2. CLOTHING TRANSFER: Replace ONLY the clothing on the person with the exact "
+            "garments shown in IMAGE 2. Preserve every detail — colours, patterns, textures, "
+            "prints, embroidery, buttons, zippers, neckline, sleeve length, hem length.\n"
+            "3. POSE & BACKGROUND: Keep the person's original pose and background from IMAGE 1. "
+            "Do NOT change the setting or body position.\n"
+            "4. REALISM: The final image must look like a real photograph — natural lighting, "
+            "accurate shadows on the new clothing, proper fabric draping and wrinkles, "
+            "correct proportions where the clothing meets the body.\n"
+            "5. QUALITY: Output one high-quality image at the highest resolution possible. "
+            "No watermarks, no text overlays, no split images, no side-by-side comparisons.\n\n"
+            "IMPORTANT: You MUST output an image. Do NOT respond with only text. "
+            "Generate and return a photorealistic image."
         )
         parts = [
             {"inline_data": {"mime_type": "image/jpeg", "data": user_b64}},
             {"inline_data": {"mime_type": "image/jpeg", "data": outfit_b64}},
         ]
+        logger.info("Starting image generation with primary (Together AI) + fallback (Gemini)...")
         generated = await _generate_image_with_fallback(parts, prompt)
         if generated:
+            logger.info(f"Try-on image generated successfully ({len(generated)//1024}KB)")
             assessment = "Here's how you'd look in that outfit! Your features are preserved perfectly."
         else:
+            logger.error("Both Together AI and Gemini failed to generate try-on image")
             assessment = "We couldn't generate the try-on image this time. Please try again with clearer photos."
         return generated, assessment
     except Exception as e:
-        logger.error(f"Outfit-image try-on error: {str(e)}")
+        logger.error(f"Outfit-image try-on error: {type(e).__name__}: {str(e)}", exc_info=True)
         return None, "Try-on generation encountered an error. Please try again."
 
 # ==================== API Routes ====================
@@ -925,15 +943,33 @@ async def health_check():
 
 # ==================== Auth Routes ====================
 
-@api_router.post("/auth/register", response_model=TokenResponse)
+@api_router.post("/auth/register")
 @limiter.limit("5/minute")
 async def register(request: Request, body: RegisterRequest):
-    """Register a new user with email + password"""
+    """Register a new user via Supabase Auth (sends confirmation email automatically)"""
     sb = get_supabase()
+    # Check if user already exists in our users table
     existing = await _sb(lambda: sb.table('users').select('id').eq('email', body.email.lower()).limit(1).execute())
     if existing and existing.data and len(existing.data) > 0:
         raise HTTPException(status_code=400, detail="Email already registered")
-    user_id = str(uuid.uuid4())
+    try:
+        # Sign up via Supabase Auth — sends confirmation email automatically
+        auth_res = await _sb(lambda: sb.auth.sign_up({
+            "email": body.email.lower(),
+            "password": body.password,
+            "options": {"data": {"name": body.name}}
+        }))
+        if hasattr(auth_res, 'user') and auth_res.user:
+            auth_user = auth_res.user
+            user_id = str(auth_user.id)
+        else:
+            # Fallback: generate our own ID if Supabase Auth response is unexpected
+            user_id = str(uuid.uuid4())
+    except Exception as e:
+        logger.error(f"Supabase Auth sign_up failed: {e}")
+        # Fallback to custom registration if Supabase Auth is not configured
+        user_id = str(uuid.uuid4())
+
     now = datetime.utcnow().isoformat()
     user_doc = {
         "id": user_id,
@@ -943,22 +979,53 @@ async def register(request: Request, body: RegisterRequest):
         "style_preferences": [],
         "size": None,
         "member_since": now,
+        "email_confirmed": False,
     }
     await _sb(lambda: sb.table('users').insert(user_doc).execute())
-    token = create_token(user_id, body.email.lower())
-    safe_user = {k: v for k, v in user_doc.items() if k != "password_hash"}
-    return TokenResponse(token=token, user=safe_user)
+    # Return a response indicating email confirmation is needed
+    return {
+        "requires_confirmation": True,
+        "email": body.email.lower(),
+        "message": "Please check your email to confirm your account before logging in.",
+        "user_id": user_id,
+    }
 
 
 @api_router.post("/auth/login", response_model=TokenResponse)
 @limiter.limit("10/minute")
 async def login(request: Request, body: LoginRequest):
-    """Login with email + password, returns JWT"""
+    """Login with email + password — verifies via Supabase Auth or custom fallback"""
     sb = get_supabase()
+    # Try Supabase Auth sign_in first (validates email confirmation)
+    try:
+        auth_res = await _sb(lambda: sb.auth.sign_in_with_password({
+            "email": body.email.lower(),
+            "password": body.password,
+        }))
+        if hasattr(auth_res, 'user') and auth_res.user:
+            auth_user = auth_res.user
+            if auth_user.email_confirmed_at is None:
+                raise HTTPException(status_code=403, detail="Please confirm your email before logging in. Check your inbox for a verification link.")
+            # Mark email as confirmed in our users table
+            await _sb(lambda: sb.table('users').update({"email_confirmed": True}).eq('email', body.email.lower()).execute())
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.warning(f"Supabase Auth sign_in failed ({e}), falling back to custom auth")
+        # Fallback: verify password against our users table
+        res = await _sb(lambda: sb.table('users').select('*').eq('email', body.email.lower()).limit(1).execute())
+        user = res.data[0] if res and res.data and len(res.data) > 0 else None
+        if not user or not verify_password(body.password, user.get("password_hash", "")):
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        token = create_token(user["id"], user["email"])
+        safe_user = {k: v for k, v in user.items() if k != "password_hash"}
+        return TokenResponse(token=token, user=safe_user)
+
+    # Supabase Auth succeeded — get user from our table
     res = await _sb(lambda: sb.table('users').select('*').eq('email', body.email.lower()).limit(1).execute())
     user = res.data[0] if res and res.data and len(res.data) > 0 else None
-    if not user or not verify_password(body.password, user.get("password_hash", "")):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not user:
+        raise HTTPException(status_code=401, detail="Account not found. Please register first.")
     token = create_token(user["id"], user["email"])
     safe_user = {k: v for k, v in user.items() if k != "password_hash"}
     return TokenResponse(token=token, user=safe_user)
@@ -983,6 +1050,70 @@ async def update_profile(updates: Dict[str, Any], current_user: Dict = Depends(r
     res = await _sb(lambda: sb.table('users').select('*').eq('id', uid).maybe_single().execute())
     updated = res.data or {}
     return {"user": {k: v for k, v in updated.items() if k != "password_hash"}}
+
+
+# ==================== Subscription Routes ====================
+
+class SaveSubscriptionRequest(BaseModel):
+    plan_id: str
+    status: str = "active"
+    platform: str = "ios"
+    product_identifier: Optional[str] = None
+    expires_at: Optional[str] = None
+
+@api_router.post("/subscriptions/save")
+async def save_subscription(
+    request: Request,
+    body: SaveSubscriptionRequest,
+    current_user: Dict = Depends(require_user),
+):
+    """Save or update subscription status in Supabase"""
+    try:
+        sb = get_supabase()
+        uid = current_user["id"]
+        now = datetime.utcnow().isoformat()
+        doc = {
+            "user_id": uid,
+            "plan_id": body.plan_id,
+            "status": body.status,
+            "platform": body.platform,
+            "product_identifier": body.product_identifier,
+            "purchased_at": now,
+            "expires_at": body.expires_at,
+            "updated_at": now,
+        }
+        # Upsert: if user already has a subscription row, update it
+        existing = await _sb(lambda: sb.table('subscriptions').select('id').eq('user_id', uid).limit(1).execute())
+        if existing and existing.data and len(existing.data) > 0:
+            await _sb(lambda: sb.table('subscriptions').update(doc).eq('user_id', uid).execute())
+        else:
+            doc["id"] = str(uuid.uuid4())
+            await _sb(lambda: sb.table('subscriptions').insert(doc).execute())
+
+        # Also update user record with is_pro flag
+        await _sb(lambda: sb.table('users').update({"is_pro": True, "subscription_plan": body.plan_id}).eq('id', uid).execute())
+
+        return {"success": True, "subscription": doc}
+    except Exception as e:
+        logger.error(f"Save subscription error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@api_router.get("/subscriptions/status")
+async def get_subscription_status(
+    request: Request,
+    current_user: Dict = Depends(require_user),
+):
+    """Get current user subscription status"""
+    try:
+        sb = get_supabase()
+        uid = current_user["id"]
+        res = await _sb(lambda: sb.table('subscriptions').select('*').eq('user_id', uid).limit(1).execute())
+        sub = res.data[0] if res and res.data and len(res.data) > 0 else None
+        return {"success": True, "subscription": sub, "is_pro": sub is not None and sub.get("status") == "active"}
+    except Exception as e:
+        logger.error(f"Get subscription error: {e}")
+        return {"success": True, "subscription": None, "is_pro": False}
 
 
 # ==================== Translate Routes ====================

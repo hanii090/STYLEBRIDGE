@@ -23,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { type PurchasesPackage } from 'react-native-purchases';
 import { getOfferings, purchasePackage, restorePurchases } from '../services/revenuecat';
+import { saveSubscription } from '../services/api';
 import { usePurchases } from '../hooks/usePurchases';
 import { Crown, Sparkle, Check, X } from '../icons';
 import { JhalakLogoMark } from '../icons/JhalakLogo';
@@ -79,6 +80,7 @@ function PlanCard({
             <Text style={styles.saveBadgeText}>BEST VALUE</Text>
           </View>
         )}
+        {isAnnual && <View style={{ height: 6 }} />}
         {isSelected && (
           <View style={styles.planCheck}>
             <Check size={14} color={colors.text.inverse} weight="bold" />
@@ -131,6 +133,16 @@ export default function PaywallScreen() {
       if (success) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         await refresh();
+        // Persist subscription to Supabase (fire-and-forget)
+        try {
+          const period = periodLabel(selectedPkg);
+          await saveSubscription({
+            plan_id: period === 'year' ? 'pro_yearly' : 'pro_monthly',
+            status: 'active',
+            platform: 'ios',
+            product_identifier: selectedPkg.identifier,
+          });
+        } catch {}
         router.back();
       }
     } catch (e: any) {
@@ -148,6 +160,14 @@ export default function PaywallScreen() {
       if (restored) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         await refresh();
+        // Persist restored subscription to Supabase
+        try {
+          await saveSubscription({
+            plan_id: 'pro_restored',
+            status: 'active',
+            platform: 'ios',
+          });
+        } catch {}
         Alert.alert('Restored!', 'Your Pro subscription has been restored.', [
           { text: 'Continue', onPress: () => router.back() },
         ]);
@@ -502,11 +522,13 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.card.border,
     backgroundColor: colors.card.bg,
-    padding: 18,
+    paddingHorizontal: 12,
+    paddingBottom: 18,
+    paddingTop: 18,
     alignItems: 'center',
     gap: 4,
     position: 'relative',
-    minHeight: 100,
+    minHeight: 110,
     justifyContent: 'center',
   },
   planCardSelected: {
@@ -527,25 +549,30 @@ const styles = StyleSheet.create({
   saveBadge: {
     position: 'absolute',
     top: -12,
+    alignSelf: 'center',
     backgroundColor: colors.metallic.gold,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
     borderRadius: 12,
     shadowColor: colors.metallic.gold,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 6,
     elevation: 4,
+    zIndex: 10,
   },
   saveBadgeText: {
     fontSize: 9,
     color: '#FFF',
     fontFamily: 'DMSans_700Bold',
     letterSpacing: 1,
+    textAlign: 'center',
   },
   planPrice: {
     ...typography.headlineLarge,
     color: colors.text.secondary,
+    fontSize: 22,
+    textAlign: 'center',
   },
   planPriceSelected: {
     color: colors.accent.primary,
@@ -619,12 +646,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   restoreBtn: {
-    paddingVertical: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    backgroundColor: colors.bg.secondary,
   },
   restoreBtnText: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-    textDecorationLine: 'underline',
+    ...typography.labelMedium,
+    color: colors.text.secondary,
+    textAlign: 'center',
   },
   legalText: {
     ...typography.caption,
