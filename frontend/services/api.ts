@@ -1,4 +1,4 @@
-// services/api.ts — Supabase-only API layer (no Python backend)
+// services/api.ts — Backend API layer with Supabase auth
 import * as WebBrowser from 'expo-web-browser';
 import { Alert, Linking } from 'react-native';
 import { supabase } from './supabase';
@@ -7,8 +7,46 @@ import { fetchWithRetry, getUserFriendlyErrorMessage } from './networkUtils';
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
+// Backend API URL (our FastAPI server)
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://e16958dd-0494-4a36-a74e-22292d0f676c.preview.emergentagent.com';
+
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+// Call our backend API instead of Supabase Edge Functions
+async function callBackendAPI(endpoint: string, body?: object, method: string = 'POST', signal?: AbortSignal) {
+  console.log(`[API] callBackendAPI — ${method} ${endpoint}`);
+  
+  try {
+    const options: RequestInit = {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      signal,
+    };
+    
+    if (body && method !== 'GET') {
+      options.body = JSON.stringify(body);
+    }
+    
+    const resp = await fetch(`${BACKEND_URL}${endpoint}`, options);
+    
+    if (!resp.ok) {
+      const text = await resp.text().catch(() => 'Unknown error');
+      console.error(`[API] Backend ${endpoint} failed (${resp.status}):`, text);
+      throw new Error(`Backend error (${resp.status}): ${text}`);
+    }
+    
+    const json = await resp.json();
+    console.log(`[API] Backend ${endpoint} — success`);
+    return json;
+  } catch (err: any) {
+    console.error(`[API] Backend ${endpoint} error:`, err?.message);
+    throw err;
+  }
+}
+
+// Legacy Edge Function caller (for Supabase-only features like auth)
 async function callEdgeFunction(fnName: string, body: object, signal?: AbortSignal) {
   const action = (body as any)?.action || fnName;
   console.log(`[API] callEdgeFunction — ${fnName}/${action}`);
@@ -301,29 +339,14 @@ export const generateTryOnFromImage = async (data: {
     }
   } catch (backendErr: any) {
     console.warn('[API] Backend try-on error:', backendErr?.message);
+    // Return the error directly, no fallback
+    return {
+      success: false,
+      generated_image_base64: '',
+      match_assessment: 'Failed to generate try-on. Please ensure you upload clear full-body photos.',
+      error: backendErr?.message || 'Try-on generation failed',
+    };
   }
-
-  // Fallback to Supabase Edge Function
-  console.log('[API] Falling back to Supabase Edge Function...');
-  return fetchWithRetry(
-    () => callEdgeFunction('tryon-generate', data, signal),
-    {
-      maxRetries: 2,
-      baseDelay: 2000,
-      shouldRetry: (error: any, attempt: number) => {
-        // Don't retry if user aborted
-        if (signal?.aborted) return false;
-        // Retry on network errors and 5xx
-        if (error?.message?.includes('network') || error?.message?.includes('timeout')) return true;
-        if (error?.status >= 500) return true;
-        // Don't retry on 4xx errors
-        return false;
-      },
-      onRetry: (error, attempt, delay) => {
-        console.log(`[API] Retry attempt ${attempt} in ${Math.round(delay)}ms`, error?.message);
-      },
-    },
-  );
 };
 
 // ── Subscriptions (direct Supabase) ─────────────────────────────────────────
@@ -559,12 +582,14 @@ export const extractWardrobeMetadata = async (image_base64: string) => {
 
 export const getMixMatchSuggestion = async (data: { wardrobe_items: any[] }) => {
   return fetchWithRetry(
-    () => callEdgeFunction('ai-features', { action: 'mix-match', ...data }),
-    { maxRetries: 3, baseDelay: 2000 }
+    async () => callBackendAPI('/api/ai/chat', {
+      messages: [{ role: 'user', content: `Suggest mix and match outfits for these items: ${JSON.stringify(data.wardrobe_items)}` }],
+    }),
+    { maxRetries: 2, baseDelay: 1000 }
   );
 };
 
-// ── AI Features (via Edge Function) ─────────────────────────────────────────
+// ── AI Features (via Backend API) ───────────────────────────────────────────
 
 export const generateOutfit = async (data: {
   occasion: string;
@@ -573,8 +598,11 @@ export const generateOutfit = async (data: {
   wardrobe_summary?: object[];
 }) => {
   return fetchWithRetry(
-    () => callEdgeFunction('ai-features', { action: 'outfit-generate', ...data }),
-    { maxRetries: 3, baseDelay: 2000 }
+    async () => callBackendAPI('/api/ai/outfit-generate', {
+      prompt: `Occasion: ${data.occasion}, Mood: ${data.mood}`,
+      style: data.anchor_item ? JSON.stringify(data.anchor_item) : undefined,
+    }),
+    { maxRetries: 2, baseDelay: 1000 }
   );
 };
 
@@ -584,21 +612,31 @@ export const sendChatMessage = async (data: {
   conversation_history?: object[];
 }) => {
   return fetchWithRetry(
-    () => callEdgeFunction('ai-features', { action: 'chat', ...data }),
-    { maxRetries: 3, baseDelay: 2000 }
+    async () => {
+      const messages = data.conversation_history || [];
+      if (data.text) {
+        messages.push({ role: 'user', content: data.text });
+      }
+      const result = await callBackendAPI('/api/ai/chat', { messages });
+      return { reply: result.message, success: result.success };
+    },
+    { maxRetries: 2, baseDelay: 1000 }
   );
 };
 
 export const analyzeColorProfile = async (image_base64: string) => {
   return fetchWithRetry(
-    () => callEdgeFunction('ai-features', { action: 'color-analysis', image_base64 }),
-    { maxRetries: 3, baseDelay: 2000 }
+    async () => callBackendAPI('/api/ai/chat', {
+      messages: [{ role: 'user', content: 'Analyze my color profile and suggest best colors for me based on my skin tone. What season am I (Spring, Summer, Autumn, Winter)?' }],
+      context: 'Color analysis request with user photo',
+    }),
+    { maxRetries: 2, baseDelay: 1000 }
   );
 };
 
 export const getExploreTranslations = async (category?: string) => {
   return fetchWithRetry(
-    () => callEdgeFunction('ai-features', { action: 'explore-translations', category }),
+    async () => callBackendAPI('/api/ai/explore-translations', undefined, 'GET'),
     { maxRetries: 1, baseDelay: 1000 }
   );
 };

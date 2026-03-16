@@ -340,6 +340,187 @@ DEMO_PRODUCTS = [
         "colors": ["Coral"],
         "fabric": "Lawn",
     },
+    # Additional products for variety
+    {
+        "product_id": "demo_khaadi_003",
+        "name": "Embroidered Chiffon Formal",
+        "brand_id": "khaadi",
+        "brand_name": "Khaadi",
+        "category": "women",
+        "price_pkr": 15990,
+        "price_gbp": 45.99,
+        "images": ["https://pk.khaadi.com/media/catalog/product/placeholder/default/placeholder_1.jpg"],
+        "shop_url": "https://pk.khaadi.com/ready-to-wear/women",
+        "in_stock": True,
+        "occasion_tags": ["Formal", "Wedding", "Party"],
+        "colors": ["Maroon", "Gold"],
+        "fabric": "Chiffon",
+    },
+    {
+        "product_id": "demo_sapphire_002",
+        "name": "Silk Embroidered Kurta",
+        "brand_id": "sapphire",
+        "brand_name": "Sapphire",
+        "category": "women",
+        "price_pkr": 8990,
+        "price_gbp": 25.99,
+        "images": ["https://pk.sapphireonline.pk/cdn/shop/products/01_2.jpg"],
+        "shop_url": "https://pk.sapphireonline.pk/women/ready-to-wear",
+        "in_stock": True,
+        "occasion_tags": ["Formal", "Eid"],
+        "colors": ["Navy", "Silver"],
+        "fabric": "Silk",
+    },
+    {
+        "product_id": "demo_maria_b_002",
+        "name": "Cotton Silk Party Wear",
+        "brand_id": "maria_b",
+        "brand_name": "Maria.B",
+        "category": "women",
+        "price_pkr": 18990,
+        "price_gbp": 54.99,
+        "images": ["https://www.mariab.pk/cdn/shop/products/MPC-23-402-Teal-01.jpg"],
+        "shop_url": "https://www.mariab.pk/collections/ready-to-wear",
+        "in_stock": True,
+        "occasion_tags": ["Party", "Formal", "Eid"],
+        "colors": ["Teal", "Gold"],
+        "fabric": "Cotton Silk",
+    },
+    {
+        "product_id": "demo_gul_ahmed_002",
+        "name": "Printed Lawn 2-Piece",
+        "brand_id": "gul_ahmed",
+        "brand_name": "Gul Ahmed",
+        "category": "women",
+        "price_pkr": 4990,
+        "price_gbp": 14.99,
+        "images": ["https://www.gulahmedshop.com/media/catalog/product/w/g/wgs-32157_1.jpg"],
+        "shop_url": "https://www.gulahmedshop.com/women/ready-to-wear.html",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Summer"],
+        "colors": ["Yellow", "Green"],
+        "fabric": "Lawn",
+    },
+    {
+        "product_id": "demo_alkaram_002",
+        "name": "Digital Print Kurta",
+        "brand_id": "alkaram",
+        "brand_name": "Alkaram Studio",
+        "category": "women",
+        "price_pkr": 3990,
+        "price_gbp": 11.99,
+        "images": ["https://www.alkaramstudio.com/media/catalog/product/s/s/ss-04-24-pink-01.jpg"],
+        "shop_url": "https://www.alkaramstudio.com/women/ready-to-wear",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Office"],
+        "colors": ["Pink"],
+        "fabric": "Cotton",
+    },
+    {
+        "product_id": "demo_sana_safinaz_002",
+        "name": "Organza Formal Collection",
+        "brand_id": "sana_safinaz",
+        "brand_name": "Sana Safinaz",
+        "category": "women",
+        "price_pkr": 22990,
+        "price_gbp": 65.99,
+        "images": ["https://www.sanasafinaz.com/cdn/shop/products/H231-004A-AG-01.jpg"],
+        "shop_url": "https://www.sanasafinaz.com/collections/ready-to-wear",
+        "in_stock": True,
+        "occasion_tags": ["Wedding", "Formal", "Party"],
+        "colors": ["Ivory", "Gold"],
+        "fabric": "Organza",
+    },
+    {
+        "product_id": "demo_limelight_002",
+        "name": "Embroidered Lawn Top",
+        "brand_id": "limelight",
+        "brand_name": "Limelight",
+        "category": "women",
+        "price_pkr": 2990,
+        "price_gbp": 8.99,
+        "images": ["https://www.limelight.pk/cdn/shop/products/P4397-SLB-GRN-01.jpg"],
+        "shop_url": "https://www.limelight.pk/pret",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Summer"],
+        "colors": ["Green"],
+        "fabric": "Lawn",
+    },
+    {
+        "product_id": "demo_outfitters_002",
+        "name": "Cotton Kurta Shalwar",
+        "brand_id": "outfitters",
+        "brand_name": "Outfitters",
+        "category": "men",
+        "price_pkr": 4990,
+        "price_gbp": 14.99,
+        "images": ["https://outfitters.com.pk/cdn/shop/products/F0435107-214-01.jpg"],
+        "shop_url": "https://outfitters.com.pk/collections/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Eid"],
+        "colors": ["Beige"],
+        "fabric": "Cotton",
+    },
+    {
+        "product_id": "demo_edenrobe_002",
+        "name": "Formal Waistcoat Set",
+        "brand_id": "edenrobe",
+        "brand_name": "Edenrobe",
+        "category": "men",
+        "price_pkr": 12990,
+        "price_gbp": 37.99,
+        "images": ["https://www.edenrobe.com/cdn/shop/products/EMTKS23-70236-BLK-01.jpg"],
+        "shop_url": "https://www.edenrobe.com/collections/men",
+        "in_stock": True,
+        "occasion_tags": ["Formal", "Wedding", "Eid"],
+        "colors": ["Black", "Gold"],
+        "fabric": "Blended",
+    },
+    {
+        "product_id": "demo_bonanza_002",
+        "name": "Cambric 3-Piece Suit",
+        "brand_id": "bonanza_satrangi",
+        "brand_name": "Bonanza Satrangi",
+        "category": "women",
+        "price_pkr": 5290,
+        "price_gbp": 15.99,
+        "images": ["https://bonanzasatrangi.com/cdn/shop/products/D2342L-BLU-01.jpg"],
+        "shop_url": "https://bonanzasatrangi.com/collections/women-stitched",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Office"],
+        "colors": ["Blue"],
+        "fabric": "Cambric",
+    },
+    {
+        "product_id": "demo_nishat_002",
+        "name": "Embroidered Lawn 3-Piece",
+        "brand_id": "nishat_linen",
+        "brand_name": "Nishat Linen",
+        "category": "women",
+        "price_pkr": 6990,
+        "price_gbp": 19.99,
+        "images": ["https://nishatlinen.com/cdn/shop/products/42401144-Grn-01.jpg"],
+        "shop_url": "https://nishatlinen.com/collections/women-ready-to-wear",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Summer", "Eid"],
+        "colors": ["Green", "White"],
+        "fabric": "Lawn",
+    },
+    {
+        "product_id": "demo_zellbury_002",
+        "name": "Printed Kurti",
+        "brand_id": "zellbury",
+        "brand_name": "Zellbury",
+        "category": "women",
+        "price_pkr": 1990,
+        "price_gbp": 5.99,
+        "images": ["https://www.zellbury.com/cdn/shop/products/WPS24-06-Ylw-01.jpg"],
+        "shop_url": "https://www.zellbury.com/collections/stitched",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Office"],
+        "colors": ["Yellow"],
+        "fabric": "Cotton",
+    },
 ]
 
 # ── Pydantic Models ───────────────────────────────────────────────────────────
@@ -775,7 +956,7 @@ async def call_together_ai_fallback() -> dict:
 
 @app.post("/api/tryon/generate", response_model=TryOnResponse)
 async def generate_tryon(request: TryOnRequest):
-    """Generate virtual try-on image using FAL.AI (primary) or Together AI (fallback)"""
+    """Generate virtual try-on image using FAL.AI only (no fallback)"""
     
     # Clean base64 data
     user_b64 = request.user_photo_base64
@@ -788,13 +969,8 @@ async def generate_tryon(request: TryOnRequest):
     
     print(f"[TryOn] Processing: user={len(user_b64)//1024}KB, outfit={len(outfit_b64)//1024}KB")
     
-    # Try FAL.AI first (real virtual try-on)
+    # Use FAL.AI only for real virtual try-on
     result = await call_fal_virtual_tryon(user_b64, outfit_b64)
-    
-    # Fallback to Together AI
-    if not result.get("image"):
-        print("[TryOn] FAL failed, trying Together AI fallback...")
-        result = await call_together_ai_fallback()
     
     if result.get("image"):
         return TryOnResponse(
@@ -806,8 +982,153 @@ async def generate_tryon(request: TryOnRequest):
     return TryOnResponse(
         success=False,
         generated_image_base64="",
-        match_assessment="We couldn't generate the try-on image. Please try again with clearer photos.",
+        match_assessment="We couldn't generate the try-on image. Please ensure you upload a clear full-body photo.",
         error=result.get("error", "Generation failed"),
+    )
+
+# ── AI Chat & Features API ────────────────────────────────────────────────────
+
+class ChatRequest(BaseModel):
+    messages: List[dict]
+    context: Optional[str] = None
+
+class ChatResponse(BaseModel):
+    success: bool
+    message: str = ""
+    error: Optional[str] = None
+
+class ExploreTranslationsResponse(BaseModel):
+    translations: List[dict]
+
+class OutfitGenerateRequest(BaseModel):
+    prompt: str
+    style: Optional[str] = None
+
+class OutfitGenerateResponse(BaseModel):
+    success: bool
+    suggestions: List[dict] = []
+    error: Optional[str] = None
+
+async def call_together_chat(messages: List[dict], system_prompt: str = "") -> dict:
+    """Call Together AI for chat completions"""
+    if not TOGETHER_API_KEY:
+        return {"message": None, "error": "TOGETHER_API_KEY not configured"}
+    
+    try:
+        full_messages = []
+        if system_prompt:
+            full_messages.append({"role": "system", "content": system_prompt})
+        full_messages.extend(messages)
+        
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(
+                "https://api.together.ai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {TOGETHER_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+                    "messages": full_messages,
+                    "max_tokens": 1024,
+                    "temperature": 0.7,
+                },
+            )
+            
+            if resp.status_code != 200:
+                print(f"[Together Chat] Error {resp.status_code}: {resp.text[:300]}")
+                return {"message": None, "error": f"Together AI error: {resp.status_code}"}
+            
+            data = resp.json()
+            if data.get("choices") and len(data["choices"]) > 0:
+                message = data["choices"][0].get("message", {}).get("content", "")
+                return {"message": message, "error": None}
+            
+            return {"message": None, "error": "No response from Together AI"}
+            
+    except Exception as e:
+        print(f"[Together Chat] Error: {str(e)}")
+        return {"message": None, "error": str(e)}
+
+@app.post("/api/ai/chat", response_model=ChatResponse)
+async def ai_chat(request: ChatRequest):
+    """AI chat for fashion styling advice"""
+    system_prompt = """You are Zeba, a friendly Pakistani fashion stylist AI. You help users with:
+- Outfit suggestions and styling advice
+- Color combinations and matching
+- Occasion-appropriate outfit recommendations
+- Pakistani fashion trends (shalwar kameez, kurta, lawn suits, etc.)
+- Body type and skin tone advice
+Keep responses concise, friendly, and culturally relevant to Pakistani fashion."""
+    
+    if request.context:
+        system_prompt += f"\n\nContext: {request.context}"
+    
+    result = await call_together_chat(request.messages, system_prompt)
+    
+    if result.get("message"):
+        return ChatResponse(success=True, message=result["message"])
+    
+    return ChatResponse(
+        success=False,
+        message="I'm having trouble responding right now. Please try again.",
+        error=result.get("error"),
+    )
+
+@app.get("/api/ai/explore-translations", response_model=ExploreTranslationsResponse)
+async def get_explore_translations():
+    """Get featured outfit translations/inspirations from products"""
+    # Get random products as featured translations
+    products = list(products_collection.aggregate([
+        {"$match": {"in_stock": True, "images": {"$exists": True, "$ne": []}}},
+        {"$sample": {"size": 10}},
+    ]))
+    
+    translations = []
+    for p in products:
+        translations.append({
+            "id": str(p.get("product_id", "")),
+            "title": p.get("name", "Stylish Outfit"),
+            "direction": "pakistani",
+            "sourceImage": p.get("images", [""])[0] if p.get("images") else "",
+            "vibes": p.get("occasion_tags", ["Elegant"]),
+            "likes": 0,
+        })
+    
+    return ExploreTranslationsResponse(translations=translations)
+
+@app.post("/api/ai/outfit-generate", response_model=OutfitGenerateResponse)
+async def generate_outfit_suggestions(request: OutfitGenerateRequest):
+    """Generate outfit suggestions based on prompt"""
+    system_prompt = """You are a Pakistani fashion expert. Given a prompt, suggest 3-5 outfit ideas.
+Return a JSON array with objects containing: name, description, occasion, colors (array).
+Focus on Pakistani fashion: shalwar kameez, kurtas, lawn suits, chiffon, etc."""
+    
+    result = await call_together_chat(
+        [{"role": "user", "content": f"Suggest outfits for: {request.prompt}"}],
+        system_prompt
+    )
+    
+    if result.get("message"):
+        # Try to parse JSON from response
+        try:
+            import re
+            json_match = re.search(r'\[.*\]', result["message"], re.DOTALL)
+            if json_match:
+                suggestions = json.loads(json_match.group())
+                return OutfitGenerateResponse(success=True, suggestions=suggestions)
+        except:
+            pass
+        
+        # Fallback: return as single suggestion
+        return OutfitGenerateResponse(
+            success=True,
+            suggestions=[{"name": "Outfit Idea", "description": result["message"]}]
+        )
+    
+    return OutfitGenerateResponse(
+        success=False,
+        error=result.get("error", "Failed to generate suggestions"),
     )
 
 if __name__ == "__main__":

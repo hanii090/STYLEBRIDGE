@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 class ZebaFashionAPITester:
-    def __init__(self, base_url: str = "https://demobackend.emergentagent.com"):
+    def __init__(self, base_url: str = "https://e16958dd-0494-4a36-a74e-22292d0f676c.preview.emergentagent.com"):
         self.base_url = base_url
         self.local_url = "http://localhost:8001"  # For local testing
         self.tests_run = 0
@@ -119,19 +119,31 @@ class ZebaFashionAPITester:
                 total = response.get("total", 0)
                 print(f"   📦 Found {len(products)} products (total: {total})")
                 
+                # Check requirement: 25+ products with real prices (PKR)
+                if total >= 25:
+                    print(f"   ✅ Meets requirement: 25+ products ({total} total)")
+                else:
+                    print(f"   ⚠️  Below requirement: Only {total} products, need 25+")
+                
                 if len(products) > 0:
                     # Check first product structure
                     product = products[0]
-                    required_fields = ["id", "name", "brand_id", "brand_name", "category"]
+                    required_fields = ["id", "name", "brand_id", "brand_name", "category", "price_pkr"]
                     missing_fields = [field for field in required_fields if field not in product]
                     
                     if missing_fields:
                         print(f"   ⚠️  Product missing fields: {missing_fields}")
                         return False
                     
-                    print(f"   👗 Sample product: {product['name']} by {product['brand_name']}")
-                    print(f"   💰 Price: PKR {product.get('price_pkr', 'N/A')}")
-                    return True
+                    # Check for real prices in PKR
+                    price_pkr = product.get('price_pkr')
+                    if price_pkr and price_pkr > 0:
+                        print(f"   👗 Sample: {product['name']} by {product['brand_name']}")
+                        print(f"   💰 Real PKR Price: PKR {price_pkr}")
+                        return total >= 25  # Must have 25+ products
+                    else:
+                        print(f"   ⚠️  Product missing real PKR price")
+                        return False
                 else:
                     print(f"   ⚠️  No products found - may need to run scraper first")
                     return False
@@ -243,6 +255,79 @@ class ZebaFashionAPITester:
         
         return False
 
+    def test_ai_chat_endpoint(self, use_local: bool = False) -> bool:
+        """Test /api/ai/chat endpoint for AI responses"""
+        test_data = {
+            "messages": [{"role": "user", "content": "What colors go well with navy blue for Pakistani formal wear?"}]
+        }
+        
+        success, response = self.run_test(
+            "AI Chat",
+            "POST",
+            "/api/ai/chat",
+            200,
+            data=test_data,
+            timeout=45,  # AI responses can take longer
+            use_local=use_local
+        )
+        
+        if success:
+            # Check response structure
+            required_fields = ["success", "message"]
+            missing_fields = [field for field in required_fields if field not in response]
+            
+            if missing_fields:
+                print(f"   ⚠️  Response missing fields: {missing_fields}")
+                return False
+                
+            print(f"   🤖 AI response success: {response['success']}")
+            
+            if response.get("message"):
+                message = response["message"][:100] + "..." if len(response["message"]) > 100 else response["message"]
+                print(f"   💬 AI message: {message}")
+                
+            if response.get("error"):
+                print(f"   ⚠️  AI error: {response['error']}")
+                return False
+                
+            return response["success"] == True
+        
+        return False
+
+    def test_ai_explore_translations_endpoint(self, use_local: bool = False) -> bool:
+        """Test /api/ai/explore-translations endpoint"""
+        success, response = self.run_test(
+            "AI Explore Translations",
+            "GET",
+            "/api/ai/explore-translations",
+            200,
+            use_local=use_local
+        )
+        
+        if success:
+            if "translations" in response:
+                translations = response["translations"]
+                print(f"   🎨 Found {len(translations)} featured translations")
+                
+                if len(translations) > 0:
+                    # Check translation structure
+                    translation = translations[0]
+                    required_fields = ["id", "title", "direction"]
+                    missing_fields = [field for field in required_fields if field not in translation]
+                    
+                    if missing_fields:
+                        print(f"   ⚠️  Translation missing fields: {missing_fields}")
+                        return False
+                    
+                    print(f"   🌟 Sample: {translation['title']} ({translation.get('direction', 'N/A')})")
+                    return True
+                else:
+                    print(f"   ⚠️  No translations found")
+            else:
+                print(f"   ⚠️  Response missing 'translations' field")
+                
+        return False
+
     def test_fal_ai_integration(self) -> bool:
         """Test if FAL.AI credentials are working (basic connectivity)"""
         print(f"\n🔍 Test {self.tests_run + 1}: FAL.AI Integration Check")
@@ -288,6 +373,8 @@ class ZebaFashionAPITester:
             "products_api": False,  
             "brands_api": False,
             "scraper_status": False,
+            "ai_chat_api": False,
+            "ai_explore_translations": False,
             "tryon_endpoint": False,
             "fal_integration": False
         }
@@ -306,6 +393,8 @@ class ZebaFashionAPITester:
             test_results["products_api"] = self.test_products_endpoint(use_local=True)
             test_results["brands_api"] = self.test_brands_endpoint(use_local=True)  
             test_results["scraper_status"] = self.test_scraper_status(use_local=True)
+            test_results["ai_chat_api"] = self.test_ai_chat_endpoint(use_local=True)
+            test_results["ai_explore_translations"] = self.test_ai_explore_translations_endpoint(use_local=True)
             test_results["tryon_endpoint"] = self.test_tryon_endpoint_structure(use_local=True)
             test_results["fal_integration"] = self.test_fal_ai_integration()
             
@@ -314,6 +403,8 @@ class ZebaFashionAPITester:
                 test_results["products_api"],
                 test_results["brands_api"],
                 test_results["scraper_status"],
+                test_results["ai_chat_api"],
+                test_results["ai_explore_translations"],
                 test_results["tryon_endpoint"]
             ])
         else:
@@ -322,6 +413,8 @@ class ZebaFashionAPITester:
             test_results["products_api"] = self.test_products_endpoint()
             test_results["brands_api"] = self.test_brands_endpoint()
             test_results["scraper_status"] = self.test_scraper_status()
+            test_results["ai_chat_api"] = self.test_ai_chat_endpoint()
+            test_results["ai_explore_translations"] = self.test_ai_explore_translations_endpoint()
             test_results["tryon_endpoint"] = self.test_tryon_endpoint_structure()
             test_results["fal_integration"] = self.test_fal_ai_integration()
         
@@ -349,11 +442,13 @@ class ZebaFashionAPITester:
             print(f"❌ Local Backend - Some functionality issues")
             
         print(f"{status_icon(test_results['health_check'])} Health Endpoint - Basic connectivity")
-        print(f"{status_icon(test_results['products_api'])} Products API - Pakistani fashion products")
-        print(f"{status_icon(test_results['brands_api'])} Brands API - Brand listings")  
+        print(f"{status_icon(test_results['products_api'])} Products API - Pakistani fashion products (25+ required)")
+        print(f"{status_icon(test_results['brands_api'])} Brands API - Pakistani brand listings")  
         print(f"{status_icon(test_results['scraper_status'])} Scraper Status - Data availability")
-        print(f"{status_icon(test_results['tryon_endpoint'])} Virtual Try-On - Endpoint structure")
-        print(f"{status_icon(test_results['fal_integration'])} FAL.AI Integration - API connectivity")
+        print(f"{status_icon(test_results['ai_chat_api'])} AI Chat API - Fashion queries and responses")
+        print(f"{status_icon(test_results['ai_explore_translations'])} AI Explore Translations - Product-based translations")
+        print(f"{status_icon(test_results['tryon_endpoint'])} Virtual Try-On - FAL.AI integration (POST endpoint)")
+        print(f"{status_icon(test_results['fal_integration'])} FAL.AI Connectivity - API credentials and access")
         
         # Analysis
         print("\n💡 Analysis:")
