@@ -332,15 +332,28 @@ export const generateTryOnFromImage = async (data: {
     if (resp.ok) {
       const result = await resp.json();
       console.log('[API] Backend try-on response:', result.success ? 'success' : 'failed');
-      if (result.success && result.generated_image_base64) {
+      if (result.success && (result.generated_image_base64 || result.generated_image_url)) {
         return result;
       }
+      // Backend returned ok but generation failed — propagate error
+      return {
+        success: false,
+        generated_image_base64: result.generated_image_base64 || '',
+        generated_image_url: result.generated_image_url,
+        match_assessment: result.match_assessment || 'Try-on generation failed.',
+        error: result.error || 'Generation was not successful',
+      };
     } else {
       console.warn('[API] Backend try-on failed with status:', resp.status);
+      return {
+        success: false,
+        generated_image_base64: '',
+        match_assessment: 'Server error. Please try again later.',
+        error: `Backend returned status ${resp.status}`,
+      };
     }
   } catch (backendErr: any) {
     console.warn('[API] Backend try-on error:', backendErr?.message);
-    // Return the error directly, no fallback
     return {
       success: false,
       generated_image_base64: '',

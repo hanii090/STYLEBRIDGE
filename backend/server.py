@@ -22,16 +22,24 @@ from bs4 import BeautifulSoup
 MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
 DB_NAME = os.environ.get("DB_NAME", "zeba_fashion")
 
-client = MongoClient(MONGO_URL)
-db = client[DB_NAME]
-products_collection = db["products"]
-brands_collection = db["brands"]
-
-# Create indexes
-products_collection.create_index("product_id", unique=True)
-products_collection.create_index("brand_id")
-products_collection.create_index("category")
-products_collection.create_index("scraped_at")
+try:
+    client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=3000)
+    client.server_info()  # Force connection check
+    db = client[DB_NAME]
+    products_collection = db["products"]
+    brands_collection = db["brands"]
+    # Create indexes
+    products_collection.create_index("product_id", unique=True)
+    products_collection.create_index("brand_id")
+    products_collection.create_index("category")
+    products_collection.create_index("scraped_at")
+    print("[MongoDB] Connected successfully")
+except Exception as e:
+    print(f"[MongoDB] Not available ({e}). Running without product DB.")
+    client = None
+    db = None
+    products_collection = None
+    brands_collection = None
 
 # ── Pakistani Fashion Brands Configuration ────────────────────────────────────
 PAKISTANI_BRANDS = {
@@ -686,6 +694,9 @@ async def run_scraper():
 
 def seed_demo_products():
     """Seed demo products if database is empty"""
+    if products_collection is None:
+        print("[Seed] Skipped — MongoDB not available")
+        return
     count = products_collection.count_documents({})
     if count == 0:
         print("Seeding demo products...")
@@ -705,7 +716,8 @@ async def lifespan(app: FastAPI):
     seed_demo_products()
     yield
     # Shutdown
-    client.close()
+    if client:
+        client.close()
 
 app = FastAPI(title="Zeba Fashion API", version="1.0.0", lifespan=lifespan)
 
@@ -755,6 +767,9 @@ async def get_products(
     if max_price:
         query.setdefault("price_pkr", {})["$lte"] = max_price
     
+    if products_collection is None:
+        return ProductListResponse(products=[], total=0, page=page, limit=limit)
+    
     skip = (page - 1) * limit
     
     cursor = products_collection.find(query, {"_id": 0}).sort("scraped_at", -1).skip(skip).limit(limit)
@@ -771,6 +786,8 @@ async def get_products(
 @app.get("/api/brands")
 async def get_brands():
     """Get all brands with product counts"""
+    if products_collection is None:
+        return {"brands": []}
     pipeline = [
         {"$group": {"_id": "$brand_id", "brand_name": {"$first": "$brand_name"}, "count": {"$sum": 1}}},
         {"$sort": {"count": -1}},
@@ -799,6 +816,8 @@ async def trigger_scraper(background_tasks: BackgroundTasks):
 @app.get("/api/scraper/status")
 async def scraper_status():
     """Get scraper status and product counts"""
+    if products_collection is None:
+        return {"total_products": 0, "by_brand": {}, "last_scrape": None}
     total = products_collection.count_documents({})
     by_brand = list(products_collection.aggregate([
         {"$group": {"_id": "$brand_id", "count": {"$sum": 1}}},
@@ -918,7 +937,7 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
             }
             
             resp = await client.post(
-                "https://fal.run/fal-ai/fashn/tryon",
+                "https://fal.run/fal-ai/fashn/tryon/v1.6",
                 headers=headers,
                 json={
                     "model_image": user_url,
@@ -940,8 +959,21 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                 
                 if image_url:
                     print(f"[FAL] ✅ Success! Result URL: {image_url[:60]}...")
-                    # Return the URL directly instead of downloading
-                    return {"image": image_url, "image_url": image_url, "error": None}
+                    # Download image and convert to base64 for frontend
+                    try:
+                        import base64 as b64_module
+                        async with httpx.AsyncClient(timeout=30.0) as dl_client:
+                            img_resp = await dl_client.get(image_url)
+                            if img_resp.status_code == 200:
+                                img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
+                                print(f"[FAL] Downloaded and encoded: {len(img_b64)//1024}KB")
+                                return {"image": img_b64, "image_url": image_url, "error": None}
+                            else:
+                                print(f"[FAL] Download failed: {img_resp.status_code}")
+                                return {"image": image_url, "image_url": image_url, "error": None}
+                    except Exception as dl_err:
+                        print(f"[FAL] Download error: {dl_err}, returning URL")
+                        return {"image": image_url, "image_url": image_url, "error": None}
                 
                 return {"image": None, "error": "No image URL in response"}
             
@@ -1129,6 +1161,8 @@ Keep responses concise, friendly, and culturally relevant to Pakistani fashion."
 async def get_explore_translations():
     """Get featured outfit translations/inspirations from products"""
     # Get random products as featured translations
+    if products_collection is None:
+        return ExploreTranslationsResponse(translations=[])
     products = list(products_collection.aggregate([
         {"$match": {"in_stock": True, "images": {"$exists": True, "$ne": []}}},
         {"$sample": {"size": 10}},
