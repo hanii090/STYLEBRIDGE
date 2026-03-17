@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.zeba.app",
-      "buildNumber": "6",
+      "buildNumber": "7",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Zeba uses your photos for AI virtual try-on and styling.",
         "NSCameraUsageDescription": "Zeba uses your camera to capture outfit photos for virtual try-on.",
@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.zeba.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#F5F0E8"

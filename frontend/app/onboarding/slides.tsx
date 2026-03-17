@@ -22,9 +22,9 @@ import { colors } from '../../theme/colors';
 import { ArrowRight, Camera, Sparkle, TShirt } from '../../icons';
 
 const SLIDE_IMAGES: Record<number, any> = {
-  1: require('../../../public/slide1.png'),
-  2: require('../../../public/slide2.png'),
-  3: require('../../../public/slide3.png'),
+  1: require('../../assets/images/slide1.png'),
+  2: require('../../assets/images/slide2.png'),
+  3: require('../../assets/images/slide3.png'),
 };
 
 const SLIDES = [

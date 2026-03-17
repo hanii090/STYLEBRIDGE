@@ -73,7 +73,6 @@ export default function ChatScreen() {
         id: `a_${Date.now()}`,
         role: 'assistant',
         text: data.reply,
-        products: data.products || [],
         createdAt: new Date().toISOString(),
       };
       addChatMessage(aiMsg);
