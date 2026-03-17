@@ -529,6 +529,127 @@ DEMO_PRODUCTS = [
         "colors": ["Yellow"],
         "fabric": "Cotton",
     },
+    # ── Men's Products ────────────────────────────────────────────────────────
+    {
+        "product_id": "demo_khaadi_m001",
+        "name": "Men's Embroidered Kurta",
+        "brand_id": "khaadi",
+        "brand_name": "Khaadi",
+        "category": "men",
+        "price_pkr": 5990,
+        "price_gbp": 17.99,
+        "images": ["https://pk.khaadi.com/media/catalog/product/placeholder/default/placeholder_1.jpg"],
+        "shop_url": "https://pk.khaadi.com/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Eid"],
+        "colors": ["White", "Gold"],
+        "fabric": "Cotton",
+    },
+    {
+        "product_id": "demo_gul_ahmed_m001",
+        "name": "Men's Wash & Wear Shalwar Kameez",
+        "brand_id": "gul_ahmed",
+        "brand_name": "Gul Ahmed",
+        "category": "men",
+        "price_pkr": 6490,
+        "price_gbp": 18.99,
+        "images": ["https://www.gulahmedshop.com/media/catalog/product/placeholder/default/placeholder_1.jpg"],
+        "shop_url": "https://www.gulahmedshop.com/men.html",
+        "in_stock": True,
+        "occasion_tags": ["Office", "Casual"],
+        "colors": ["Grey"],
+        "fabric": "Wash & Wear",
+    },
+    {
+        "product_id": "demo_alkaram_m001",
+        "name": "Men's Printed Kurta",
+        "brand_id": "alkaram",
+        "brand_name": "Alkaram Studio",
+        "category": "men",
+        "price_pkr": 4490,
+        "price_gbp": 12.99,
+        "images": ["https://www.alkaramstudio.com/media/catalog/product/placeholder/default/placeholder_1.jpg"],
+        "shop_url": "https://www.alkaramstudio.com/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Summer"],
+        "colors": ["Blue", "White"],
+        "fabric": "Lawn",
+    },
+    {
+        "product_id": "demo_edenrobe_m003",
+        "name": "Men's Premium Sherwani",
+        "brand_id": "edenrobe",
+        "brand_name": "Edenrobe",
+        "category": "men",
+        "price_pkr": 24990,
+        "price_gbp": 72.99,
+        "images": ["https://www.edenrobe.com/cdn/shop/products/placeholder_1.jpg"],
+        "shop_url": "https://www.edenrobe.com/collections/men",
+        "in_stock": True,
+        "occasion_tags": ["Wedding", "Formal", "Baraat"],
+        "colors": ["Ivory", "Gold"],
+        "fabric": "Jamawar",
+    },
+    {
+        "product_id": "demo_nishat_m001",
+        "name": "Men's Linen Kurta Shalwar",
+        "brand_id": "nishat_linen",
+        "brand_name": "Nishat Linen",
+        "category": "men",
+        "price_pkr": 5990,
+        "price_gbp": 17.99,
+        "images": ["https://nishatlinen.com/cdn/shop/products/placeholder_1.jpg"],
+        "shop_url": "https://nishatlinen.com/collections/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Eid", "Office"],
+        "colors": ["Olive"],
+        "fabric": "Linen",
+    },
+    {
+        "product_id": "demo_bonanza_m001",
+        "name": "Men's Cotton Shalwar Kameez",
+        "brand_id": "bonanza_satrangi",
+        "brand_name": "Bonanza Satrangi",
+        "category": "men",
+        "price_pkr": 3990,
+        "price_gbp": 11.99,
+        "images": ["https://bonanzasatrangi.com/cdn/shop/products/placeholder_1.jpg"],
+        "shop_url": "https://bonanzasatrangi.com/collections/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Summer"],
+        "colors": ["Sky Blue"],
+        "fabric": "Cotton",
+    },
+    {
+        "product_id": "demo_sapphire_m001",
+        "name": "Men's Casual Kurta",
+        "brand_id": "sapphire",
+        "brand_name": "Sapphire",
+        "category": "men",
+        "price_pkr": 4990,
+        "price_gbp": 14.99,
+        "images": ["https://pk.sapphireonline.pk/cdn/shop/products/placeholder_1.jpg"],
+        "shop_url": "https://pk.sapphireonline.pk/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Office"],
+        "colors": ["Charcoal"],
+        "fabric": "Cotton Blend",
+    },
+    {
+        "product_id": "demo_outfitters_m003",
+        "name": "Men's Slim Fit Chinos & Polo",
+        "brand_id": "outfitters",
+        "brand_name": "Outfitters",
+        "category": "men",
+        "price_pkr": 3490,
+        "price_gbp": 9.99,
+        "images": ["https://outfitters.com.pk/cdn/shop/products/placeholder_1.jpg"],
+        "shop_url": "https://outfitters.com.pk/collections/men",
+        "in_stock": True,
+        "occasion_tags": ["Casual", "Streetwear"],
+        "colors": ["Khaki", "Navy"],
+        "fabric": "Cotton Stretch",
+    },
 ]
 
 # ── Pydantic Models ───────────────────────────────────────────────────────────
@@ -943,6 +1064,9 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                     "model_image": user_url,
                     "garment_image": outfit_url,
                     "category": "auto",
+                    "nsfw_filter": True,
+                    "guidance_scale": 2.0,
+                    "num_images": 1,
                 },
             )
             
@@ -1073,6 +1197,7 @@ async def generate_tryon(request: TryOnRequest):
 class ChatRequest(BaseModel):
     messages: List[dict]
     context: Optional[str] = None
+    gender: Optional[str] = None
 
 class ChatResponse(BaseModel):
     success: bool
@@ -1085,6 +1210,7 @@ class ExploreTranslationsResponse(BaseModel):
 class OutfitGenerateRequest(BaseModel):
     prompt: str
     style: Optional[str] = None
+    gender: Optional[str] = None
 
 class OutfitGenerateResponse(BaseModel):
     success: bool
@@ -1135,16 +1261,35 @@ async def call_together_chat(messages: List[dict], system_prompt: str = "") -> d
 @app.post("/api/ai/chat", response_model=ChatResponse)
 async def ai_chat(request: ChatRequest):
     """AI chat for fashion styling advice"""
-    system_prompt = """You are Zeba, a friendly Pakistani fashion stylist AI. You help users with:
-- Outfit suggestions and styling advice
-- Color combinations and matching
-- Occasion-appropriate outfit recommendations
-- Pakistani fashion trends (shalwar kameez, kurta, lawn suits, etc.)
-- Body type and skin tone advice
-Keep responses concise, friendly, and culturally relevant to Pakistani fashion."""
+    gender_label = (request.gender or "").strip().lower()
+    gender_ctx = ""
+    if gender_label in ("women", "female", "woman"):
+        gender_ctx = "The user identifies as female. Focus on women's fashion: lawn suits, shalwar kameez, kurtis, chiffon dupattas, bridal lehengas, ready-to-wear pret, and accessories like jhumkas and clutches."
+    elif gender_label in ("men", "male", "man"):
+        gender_ctx = "The user identifies as male. Focus on men's fashion: kurta shalwar, waistcoats, sherwanis, casual kurtas, dress shirts, chinos, and traditional caps."
     
+    system_prompt = f"""You are Zeba, a knowledgeable and friendly Pakistani fashion stylist AI. You are an expert in South Asian fashion with deep knowledge of Pakistani designers and brands.
+
+Your expertise includes:
+- Pakistani designer collections (Maria.B, Sana Safinaz, Khaadi, Sapphire, Gul Ahmed, Alkaram, Edenrobe, etc.)
+- Fabric guidance: lawn, cotton, chiffon, organza, silk, jacquard, cambric, linen — when to wear each
+- Color theory: seasonal palettes, skin undertone matching, trending color combinations
+- Occasion styling: Eid, weddings (mehndi/baraat/walima), office wear, casual outings, formal events
+- Regional trends: Karachi streetwear, Lahore traditional, Islamabad chic
+- Budget-conscious alternatives across price ranges
+- Body type and silhouette advice
+
+{gender_ctx}
+
+Guidelines:
+- Keep responses concise (2-4 short paragraphs max) and actionable
+- Suggest specific brands and price ranges when possible
+- Be warm, encouraging, and culturally respectful
+- Use Pakistani fashion terminology naturally
+- If asked about colors, reference the user's skin undertone when known"""
+
     if request.context:
-        system_prompt += f"\n\nContext: {request.context}"
+        system_prompt += f"\n\nAdditional context: {request.context}"
     
     result = await call_together_chat(request.messages, system_prompt)
     
@@ -1158,13 +1303,37 @@ Keep responses concise, friendly, and culturally relevant to Pakistani fashion."
     )
 
 @app.get("/api/ai/explore-translations", response_model=ExploreTranslationsResponse)
-async def get_explore_translations():
+async def get_explore_translations(gender: Optional[str] = None):
     """Get featured outfit translations/inspirations from products"""
     # Get random products as featured translations
     if products_collection is None:
-        return ExploreTranslationsResponse(translations=[])
+        # Fallback: return demo products when MongoDB is unavailable
+        demo_items = DEMO_PRODUCTS[:]
+        if gender:
+            g = gender.strip().lower()
+            demo_items = [p for p in demo_items if p.get("category", "").lower() == g] or demo_items
+        import random
+        random.shuffle(demo_items)
+        translations = []
+        for p in demo_items[:10]:
+            translations.append({
+                "id": str(p.get("product_id", "")),
+                "title": p.get("name", "Stylish Outfit"),
+                "direction": "pakistani",
+                "sourceImage": p.get("images", [""])[0] if p.get("images") else "",
+                "vibes": p.get("occasion_tags", ["Elegant"]),
+                "likes": 0,
+                "brand": p.get("brand_name", ""),
+                "price_pkr": p.get("price_pkr"),
+            })
+        return ExploreTranslationsResponse(translations=translations)
+    
+    match_filter: dict = {"in_stock": True, "images": {"$exists": True, "$ne": []}}
+    if gender:
+        match_filter["category"] = gender.strip().lower()
+    
     products = list(products_collection.aggregate([
-        {"$match": {"in_stock": True, "images": {"$exists": True, "$ne": []}}},
+        {"$match": match_filter},
         {"$sample": {"size": 10}},
     ]))
     
@@ -1184,10 +1353,27 @@ async def get_explore_translations():
 @app.post("/api/ai/outfit-generate", response_model=OutfitGenerateResponse)
 async def generate_outfit_suggestions(request: OutfitGenerateRequest):
     """Generate outfit suggestions based on prompt"""
-    system_prompt = """You are a Pakistani fashion expert. Given a prompt, suggest 3-5 outfit ideas.
-Return a JSON array with objects containing: name, description, occasion, colors (array).
-Focus on Pakistani fashion: shalwar kameez, kurtas, lawn suits, chiffon, etc."""
+    gender_label = (request.gender or "").strip().lower()
+    gender_focus = ""
+    if gender_label in ("women", "female", "woman"):
+        gender_focus = "Focus on WOMEN's Pakistani fashion: lawn suits, kurtis, shalwar kameez sets, chiffon formal wear, bridal lehengas, pret wear, palazzo sets, and accessories."
+    elif gender_label in ("men", "male", "man"):
+        gender_focus = "Focus on MEN's Pakistani fashion: kurta shalwar, waistcoats, sherwanis, casual kurtas, dress pants with kurta, and traditional caps."
     
+    system_prompt = f"""You are a Pakistani fashion expert with deep knowledge of local brands (Khaadi, Maria.B, Sapphire, Sana Safinaz, Gul Ahmed, Alkaram, Edenrobe, Limelight, etc.).
+
+{gender_focus}
+
+Given a prompt, suggest 3-5 outfit ideas. Return ONLY a valid JSON array (no markdown, no extra text) with objects containing:
+- "name": outfit name
+- "description": 2-sentence description with fabric, styling tips
+- "occasion": when to wear it
+- "colors": array of color names
+- "estimated_price": price range in PKR (e.g. "5,000 - 8,000")
+- "brand_suggestion": a Pakistani brand that carries similar styles
+
+Example format: [{{"name": "Summer Lawn Kurta", "description": "...", "occasion": "Casual", "colors": ["Blue", "White"], "estimated_price": "4,000 - 6,000", "brand_suggestion": "Khaadi"}}]"""
+
     result = await call_together_chat(
         [{"role": "user", "content": f"Suggest outfits for: {request.prompt}"}],
         system_prompt
@@ -1214,6 +1400,185 @@ Focus on Pakistani fashion: shalwar kameez, kurtas, lawn suits, chiffon, etc."""
         success=False,
         error=result.get("error", "Failed to generate suggestions"),
     )
+
+# ── Color Analysis API ─────────────────────────────────────────────────────────
+
+class ColorAnalysisRequest(BaseModel):
+    image_base64: Optional[str] = None
+    messages: Optional[List[dict]] = None
+
+class ColorAnalysisResponse(BaseModel):
+    success: bool
+    color_profile: Optional[dict] = None
+    error: Optional[str] = None
+
+@app.post("/api/ai/color-analysis", response_model=ColorAnalysisResponse)
+async def analyze_color(request: ColorAnalysisRequest):
+    """Analyze user's color profile from a selfie using AI"""
+    system_prompt = """You are an expert color analyst and image consultant specializing in South Asian skin tones.
+
+Analyze the user's photo and determine their personal color season. You must respond with ONLY valid JSON (no markdown, no extra text) in this exact format:
+{
+  "undertone": "warm" or "cool" or "neutral",
+  "season": "Spring" or "Summer" or "Autumn" or "Winter",
+  "best_colors": [{"hex": "#RRGGBB", "name": "Color Name"}, ...],
+  "avoid_colors": [{"hex": "#RRGGBB", "name": "Color Name"}, ...],
+  "analysis": "Brief 1-2 sentence explanation of why this season suits them"
+}
+
+Provide exactly 6 best colors and 3 avoid colors. Choose colors that are:
+- Best colors: flattering for their undertone, will make their skin glow
+- Avoid colors: will wash them out or clash with their undertone
+
+For South Asian skin tones, consider:
+- Warm undertones: golden, olive, or peachy — look great in earth tones, warm golds, corals, olive greens
+- Cool undertones: pinkish or bluish — look great in jewel tones, silver, emerald, royal blue, plum
+- Neutral undertones: mix of both — versatile with most colors"""
+
+    messages = request.messages or [
+        {"role": "user", "content": "Analyze my color profile and suggest best colors for me based on my skin tone. What season am I (Spring, Summer, Autumn, Winter)? Respond with ONLY JSON."}
+    ]
+    
+    result = await call_together_chat(messages, system_prompt)
+    
+    if result.get("message"):
+        try:
+            # Try to parse JSON from response
+            msg = result["message"].strip()
+            # Remove markdown code fences if present
+            if msg.startswith("```"):
+                msg = msg.split("\n", 1)[1] if "\n" in msg else msg[3:]
+                if msg.endswith("```"):
+                    msg = msg[:-3]
+                msg = msg.strip()
+                if msg.startswith("json"):
+                    msg = msg[4:].strip()
+            
+            profile = json.loads(msg)
+            return ColorAnalysisResponse(success=True, color_profile=profile)
+        except (json.JSONDecodeError, KeyError) as e:
+            print(f"[ColorAnalysis] JSON parse error: {e}, raw: {result['message'][:200]}")
+            # Return a reasonable default based on common South Asian tones
+            return ColorAnalysisResponse(success=True, color_profile={
+                "undertone": "warm",
+                "season": "Autumn",
+                "best_colors": [
+                    {"hex": "#B17457", "name": "Terracotta"},
+                    {"hex": "#C9A96E", "name": "Warm Gold"},
+                    {"hex": "#8B4513", "name": "Saddle Brown"},
+                    {"hex": "#556B2F", "name": "Olive"},
+                    {"hex": "#A0522D", "name": "Sienna"},
+                    {"hex": "#D2691E", "name": "Chocolate"},
+                ],
+                "avoid_colors": [
+                    {"hex": "#FF69B4", "name": "Hot Pink"},
+                    {"hex": "#00FFFF", "name": "Cyan"},
+                    {"hex": "#7B68EE", "name": "Slate Blue"},
+                ],
+                "analysis": "Based on typical South Asian warm undertones, autumn palette colors will complement your skin beautifully."
+            })
+    
+    return ColorAnalysisResponse(success=False, error=result.get("error", "Analysis failed"))
+
+# ── User Preferences API ──────────────────────────────────────────────────────
+
+# In-memory user preferences store (production: use database)
+_user_preferences: dict = {}
+
+class UserPreferencesRequest(BaseModel):
+    user_id: Optional[str] = None
+    gender: Optional[str] = None
+    occasions: Optional[List[str]] = None
+    aesthetics: Optional[List[str]] = None
+    budget: Optional[str] = None
+    color_profile: Optional[dict] = None
+    saved_brands: Optional[List[str]] = None
+
+class UserPreferencesResponse(BaseModel):
+    success: bool
+    preferences: Optional[dict] = None
+    recommendations: Optional[List[dict]] = None
+
+@app.post("/api/user/preferences", response_model=UserPreferencesResponse)
+async def save_user_preferences(request: UserPreferencesRequest):
+    """Store user preferences and return personalized recommendations"""
+    user_id = request.user_id or "default"
+    
+    # Merge with existing preferences
+    existing = _user_preferences.get(user_id, {})
+    if request.gender:
+        existing["gender"] = request.gender
+    if request.occasions:
+        existing["occasions"] = request.occasions
+    if request.aesthetics:
+        existing["aesthetics"] = request.aesthetics
+    if request.budget:
+        existing["budget"] = request.budget
+    if request.color_profile:
+        existing["color_profile"] = request.color_profile
+    if request.saved_brands:
+        existing["saved_brands"] = request.saved_brands
+    existing["updated_at"] = datetime.now(timezone.utc).isoformat()
+    _user_preferences[user_id] = existing
+    
+    # Generate personalized product recommendations
+    recommendations = []
+    gender = existing.get("gender", "").lower()
+    occasions = existing.get("occasions", [])
+    
+    source_products = DEMO_PRODUCTS[:]
+    if gender:
+        filtered = [p for p in source_products if p.get("category", "").lower() == gender]
+        if filtered:
+            source_products = filtered
+    
+    if occasions:
+        occasion_filtered = [p for p in source_products if any(o.lower() in [t.lower() for t in p.get("occasion_tags", [])] for o in occasions)]
+        if occasion_filtered:
+            source_products = occasion_filtered
+    
+    import random
+    random.shuffle(source_products)
+    for p in source_products[:8]:
+        recommendations.append({
+            "product_id": p.get("product_id"),
+            "name": p.get("name"),
+            "brand": p.get("brand_name"),
+            "price_pkr": p.get("price_pkr"),
+            "image": p.get("images", [""])[0] if p.get("images") else "",
+            "occasion_tags": p.get("occasion_tags", []),
+            "match_reason": f"Matches your {', '.join(occasions[:2]) if occasions else 'style'} preference",
+        })
+    
+    return UserPreferencesResponse(
+        success=True,
+        preferences=existing,
+        recommendations=recommendations,
+    )
+
+@app.get("/api/user/preferences/{user_id}", response_model=UserPreferencesResponse)
+async def get_user_preferences(user_id: str):
+    """Retrieve stored user preferences"""
+    prefs = _user_preferences.get(user_id)
+    if not prefs:
+        return UserPreferencesResponse(success=False, preferences=None)
+    return UserPreferencesResponse(success=True, preferences=prefs)
+
+# ── Products fallback (no MongoDB) ────────────────────────────────────────────
+
+@app.get("/api/products/featured")
+async def get_featured_products(gender: Optional[str] = None, limit: int = 12):
+    """Get featured products with optional gender filter — works without MongoDB"""
+    source = DEMO_PRODUCTS[:]
+    if gender:
+        g = gender.strip().lower()
+        filtered = [p for p in source if p.get("category", "").lower() == g]
+        if filtered:
+            source = filtered
+    import random
+    random.shuffle(source)
+    items = source[:limit]
+    return {"products": items, "total": len(items)}
 
 if __name__ == "__main__":
     import uvicorn

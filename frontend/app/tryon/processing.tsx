@@ -88,20 +88,21 @@ export default function ProcessingScreen() {
   }));
 
   useEffect(() => {
-    progressWidth.value = withTiming(90, { duration: 70000, easing: Easing.bezierFn(0.1, 0.4, 0.2, 1) });
+    progressWidth.value = withTiming(90, { duration: 60000, easing: Easing.bezierFn(0.1, 0.4, 0.2, 1) });
 
     const stepInterval = setInterval(() => {
       stepIndex.current = (stepIndex.current + 1) % STEPS.length;
       setCurrentStep(STEPS[stepIndex.current]);
-    }, 4000);
+    }, 3500);
 
+    let pctVal = 0;
     const pctInterval = setInterval(() => {
-      setPercentText((prev) => {
-        const n = parseInt(prev) || 0;
-        if (n >= 90) return '90%';
-        return `${Math.min(n + 1, 90)}%`;
-      });
-    }, 780);
+      if (pctVal >= 90) { setPercentText('90%'); return; }
+      // Ease out — fast at start, slow near 90
+      const increment = Math.max(1, Math.floor((90 - pctVal) / 30));
+      pctVal = Math.min(pctVal + increment, 90);
+      setPercentText(`${pctVal}%`);
+    }, 700);
 
     return () => { clearInterval(stepInterval); clearInterval(pctInterval); };
   }, []);

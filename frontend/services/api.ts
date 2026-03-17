@@ -610,11 +610,13 @@ export const generateOutfit = async (data: {
   mood: string;
   anchor_item?: object;
   wardrobe_summary?: object[];
+  gender?: string;
 }) => {
   return fetchWithRetry(
     async () => callBackendAPI('/api/ai/outfit-generate', {
       prompt: `Occasion: ${data.occasion}, Mood: ${data.mood}`,
       style: data.anchor_item ? JSON.stringify(data.anchor_item) : undefined,
+      gender: data.gender,
     }),
     { maxRetries: 2, baseDelay: 1000 }
   );
@@ -624,6 +626,7 @@ export const sendChatMessage = async (data: {
   text?: string;
   image_base64?: string;
   conversation_history?: object[];
+  gender?: string;
 }) => {
   return fetchWithRetry(
     async () => {
@@ -631,7 +634,7 @@ export const sendChatMessage = async (data: {
       if (data.text) {
         messages.push({ role: 'user', content: data.text });
       }
-      const result = await callBackendAPI('/api/ai/chat', { messages });
+      const result = await callBackendAPI('/api/ai/chat', { messages, gender: data.gender });
       return { reply: result.message, success: result.success };
     },
     { maxRetries: 2, baseDelay: 1000 }
@@ -640,17 +643,44 @@ export const sendChatMessage = async (data: {
 
 export const analyzeColorProfile = async (image_base64: string) => {
   return fetchWithRetry(
-    async () => callBackendAPI('/api/ai/chat', {
-      messages: [{ role: 'user', content: 'Analyze my color profile and suggest best colors for me based on my skin tone. What season am I (Spring, Summer, Autumn, Winter)?' }],
-      context: 'Color analysis request with user photo',
+    async () => callBackendAPI('/api/ai/color-analysis', {
+      image_base64,
+      messages: [{ role: 'user', content: 'Analyze my color profile and suggest best colors for me based on my skin tone. What season am I (Spring, Summer, Autumn, Winter)? Respond with ONLY JSON.' }],
     }),
     { maxRetries: 2, baseDelay: 1000 }
   );
 };
 
-export const getExploreTranslations = async (category?: string) => {
+export const getExploreTranslations = async (category?: string, gender?: string) => {
+  const params = new URLSearchParams();
+  if (gender) params.append('gender', gender);
+  const qs = params.toString();
   return fetchWithRetry(
-    async () => callBackendAPI('/api/ai/explore-translations', undefined, 'GET'),
+    async () => callBackendAPI(`/api/ai/explore-translations${qs ? `?${qs}` : ''}`, undefined, 'GET'),
+    { maxRetries: 1, baseDelay: 1000 }
+  );
+};
+
+export const saveUserPreferences = async (prefs: {
+  user_id?: string;
+  gender?: string;
+  occasions?: string[];
+  aesthetics?: string[];
+  budget?: string;
+  color_profile?: object;
+}) => {
+  return fetchWithRetry(
+    async () => callBackendAPI('/api/user/preferences', prefs),
+    { maxRetries: 2, baseDelay: 1000 }
+  );
+};
+
+export const getFeaturedProducts = async (gender?: string, limit: number = 12) => {
+  const params = new URLSearchParams();
+  if (gender) params.append('gender', gender);
+  params.append('limit', limit.toString());
+  return fetchWithRetry(
+    async () => callBackendAPI(`/api/products/featured?${params.toString()}`, undefined, 'GET'),
     { maxRetries: 1, baseDelay: 1000 }
   );
 };

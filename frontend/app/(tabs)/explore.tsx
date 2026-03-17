@@ -91,7 +91,7 @@ export default function ExploreScreen() {
       const gender = storeGender || (quiz?.gender && quiz.gender !== 'All' ? quiz.gender : undefined);
 
       const [translationsRes, productsRes] = await Promise.allSettled([
-        getExploreTranslations(),
+        getExploreTranslations(undefined, gender),
         searchProducts({ limit: 30, gender }),
       ]);
 

@@ -19,7 +19,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { typography, fonts } from '../../theme/typography';
 import { colors } from '../../theme/colors';
-import { ArrowRight, Camera, Sparkle, TShirt, Heart, Crown } from '../../icons';
+import { ArrowRight, Camera, Sparkle, TShirt } from '../../icons';
+
+const SLIDE_IMAGES: Record<number, any> = {
+  1: require('../../../public/slide1.png'),
+  2: require('../../../public/slide2.png'),
+  3: require('../../../public/slide3.png'),
+};
 
 const SLIDES = [
   {
@@ -29,7 +35,7 @@ const SLIDES = [
     title: 'Screenshot\nAny Look',
     subtitle: 'See an outfit on TikTok, Instagram, or Pinterest? Screenshot it and bring it to Zeba.',
     accent: colors.accent.primary,
-    gradient: ['#B78762', '#96704D'],
+    gradient: ['#B78762', '#96704D'] as const,
   },
   {
     id: 2,
@@ -38,34 +44,16 @@ const SLIDES = [
     title: 'Try It On\nYourself',
     subtitle: 'Upload your photo — our AI perfectly fits the outfit onto your body while preserving your features.',
     accent: '#5B9E8A',
-    gradient: ['#5B9E8A', '#3D7A66'],
+    gradient: ['#5B9E8A', '#3D7A66'] as const,
   },
   {
     id: 3,
     icon: TShirt,
-    tag: 'PAKISTANI BRANDS',
-    title: 'Shop Local\nFashion',
+    tag: 'SHOP LOCAL',
+    title: 'Shop Pakistani\nFashion',
     subtitle: 'Browse Khaadi, Maria.B, Sana Safinaz, Sapphire and more — find similar styles to buy.',
     accent: colors.metallic.gold,
-    gradient: ['#D4AF37', '#B8962E'],
-  },
-  {
-    id: 4,
-    icon: Heart,
-    tag: 'SAVE',
-    title: 'Build Your\nLook Book',
-    subtitle: 'Save your favorite try-on results, share with friends, and revisit your perfect looks anytime.',
-    accent: colors.metallic.rose,
-    gradient: ['#C9A090', '#A88070'],
-  },
-  {
-    id: 5,
-    icon: Crown,
-    tag: 'GO PRO',
-    title: 'Unlimited\nTry-Ons',
-    subtitle: 'Get 1 free try-on per day. Go Pro for unlimited AI try-ons with priority processing.',
-    accent: colors.metallic.gold,
-    gradient: ['#D4AF37', '#B8962E'],
+    gradient: ['#D4AF37', '#B8962E'] as const,
   },
 ];
 
@@ -83,40 +71,60 @@ function AnimatedDot({ index, scrollX, W }: { index: number; scrollX: any; W: nu
 
 function SlideContent({ slide, isActive }: { slide: typeof SLIDES[0]; isActive: boolean }) {
   const Icon = slide.icon;
+  const slideImage = SLIDE_IMAGES[slide.id];
   
   return (
     <View style={styles.slideContent}>
-      {/* Icon */}
-      <Animated.View 
-        entering={isActive ? FadeInDown.delay(100).duration(400) : undefined}
-        style={[styles.iconWrapper, { backgroundColor: slide.accent + '15' }]}
-      >
-        <Icon size={32} color={slide.accent} weight="fill" />
-      </Animated.View>
-      
-      {/* Tag */}
-      <Animated.View 
-        entering={isActive ? FadeInDown.delay(200).duration(400) : undefined}
-        style={[styles.tagPill, { borderColor: slide.accent + '40', backgroundColor: slide.accent + '10' }]}
-      >
-        <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
-      </Animated.View>
-      
-      {/* Title */}
-      <Animated.Text 
-        entering={isActive ? FadeInDown.delay(300).duration(400) : undefined}
-        style={styles.title}
-      >
-        {slide.title}
-      </Animated.Text>
-      
-      {/* Subtitle */}
-      <Animated.Text 
-        entering={isActive ? FadeInDown.delay(400).duration(400) : undefined}
-        style={styles.subtitle}
-      >
-        {slide.subtitle}
-      </Animated.Text>
+      {/* Background image */}
+      {slideImage && (
+        <Animated.View
+          entering={isActive ? FadeIn.delay(50).duration(500) : undefined}
+          style={styles.slideImageWrap}
+        >
+          <Image
+            source={slideImage}
+            style={styles.slideImage}
+            resizeMode="cover"
+          />
+          <LinearGradient
+            colors={['transparent', 'rgba(13,11,9,0.85)', '#0D0B09'] as const}
+            style={styles.slideImageGradient}
+            locations={[0, 0.6, 1]}
+          />
+        </Animated.View>
+      )}
+
+      {/* Text content pushed to bottom */}
+      <View style={styles.slideTextArea}>
+        {/* Icon + Tag row */}
+        <Animated.View 
+          entering={isActive ? FadeInDown.delay(200).duration(400) : undefined}
+          style={styles.slideTagRow}
+        >
+          <View style={[styles.iconWrapper, { backgroundColor: slide.accent + '15' }]}>
+            <Icon size={24} color={slide.accent} weight="fill" />
+          </View>
+          <View style={[styles.tagPill, { borderColor: slide.accent + '40', backgroundColor: slide.accent + '10' }]}>
+            <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
+          </View>
+        </Animated.View>
+        
+        {/* Title */}
+        <Animated.Text 
+          entering={isActive ? FadeInDown.delay(300).duration(400) : undefined}
+          style={styles.title}
+        >
+          {slide.title}
+        </Animated.Text>
+        
+        {/* Subtitle */}
+        <Animated.Text 
+          entering={isActive ? FadeInDown.delay(400).duration(400) : undefined}
+          style={styles.subtitle}
+        >
+          {slide.subtitle}
+        </Animated.Text>
+      </View>
     </View>
   );
 }
@@ -264,24 +272,50 @@ const styles = StyleSheet.create({
   },
   slideContent: {
     flex: 1,
-    alignItems: 'center',
+    justifyContent: 'flex-end',
     paddingHorizontal: 32,
-    paddingTop: 40,
+    paddingBottom: 20,
+  },
+  slideImageWrap: {
+    position: 'absolute',
+    top: -80,
+    left: 0,
+    right: 0,
+    height: '70%',
+  },
+  slideImage: {
+    width: '100%',
+    height: '100%',
+  },
+  slideImageGradient: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: '60%',
+  },
+  slideTextArea: {
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  slideTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 4,
   },
   iconWrapper: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
   },
   tagPill: {
     borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderWidth: 1,
-    marginBottom: 24,
   },
   tagText: {
     fontFamily: fonts.sans.bold,

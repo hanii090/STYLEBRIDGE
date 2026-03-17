@@ -273,7 +273,8 @@ export default function HomeScreen() {
         <UploadZone
           label="Outfit Screenshot"
           IconComponent={CameraIcon}
-          hint="TikTok, Instagram, Pinterest"
+          hint="Clear, full outfit visible"
+          tip="Best: single outfit on plain background"
           imageB64={screenshotB64}
           onGallery={() => pickScreenshot(false)}
           onCamera={() => pickScreenshot(true)}
@@ -283,6 +284,7 @@ export default function HomeScreen() {
           label="Your Photo"
           IconComponent={SelfieIcon}
           hint="Full body, front-facing"
+          tip="Best: good lighting, simple background"
           imageB64={userPhotoB64}
           onGallery={() => pickYourPhoto(false)}
           onCamera={() => pickYourPhoto(true)}
@@ -344,6 +346,7 @@ const UploadZone = React.memo(function UploadZone({
   label,
   IconComponent,
   hint,
+  tip,
   imageB64,
   onGallery,
   onCamera,
@@ -352,6 +355,7 @@ const UploadZone = React.memo(function UploadZone({
   label: string;
   IconComponent: React.ComponentType<IconProps>;
   hint: string;
+  tip?: string;
   imageB64: string | null;
   onGallery: () => void;
   onCamera: () => void;
@@ -391,6 +395,7 @@ const UploadZone = React.memo(function UploadZone({
             </View>
             <Text style={styles.zonePlaceholderTitle}>{label}</Text>
             <Text style={styles.zonePlaceholderHint}>{hint}</Text>
+            {tip && <Text style={styles.zoneTip}>{tip}</Text>}
             <View style={styles.zoneUploadBadge}>
               <Plus size={12} color={colors.accent.primary} weight="bold" />
               <Text style={styles.zoneUploadText}>Upload</Text>
@@ -645,6 +650,15 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     textAlign: 'center',
     lineHeight: 15,
+  },
+  zoneTip: {
+    fontSize: 9,
+    fontFamily: 'DMSans_400Regular',
+    color: colors.accent.primary,
+    textAlign: 'center',
+    lineHeight: 12,
+    opacity: 0.7,
+    marginTop: 2,
   },
   zoneUploadBadge: {
     flexDirection: 'row',

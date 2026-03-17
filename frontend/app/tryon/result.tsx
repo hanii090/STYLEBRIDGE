@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import Animated, { FadeInUp, FadeInDown, Easing, useSharedValue, useAnimatedStyle, withSpring, withSequence } from 'react-native-reanimated';
+import Animated, { FadeInUp, FadeInDown, Easing, useSharedValue, useAnimatedStyle, withSpring, withSequence, withTiming, withDelay, interpolateColor, interpolate } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -27,8 +27,8 @@ import { useToast } from '../../components/ToastProvider';
 import { track } from '../../services/analytics';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-const IMAGE_W = Math.min(SCREEN_W - 60, 300);
-const IMAGE_H = IMAGE_W * 1.35;
+const IMAGE_W = Math.min(SCREEN_W - 40, 360);
+const IMAGE_H = IMAGE_W * 1.4;
 
 const PAKISTANI_BRANDS = [
   { name: 'Khaadi', url: 'https://khaadi.co.uk', color: '#8B4513' },
@@ -56,7 +56,20 @@ export default function TryOnResultScreen() {
 
   // Save button animation
   const saveScale = useSharedValue(1);
-  const saveStyle = useAnimatedStyle(() => ({ transform: [{ scale: saveScale.value }] }));
+  const saveProgress = useSharedValue(0);
+  const saveStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: saveScale.value }],
+    backgroundColor: interpolateColor(
+      saveProgress.value,
+      [0, 1],
+      [colors.card.bg, colors.accent.primary],
+    ),
+    borderColor: interpolateColor(
+      saveProgress.value,
+      [0, 1],
+      [colors.accent.primary + '40', colors.accent.primary],
+    ),
+  }));
 
   useEffect(() => {
     searchProducts({ limit: 6 })
@@ -75,7 +88,12 @@ export default function TryOnResultScreen() {
   const handleSave = async () => {
     if (!hasResult || saved) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    saveScale.value = withSequence(withSpring(1.15, { damping: 8 }), withSpring(1, { damping: 10 }));
+    saveScale.value = withSequence(
+      withTiming(0.9, { duration: 80 }),
+      withSpring(1.12, { damping: 6, stiffness: 200, mass: 0.4 }),
+      withSpring(1, { damping: 12, stiffness: 180, mass: 0.5 }),
+    );
+    saveProgress.value = withTiming(1, { duration: 300 });
     const id = Date.now().toString();
     const meta = await saveLookToDisk(id, tryOnResult!);
     const look: SavedLook = {
