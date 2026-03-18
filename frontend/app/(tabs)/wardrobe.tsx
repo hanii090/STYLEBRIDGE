@@ -4,12 +4,12 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   Pressable,
   Image,
   Dimensions,
   RefreshControl,
 } from 'react-native';
+import { MasonryFlashList } from '@shopify/flash-list';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -208,11 +208,10 @@ export default function SavedLooksScreen() {
           </Pressable>
         </Animated.View>
       ) : (
-        <FlatList
+        <MasonryFlashList
           data={sortedLooks}
           keyExtractor={(item) => item.id}
           numColumns={2}
-          columnWrapperStyle={styles.row}
           contentContainerStyle={[
             styles.grid,
             { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 32 },
@@ -226,10 +225,7 @@ export default function SavedLooksScreen() {
               colors={[colors.accent.primary]}
             />
           }
-          initialNumToRender={6}
-          maxToRenderPerBatch={4}
-          windowSize={5}
-          removeClippedSubviews
+          estimatedItemSize={250}
           renderItem={renderLookItem}
         />
       )}
