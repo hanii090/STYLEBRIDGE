@@ -4,12 +4,12 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   Pressable,
   Image,
   Dimensions,
   RefreshControl,
 } from 'react-native';
+import { MasonryFlashList } from '@shopify/flash-list';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -106,7 +106,14 @@ export default function SavedLooksScreen() {
   const renderLookItem = useCallback(({ item: look, index }: { item: SavedLook; index: number }) => (
     <Animated.View
       entering={FadeInDown.delay(60 + index * 40).duration(300)}
-      style={styles.card}
+      style={[
+        styles.card,
+        {
+          marginLeft: index % 2 === 0 ? 0 : 5,
+          marginRight: index % 2 === 0 ? 5 : 0,
+          marginBottom: 10,
+        }
+      ]}
     >
       <Pressable
         style={({ pressed }) => [styles.cardInner, pressed && { opacity: 0.85 }]}
@@ -185,7 +192,7 @@ export default function SavedLooksScreen() {
           </View>
           <Text style={styles.emptyTitle}>No saved looks yet</Text>
           <Text style={styles.emptySubtitle}>
-            Try on an outfit and tap "Save" to build your personal lookbook.
+            Try on an outfit and tap &quot;Save&quot; to build your personal lookbook.
           </Text>
           <Pressable
             style={styles.emptyBtn}
@@ -208,11 +215,10 @@ export default function SavedLooksScreen() {
           </Pressable>
         </Animated.View>
       ) : (
-        <FlatList
+        <MasonryFlashList
           data={sortedLooks}
           keyExtractor={(item) => item.id}
           numColumns={2}
-          columnWrapperStyle={styles.row}
           contentContainerStyle={[
             styles.grid,
             { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 32 },
@@ -226,10 +232,7 @@ export default function SavedLooksScreen() {
               colors={[colors.accent.primary]}
             />
           }
-          initialNumToRender={6}
-          maxToRenderPerBatch={4}
-          windowSize={5}
-          removeClippedSubviews
+          estimatedItemSize={250}
           renderItem={renderLookItem}
         />
       )}
