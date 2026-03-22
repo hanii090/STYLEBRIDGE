@@ -931,10 +931,11 @@ async def get_products(
     query = {"in_stock": True}
     
     if q:
+        safe_q = re.escape(q)
         query["$or"] = [
-            {"name": {"$regex": q, "$options": "i"}},
-            {"brand_name": {"$regex": q, "$options": "i"}},
-            {"occasion_tags": {"$regex": q, "$options": "i"}},
+            {"name": {"$regex": safe_q, "$options": "i"}},
+            {"brand_name": {"$regex": safe_q, "$options": "i"}},
+            {"occasion_tags": {"$regex": safe_q, "$options": "i"}},
         ]
     
     if brand_id:
