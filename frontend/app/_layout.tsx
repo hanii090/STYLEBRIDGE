@@ -1,10 +1,10 @@
 // app/_layout.tsx - Zeba root layout with auth guard + custom fonts
-import React, { useEffect, useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useState, useRef } from 'react';
 import * as Linking from 'expo-linking';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, Text } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import {
@@ -34,24 +34,38 @@ import { ToastProvider } from '../components/ToastProvider';
 import { handleDeepLink } from '../services/deepLinking';
 import { startSession } from '../services/analytics';
 
+// Keep splash screen visible while we initialize
 SplashScreen.preventAutoHideAsync();
+
+// Timeout promise helper
+const withTimeout = <T,>(promise: Promise<T>, ms: number, fallback: T): Promise<T> => {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))
+  ]);
+};
 
 function AuthGuard() {
   const { setCurrentUser, addSavedLook, savedLooks } = useStore();
+  const initialized = useRef(false);
 
   useEffect(() => {
-    // Init RevenueCat (anonymous until user logs in)
-    initRevenueCat();
-    startSession();
+    if (initialized.current) return;
+    initialized.current = true;
+    
+    // Init RevenueCat (anonymous until user logs in) - non-blocking
+    try { initRevenueCat(); } catch {}
+    try { startSession(); } catch {}
 
+    // Check auth - non-blocking with timeout
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
       try {
-        const res = await getMe();
-        if (res.user) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const res = await withTimeout(getMe(), 5000, null);
+        if (res?.user) {
           setCurrentUser(res.user);
-          identifyUser(res.user.id);
+          identifyUser(res.user.id).catch(() => {});
         }
       } catch {
         // Session expired / invalid — leave as guest
@@ -59,11 +73,11 @@ function AuthGuard() {
     };
     checkAuth();
 
-    // Rehydrate saved looks from disk into Zustand store
+    // Rehydrate saved looks - non-blocking with timeout
     const rehydrateLooks = async () => {
-      if (savedLooks.length > 0) return; // already populated
+      if (savedLooks.length > 0) return;
       try {
-        const index = await getSavedLooksIndex();
+        const index = await withTimeout(getSavedLooksIndex(), 3000, []);
         for (const meta of index) {
           if (lookExistsOnDisk(meta.id)) {
             addSavedLook({
@@ -86,7 +100,10 @@ function AuthGuard() {
 
 export default function RootLayout() {
   const [storageReady, setStorageReady] = useState(false);
-  const [fontsLoaded] = useFonts({
+  const [initError, setInitError] = useState<string | null>(null);
+  const splashHidden = useRef(false);
+  
+  const [fontsLoaded, fontError] = useFonts({
     CormorantGaramond_400Regular,
     CormorantGaramond_400Regular_Italic,
     CormorantGaramond_500Medium,
@@ -101,14 +118,66 @@ export default function RootLayout() {
     'Meghan-Regular': require('../assets/fonts/Meghan-Regular.ttf'),
   });
 
-  useEffect(() => {
-    if (fontsLoaded && !storageReady) {
-      hydrateStorage().then(() => {
-        setStorageReady(true);
-        SplashScreen.hideAsync();
-      });
+  // Guaranteed splash hide - always runs
+  const hideSplash = useCallback(async () => {
+    if (splashHidden.current) return;
+    splashHidden.current = true;
+    try {
+      await SplashScreen.hideAsync();
+    } catch (e) {
+      console.log('[Splash] Hide error:', e);
     }
+  }, []);
+
+  // Initialize storage with timeout - max 3 seconds
+  useEffect(() => {
+    if (!fontsLoaded) return;
+    
+    const init = async () => {
+      try {
+        // Hydrate storage with 3 second timeout
+        await withTimeout(hydrateStorage(), 3000, undefined);
+        setStorageReady(true);
+      } catch (e) {
+        console.log('[Init] Storage error:', e);
+        // Continue anyway - app works without persisted storage
+        setStorageReady(true);
+      }
+    };
+    
+    init();
   }, [fontsLoaded]);
+
+  // Hide splash when ready - CRITICAL: always hide within 5 seconds max
+  useEffect(() => {
+    if (fontsLoaded && storageReady) {
+      hideSplash();
+    }
+  }, [fontsLoaded, storageReady, hideSplash]);
+
+  // EMERGENCY: Force hide splash after 5 seconds no matter what
+  useEffect(() => {
+    const emergencyTimer = setTimeout(() => {
+      if (!splashHidden.current) {
+        console.log('[Splash] Emergency hide triggered');
+        hideSplash();
+        setStorageReady(true); // Force continue
+      }
+    }, 5000);
+    
+    return () => clearTimeout(emergencyTimer);
+  }, [hideSplash]);
+
+  // Font loading error handling
+  useEffect(() => {
+    if (fontError) {
+      console.log('[Fonts] Error loading fonts:', fontError);
+      setInitError('Failed to load fonts');
+      // Still hide splash and continue with system fonts
+      hideSplash();
+      setStorageReady(true);
+    }
+  }, [fontError, hideSplash]);
 
   // Deep link handling
   useEffect(() => {
@@ -124,7 +193,30 @@ export default function RootLayout() {
 
   const onLayoutRootView = useCallback(() => {}, []);
 
-  if (!fontsLoaded || !storageReady) return null;
+  // Show error if initialization failed but still render
+  if (initError && !storageReady) {
+    return (
+      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <StatusBar style="dark" />
+        <View style={{ padding: 20 }}>
+          <Text style={{ fontSize: 16, color: colors.text.primary, marginBottom: 10 }}>
+            App initialization issue
+          </Text>
+          <Text style={{ fontSize: 14, color: colors.text.secondary }}>
+            Please restart the app
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  // Render app even if fonts not loaded - use system fonts as fallback
+  const isReady = (fontsLoaded || fontError) && storageReady;
+  
+  if (!isReady) {
+    // Still return null but splash is guaranteed to hide by emergency timer
+    return null;
+  }
 
   return (
     <ErrorBoundary>
