@@ -11,6 +11,7 @@ import {
   Pressable,
   Image,
 } from 'react-native';
+import { MasonryFlashList } from '@shopify/flash-list';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -190,13 +191,112 @@ export default function ExploreScreen() {
     return matchesSearch && matchesFilter;
   });
 
-  const leftCol = filteredItems.filter((_, i) => i % 2 === 0);
-  const rightCol = filteredItems.filter((_, i) => i % 2 !== 0);
+  const renderOutfitItem = useCallback(({ item, index, columnIndex }: any) => {
+    // Determine size to create a staggered masonry look
+    // If we're in column 0, alternate large/medium. If column 1, alternate medium/large.
+    const isEvenRow = Math.floor(index / 2) % 2 === 0;
+    const size = columnIndex === 0
+      ? (isEvenRow ? 'large' : 'medium')
+      : (isEvenRow ? 'medium' : 'large');
+
+    return (
+      <Animated.View
+        entering={FadeInUp.delay(250 + (index % 10) * 50).duration(320).easing(Easing.out(Easing.cubic))}
+        style={{
+          marginLeft: columnIndex === 0 ? 0 : CARD_GAP / 2,
+          marginRight: columnIndex === 0 ? CARD_GAP / 2 : 0,
+          marginBottom: CARD_GAP,
+        }}
+      >
+        <OutfitCard
+          id={item.id}
+          title={item.title}
+          image={item.sourceImage || ''}
+          direction={item.direction as any}
+          likes={item.likes}
+          onPress={() => handleCardPress(item)}
+          size={size}
+        />
+      </Animated.View>
+    );
+  }, []);
+
+  const renderHeader = useCallback(() => (
+    <View>
+      {/* Header */}
+      <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Text style={styles.title}>Explore</Text>
+      </Animated.View>
+
+      {/* Search */}
+      <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Input
+          placeholder="Search styles, occasions..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          icon={<MagnifyingGlass size={20} color={colors.text.tertiary} />}
+          containerStyle={styles.searchInput}
+        />
+      </Animated.View>
+
+      {/* Filter chips */}
+      <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterScroll}
+        >
+          {filterCategories.map((filter) => (
+            <Chip
+              key={filter}
+              label={filter}
+              selected={selectedFilter === filter}
+              onPress={() => handleFilterPress(filter)}
+              size="small"
+            />
+          ))}
+        </ScrollView>
+      </Animated.View>
+
+      {/* Loading skeletons */}
+      {loading && (
+        <View style={styles.gridContainer}>
+          <View style={styles.column}>
+            {[1, 2, 3].map((i) => <OutfitCardSkeleton key={i} />)}
+          </View>
+          <View style={styles.column}>
+            {[4, 5, 6].map((i) => <OutfitCardSkeleton key={i} />)}
+          </View>
+        </View>
+      )}
+
+      {/* Empty state */}
+      {!loading && filteredItems.length === 0 && (
+        <Animated.View entering={FadeInUp.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
+          <View style={styles.emptyIcon}>
+            <MagnifyingGlass size={32} color={colors.accent.primary} weight="thin" />
+          </View>
+          <Text style={styles.emptyTitle}>
+            {searchQuery ? 'No results found' : 'No looks yet'}
+          </Text>
+          <Text style={styles.emptySubtitle}>
+            {searchQuery
+              ? 'Try a different search term'
+              : 'Upload an outfit to be the first to share a look!'}
+          </Text>
+        </Animated.View>
+      )}
+    </View>
+  ), [searchQuery, selectedFilter, loading, filteredItems.length]);
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
+      <MasonryFlashList
+        data={loading ? [] : filteredItems}
+        numColumns={2}
+        renderItem={renderOutfitItem}
+        estimatedItemSize={250}
+        ListHeaderComponent={renderHeader}
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
@@ -209,113 +309,7 @@ export default function ExploreScreen() {
             tintColor={colors.accent.primary}
           />
         }
-      >
-        {/* Header */}
-        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
-          <Text style={styles.title}>Explore</Text>
-        </Animated.View>
-
-        {/* Search */}
-        <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}>
-          <Input
-            placeholder="Search styles, occasions..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            icon={<MagnifyingGlass size={20} color={colors.text.tertiary} />}
-            containerStyle={styles.searchInput}
-          />
-        </Animated.View>
-
-        {/* Filter chips */}
-        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterScroll}
-          >
-            {filterCategories.map((filter) => (
-              <Chip
-                key={filter}
-                label={filter}
-                selected={selectedFilter === filter}
-                onPress={() => handleFilterPress(filter)}
-                size="small"
-              />
-            ))}
-          </ScrollView>
-        </Animated.View>
-
-        {/* Loading skeletons */}
-        {loading && (
-          <View style={styles.gridContainer}>
-            <View style={styles.column}>
-              {[1, 2, 3].map((i) => <OutfitCardSkeleton key={i} />)}
-            </View>
-            <View style={styles.column}>
-              {[4, 5, 6].map((i) => <OutfitCardSkeleton key={i} />)}
-            </View>
-          </View>
-        )}
-
-        {/* Empty state */}
-        {!loading && filteredItems.length === 0 && (
-          <Animated.View entering={FadeInUp.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
-            <View style={styles.emptyIcon}>
-              <MagnifyingGlass size={32} color={colors.accent.primary} weight="thin" />
-            </View>
-            <Text style={styles.emptyTitle}>
-              {searchQuery ? 'No results found' : 'No looks yet'}
-            </Text>
-            <Text style={styles.emptySubtitle}>
-              {searchQuery
-                ? 'Try a different search term'
-                : 'Upload an outfit to be the first to share a look!'}
-            </Text>
-          </Animated.View>
-        )}
-
-        {/* Masonry Grid */}
-        {!loading && filteredItems.length > 0 && (
-          <View style={styles.gridContainer}>
-            <View style={styles.column}>
-              {leftCol.map((item, index) => (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInUp.delay(250 + index * 50).duration(320).easing(Easing.out(Easing.cubic))}
-                >
-                  <OutfitCard
-                    id={item.id}
-                    title={item.title}
-                    image={item.sourceImage || ''}
-                    direction={item.direction as any}
-                    likes={item.likes}
-                    onPress={() => handleCardPress(item)}
-                    size={index % 2 === 0 ? 'large' : 'medium'}
-                  />
-                </Animated.View>
-              ))}
-            </View>
-            <View style={styles.column}>
-              {rightCol.map((item, index) => (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInUp.delay(280 + index * 50).duration(320).easing(Easing.out(Easing.cubic))}
-                >
-                  <OutfitCard
-                    id={item.id}
-                    title={item.title}
-                    image={item.sourceImage || ''}
-                    direction={item.direction as any}
-                    likes={item.likes}
-                    onPress={() => handleCardPress(item)}
-                    size={index % 2 === 0 ? 'medium' : 'large'}
-                  />
-                </Animated.View>
-              ))}
-            </View>
-          </View>
-        )}
-      </ScrollView>
+      />
 
       {/* Product Action Sheet */}
       <Modal

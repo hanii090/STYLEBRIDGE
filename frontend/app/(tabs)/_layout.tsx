@@ -1,6 +1,6 @@
 // app/(tabs)/_layout.tsx - Zeba 4-tab layout: Try On | Explore | Saved | Profile
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Tabs , useRouter, usePathname } from 'expo-router';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -13,7 +13,6 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, usePathname } from 'expo-router';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
