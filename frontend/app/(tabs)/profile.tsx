@@ -1,5 +1,5 @@
-// app/(tabs)/profile.tsx - Profile screen with warm design
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+// app/(tabs)/profile.tsx - Zeba Profile screen (modernized)
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,9 @@ import {
   Switch,
   AppState,
   Share,
+  TextInput,
+  Alert,
+  RefreshControl,
 } from 'react-native';
 import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -48,8 +51,9 @@ import { radius } from '../../theme/spacing';
 import { Card, OutfitCard } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import { demoTranslations } from '../../constants/demo-data';
-import api, { logout as apiLogout } from '../../services/api';
+import { logout as apiLogout, getReferralCode, claimReferralCode } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
+import { useToast } from '../../components/ToastProvider';
 
 const settingsItems = [
   {
@@ -74,7 +78,7 @@ const settingsItems = [
   {
     id: 'about',
     icon: Info,
-    title: 'About Style Bridge',
+    title: 'About Zeba',
     subtitle: 'Version 1.0.0',
   },
 ];
@@ -87,23 +91,75 @@ export default function ProfileScreen() {
     wardrobeItems, setHasCompletedOnboarding, logoutUser,
   } = useStore();
   const quiz = getOnboardingQuiz();
+  const toast = useToast();
+
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const { getMe } = await import('../../services/api');
+      const res = await getMe();
+      if (res.user) {
+        const { setCurrentUser } = useStore.getState();
+        setCurrentUser(res.user);
+      }
+      // Re-fetch referral data
+      const refRes = await getReferralCode();
+      if (refRes.success) {
+        setReferralCode(refRes.referral_code);
+        setReferralClaims(refRes.claims);
+      }
+    } catch {}
+    setRefreshing(false);
+  }, []);
 
   // Referral code state
   const [referralCode, setReferralCode] = useState<string | null>(null);
   const [referralClaims, setReferralClaims] = useState(0);
   const [referralCopied, setReferralCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [claimInput, setClaimInput] = useState('');
+  const [claiming, setClaiming] = useState(false);
+  const [alreadyClaimed, setAlreadyClaimed] = useState(false);
 
   useEffect(() => {
     if (currentUser) {
-      api.get('/referral/code')
-        .then((res: { data: { referral_code: string; claims: number } }) => {
-          setReferralCode(res.data.referral_code);
-          setReferralClaims(res.data.claims || 0);
+      getReferralCode()
+        .then((data) => {
+          setReferralCode(data.referral_code);
+          setReferralClaims(data.claims || 0);
         })
         .catch(() => {});
+      // Check if user already claimed a referral
+      if (currentUser.referred_by) setAlreadyClaimed(true);
     }
   }, [currentUser]);
+
+  const handleClaimCode = useCallback(async () => {
+    const code = claimInput.trim().toUpperCase();
+    if (!code) {
+      toast.warning('Please enter a referral code.');
+      return;
+    }
+    if (code.length < 4) {
+      toast.warning('Referral codes are at least 4 characters.');
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setClaiming(true);
+    try {
+      const res = await claimReferralCode(code);
+      toast.success(res.message || 'Referral claimed!');
+      setAlreadyClaimed(true);
+      setClaimInput('');
+    } catch (err: any) {
+      const detail = err?.message || 'Could not claim this code. Please try again.';
+      toast.error(detail, 'Referral Error');
+    } finally {
+      setClaiming(false);
+    }
+  }, [claimInput]);
 
   const handleCopyCode = useCallback(() => {
     if (!referralCode) return;
@@ -119,7 +175,7 @@ export default function ProfileScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       await Share.share({
-        message: `Join me on StyleBridge — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started. ✨`,
+        message: `Join me on Zeba — the AI fashion app for Pakistani & South Asian style! Use my code ${referralCode} to get started.`,
       });
     } catch {}
   }, [referralCode]);
@@ -168,15 +224,15 @@ export default function ProfileScreen() {
   const handleSettingPress = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (id === 'subscription') {
-      router.push('/subscription');
+      router.push('/paywall');
     } else if (id === 'preferences') {
       router.push('/profile/style-profile');
     }
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    apiLogout();
+    await apiLogout();
     logoutUser();
     router.replace('/auth/login');
   };
@@ -188,13 +244,16 @@ export default function ProfileScreen() {
     : new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
   const { savedLooks } = useStore();
-  const stats = [
+  const stats = useMemo(() => [
     { label: 'Try-Ons', value: savedLooks.length || 0 },
     { label: 'Saved', value: savedTranslations.length || 0 },
     { label: 'Wardrobe', value: wardrobeItems.length || 0 },
-  ];
+  ], [savedLooks.length, savedTranslations.length, wardrobeItems.length]);
 
-  const displaySaved = savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3);
+  const displaySaved = useMemo(
+    () => savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3),
+    [savedTranslations],
+  );
 
   return (
     <View style={styles.container}>
@@ -205,36 +264,47 @@ export default function ProfileScreen() {
           { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accent.primary}
+            colors={[colors.accent.primary]}
+          />
+        }
       >
         {/* Profile Header */}
         <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))}>
-          <Card variant="elevated" style={styles.profileCard}>
+          <View style={styles.profileCard}>
             <View style={styles.avatarContainer}>
-              <LinearGradient
-                colors={[colors.accent.primary, colors.accent.gradient2]}
-                style={styles.avatarInner}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-              >
-                <Text style={styles.avatarInitials}>
-                  {displayName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
-                </Text>
-              </LinearGradient>
+              <View style={styles.avatarRing}>
+                <LinearGradient
+                  colors={[colors.accent.gradient1, colors.accent.gradient2]}
+                  style={styles.avatarInner}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                >
+                  <Text style={styles.avatarInitials}>
+                    {displayName.split(' ').map((n: string) => n[0]).slice(0, 2).join('').toUpperCase()}
+                  </Text>
+                </LinearGradient>
+              </View>
             </View>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName}>{displayName}</Text>
-              <Text style={styles.memberSince}>Member since {memberLabel}</Text>
-            </View>
-          </Card>
+            <Text style={styles.profileName}>{displayName}</Text>
+            <Text style={styles.memberSince}>Member since {memberLabel}</Text>
+          </View>
         </Animated.View>
 
         {/* Stats */}
         <Animated.View entering={FadeInDown.delay(200).duration(600).easing(Easing.out(Easing.cubic))} style={styles.statsContainer}>
-          {stats.map((stat) => (
-            <View key={stat.label} style={styles.statItem}>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
+          {stats.map((stat, i) => (
+            <React.Fragment key={stat.label}>
+              {i > 0 && <View style={styles.statDivider} />}
+              <View style={styles.statItem}>
+                <Text style={styles.statValue}>{stat.value}</Text>
+                <Text style={styles.statLabel}>{stat.label}</Text>
+              </View>
+            </React.Fragment>
           ))}
         </Animated.View>
 
@@ -249,7 +319,7 @@ export default function ProfileScreen() {
                 </View>
               )}
             </View>
-            <Text style={styles.referralSub}>Share your code and grow the StyleBridge community</Text>
+            <Text style={styles.referralSub}>Share your code and grow the Zeba community</Text>
             <View style={styles.referralCodeRow}>
               <Text style={styles.referralCodeText}>{referralCode}</Text>
               <Pressable style={styles.referralCopyBtn} onPress={handleCopyCode}>
@@ -259,6 +329,32 @@ export default function ProfileScreen() {
             <Pressable style={styles.referralShareBtn} onPress={handleShareCode}>
               <Text style={styles.referralShareText}>Share via WhatsApp / iMessage</Text>
             </Pressable>
+            {!alreadyClaimed && (
+              <View style={styles.claimSection}>
+                <Text style={styles.claimLabel}>Have a friend's code?</Text>
+                <View style={styles.claimRow}>
+                  <TextInput
+                    style={styles.claimInput}
+                    value={claimInput}
+                    onChangeText={setClaimInput}
+                    placeholder="Enter code"
+                    placeholderTextColor={colors.text.tertiary}
+                    autoCapitalize="characters"
+                    maxLength={8}
+                  />
+                  <Pressable
+                    style={[styles.claimBtn, (!claimInput.trim() || claiming) && styles.claimBtnDisabled]}
+                    onPress={handleClaimCode}
+                    disabled={!claimInput.trim() || claiming}
+                  >
+                    <Text style={styles.claimBtnText}>{claiming ? 'Claiming...' : 'Claim'}</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
+            {alreadyClaimed && (
+              <Text style={styles.claimDone}>You've already used a referral code</Text>
+            )}
           </Animated.View>
         )}
 
@@ -507,65 +603,70 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   profileCard: {
-    flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 24,
+    gap: 8,
   },
   avatarContainer: {
-    marginRight: 16,
+    marginBottom: 4,
+  },
+  avatarRing: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    padding: 3,
+    borderWidth: 2,
+    borderColor: colors.accent.primary + '30',
   },
   avatarInner: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: '100%',
+    height: '100%',
+    borderRadius: 35,
     justifyContent: 'center',
     alignItems: 'center',
   },
   avatarInitials: {
-    ...typography.displaySmall,
-    color: '#FFF',
     fontFamily: 'DMSans_700Bold',
-    fontSize: 22,
-  },
-  profileInfo: {
-    flex: 1,
+    fontSize: 24,
+    color: colors.text.inverse,
   },
   profileName: {
     ...typography.headlineLarge,
     color: colors.text.primary,
-    marginBottom: 4,
   },
   memberSince: {
-    ...typography.bodySmall,
+    ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 2,
   },
   statsContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 32,
-    gap: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 28,
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    paddingVertical: 16,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: colors.card.border,
   },
   statItem: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 16,
-    backgroundColor: colors.card.bg,
-    borderRadius: radius.lg,
-    shadowColor: colors.card.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 2,
+  },
+  statDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: colors.card.border,
   },
   statValue: {
-    ...typography.displaySmall,
+    ...typography.headlineLarge,
     color: colors.text.primary,
   },
   statLabel: {
     ...typography.caption,
     color: colors.text.tertiary,
-    marginTop: 4,
   },
   sectionHeader: {
     marginBottom: 16,
@@ -578,7 +679,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...typography.headlineMedium,
     color: colors.text.primary,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   savedScroll: {
     gap: 12,
@@ -635,9 +736,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 20,
-    marginTop: 20,
+    paddingVertical: 16,
+    marginTop: 16,
     gap: 8,
+    backgroundColor: colors.semantic.error + '08',
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.semantic.error + '15',
   },
   signOutText: {
     ...typography.labelLarge,
@@ -657,11 +762,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: 16,
     gap: 8,
-    shadowColor: colors.card.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 8,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   aiIcon: {
     width: 48,
@@ -726,10 +833,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card.bg,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.accent.primary + '30',
-    padding: 16,
+    borderColor: colors.card.border,
+    padding: 18,
     marginBottom: 20,
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
   },
   referralHeader: {
     flexDirection: 'row',
@@ -778,7 +890,7 @@ const styles = StyleSheet.create({
   },
   referralCopyText: {
     ...typography.labelSmall,
-    color: '#FFF',
+    color: colors.text.inverse,
     fontFamily: 'DMSans_600SemiBold',
   },
   referralShareBtn: {
@@ -792,5 +904,49 @@ const styles = StyleSheet.create({
   referralShareText: {
     ...typography.labelMedium,
     color: colors.text.secondary,
+  },
+  claimSection: {
+    marginTop: 4,
+    gap: 6,
+  },
+  claimLabel: {
+    ...typography.labelSmall,
+    color: colors.text.tertiary,
+  },
+  claimRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  claimInput: {
+    flex: 1,
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    ...typography.bodyMedium,
+    color: colors.text.primary,
+    letterSpacing: 2,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+  },
+  claimBtn: {
+    backgroundColor: colors.accent.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  claimBtnDisabled: {
+    opacity: 0.4,
+  },
+  claimBtnText: {
+    ...typography.labelMedium,
+    color: colors.text.inverse,
+  },
+  claimDone: {
+    ...typography.bodySmall,
+    color: colors.text.tertiary,
+    fontStyle: 'italic',
+    marginTop: 4,
   },
 });

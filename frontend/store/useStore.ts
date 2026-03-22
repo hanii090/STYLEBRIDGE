@@ -76,7 +76,7 @@ export interface GeneratedOutfit {
   id: string;
   occasion?: string;
   mood?: string;
-  items: Array<{
+  items: {
     source: 'wardrobe' | 'marketplace';
     item_id?: string;
     name: string;
@@ -85,7 +85,7 @@ export interface GeneratedOutfit {
     color: string;
     imageUrl?: string;
     shopUrl?: string;
-  }>;
+  }[];
   products: ProductMatch[];
   score: number;
   style_notes?: string;
@@ -96,20 +96,20 @@ export interface GeneratedOutfit {
     overall: number;
   };
   occasion_tag?: string;
-  missing_pieces?: Array<{ name: string; search_query: string; estimated_price: string }>;
+  missing_pieces?: { name: string; search_query: string; estimated_price: string }[];
   generated_at: string;
 }
 
 export interface ColorProfile {
   undertone: 'warm' | 'cool' | 'neutral';
   season: StyleSeason;
-  best_colors: Array<{ hex: string; name: string }>;
-  avoid_colors: Array<{ hex: string; name: string }>;
+  best_colors: { hex: string; name: string }[];
+  avoid_colors: { hex: string; name: string }[];
 }
 
 export interface StyleProfile {
   primary_style?: string;
-  style_tags?: Array<{ tag: string; percentage: number }>;
+  style_tags?: { tag: string; percentage: number }[];
   style_archetypes?: string[];
   occasions?: string[];
   budget_range?: string;
@@ -143,6 +143,7 @@ export interface SavedLook {
   imageBase64: string;
   createdAt: string;
   thumbnail?: string;
+  fileUri?: string;
 }
 
 export interface AuthUser {
@@ -154,6 +155,8 @@ export interface AuthUser {
   member_since: string;
   color_profile?: object;
   style_profile?: object;
+  referral_code?: string;
+  referred_by?: string;
 }
 
 interface AppState {
@@ -217,6 +220,7 @@ interface AppState {
   // Chat
   chatMessages: ChatMessage[];
   addChatMessage: (msg: ChatMessage) => void;
+  removeChatMessage: (id: string) => void;
   clearChat: () => void;
 
   // Outfit generation
@@ -246,6 +250,10 @@ interface AppState {
   savedLooks: SavedLook[];
   addSavedLook: (look: SavedLook) => void;
   removeSavedLook: (id: string) => void;
+
+  // Gender preference (persisted from quiz)
+  selectedGender: string;
+  setSelectedGender: (gender: string) => void;
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -351,6 +359,8 @@ export const useStore = create<AppState>((set, get) => ({
   chatMessages: [],
   addChatMessage: (msg) =>
     set((state) => ({ chatMessages: [...state.chatMessages, msg] })),
+  removeChatMessage: (id) =>
+    set((state) => ({ chatMessages: state.chatMessages.filter((m) => m.id !== id) })),
   clearChat: () => set({ chatMessages: [] }),
 
   // Outfit generation
@@ -384,4 +394,8 @@ export const useStore = create<AppState>((set, get) => ({
     set((state) => ({ savedLooks: [look, ...state.savedLooks.slice(0, 99)] })),
   removeSavedLook: (id) =>
     set((state) => ({ savedLooks: state.savedLooks.filter((l) => l.id !== id) })),
+
+  // Gender preference
+  selectedGender: '',
+  setSelectedGender: (gender) => set({ selectedGender: gender }),
 }));

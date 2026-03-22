@@ -1,26 +1,27 @@
 {
   "expo": {
-    "name": "Style Bridge",
-    "slug": "style-bridge",
-    "version": "1.0.0",
+    "name": "Zeba",
+    "slug": "zeba",
+    "version": "2.1.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "stylebridge",
+    "scheme": "zeba",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.stylebridge.app",
-      "buildNumber": "1",
+      "bundleIdentifier": "com.zeba.app",
+      "buildNumber": "8",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "StyleBridge uses your photos to translate and style outfits.",
-        "NSCameraUsageDescription": "StyleBridge uses your camera to capture outfit photos for style translation.",
-        "NSPhotoLibraryAddUsageDescription": "StyleBridge saves your styled outfit images to your photo library."
+        "NSPhotoLibraryUsageDescription": "Zeba uses your photos for AI virtual try-on and styling.",
+        "NSCameraUsageDescription": "Zeba uses your camera to capture outfit photos for virtual try-on.",
+        "NSPhotoLibraryAddUsageDescription": "Zeba saves your styled outfit images to your photo library.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.stylebridge.app",
-      "versionCode": 1,
+      "package": "com.zeba.app",
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#F5F0E8"
@@ -30,7 +31,8 @@
         "android.permission.CAMERA",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -52,8 +54,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "StyleBridge uses your photos to translate outfit styles.",
-          "cameraPermission": "StyleBridge uses your camera to capture outfit photos."
+          "photosPermission": "Zeba uses your photos for AI virtual try-on.",
+          "cameraPermission": "Zeba uses your camera to capture outfit photos."
         }
       ],
       [
@@ -61,12 +63,14 @@
       ]
     ],
     "extra": {
+      "router": {},
       "eas": {
-        "projectId": "your-eas-project-id-here"
+        "projectId": "ed9386e0-5d44-4dff-ae68-570aaa85c561"
       }
     },
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "owner": "rehan9"
   }
 }

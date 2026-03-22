@@ -25,7 +25,7 @@ interface GlassChipProps {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export const GlassChip: React.FC<GlassChipProps> = ({
+export const GlassChip: React.FC<GlassChipProps> = React.memo(({
   label,
   onPress,
   style,
@@ -114,7 +114,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
       </Text>
     </AnimatedPressable>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

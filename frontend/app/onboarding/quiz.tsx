@@ -7,45 +7,53 @@ import Animated, { FadeInRight, FadeOutLeft } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Check } from '../../icons';
+import * as Haptics from 'expo-haptics';
+import {
+  Check,
+  WomanIcon, ManIcon, ChildIcon, AllGenderIcon,
+  CoffeeIcon, BriefcaseIcon, MoonCrescentIcon, LotusIcon, RingIcon, RoseIcon, PartyIcon, SparklesMultiIcon, PlaneIcon,
+  DressIcon, KurtaIcon, FlowerIcon, CapIcon, MinimalistIcon, RainbowIcon,
+  RupeeIcon,
+} from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { setOnboardingQuiz } from '../../services/storage';
 import { useStore } from '../../store/useStore';
+import { updateProfile, saveUserPreferences } from '../../services/api';
 
 const OCCASIONS = [
-  { label: 'Casual Daily', emoji: '☕' },
-  { label: 'Work / Office', emoji: '💼' },
-  { label: 'Festive / Eid', emoji: '🌙' },
-  { label: 'Mehndi', emoji: '🪷' },
-  { label: 'Baraat', emoji: '💍' },
-  { label: 'Valima', emoji: '🌹' },
-  { label: 'Wedding Guest', emoji: '�' },
-  { label: 'Date Night', emoji: '✨' },
-  { label: 'Travel', emoji: '✈️' },
+  { label: 'Casual Daily', icon: CoffeeIcon },
+  { label: 'Work / Office', icon: BriefcaseIcon },
+  { label: 'Festive / Eid', icon: MoonCrescentIcon },
+  { label: 'Mehndi', icon: LotusIcon },
+  { label: 'Baraat', icon: RingIcon },
+  { label: 'Valima', icon: RoseIcon },
+  { label: 'Wedding Guest', icon: PartyIcon },
+  { label: 'Date Night', icon: SparklesMultiIcon },
+  { label: 'Travel', icon: PlaneIcon },
 ];
 
 const AESTHETICS = [
-  { label: 'Western', emoji: '👗' },
-  { label: 'South Asian', emoji: '👘' },
-  { label: 'Fusion', emoji: '🌸' },
-  { label: 'Streetwear', emoji: '🧢' },
-  { label: 'Minimalist', emoji: '⬜' },
-  { label: 'Maximalist', emoji: '🌈' },
+  { label: 'Western', icon: DressIcon },
+  { label: 'South Asian', icon: KurtaIcon },
+  { label: 'Fusion', icon: FlowerIcon },
+  { label: 'Streetwear', icon: CapIcon },
+  { label: 'Minimalist', icon: MinimalistIcon },
+  { label: 'Maximalist', icon: RainbowIcon },
 ];
 
 const BUDGETS = [
-  { label: 'Budget', sub: 'Under Rs. 5,000', color: '#6B9080' },
-  { label: 'Mid-range', sub: 'Rs. 5,000 – 20,000', color: '#B17457' },
-  { label: 'Premium', sub: 'Rs. 20,000+', color: '#C9A96E' },
+  { label: 'Budget', sub: 'Under Rs. 5,000', color: '#6B9080', icon: RupeeIcon },
+  { label: 'Mid-range', sub: 'Rs. 5,000 – 20,000', color: '#B17457', icon: RupeeIcon },
+  { label: 'Premium', sub: 'Rs. 20,000+', color: '#C9A96E', icon: RupeeIcon },
 ];
 
 const GENDERS = [
-  { label: 'Women', emoji: '👩' },
-  { label: 'Men', emoji: '👨' },
-  { label: 'Kids', emoji: '🧒' },
-  { label: 'All', emoji: '✨' },
+  { label: 'Women', icon: WomanIcon },
+  { label: 'Men', icon: ManIcon },
+  { label: 'Kids', icon: ChildIcon },
+  { label: 'All', icon: AllGenderIcon },
 ];
 
 const STEPS = ['Your Style', 'Occasions', 'Aesthetic', 'Budget'];
@@ -53,7 +61,7 @@ const STEPS = ['Your Style', 'Occasions', 'Aesthetic', 'Budget'];
 export default function QuizScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { setUserProfile } = useStore();
+  const { setUserProfile, setSelectedGender } = useStore();
   const [step, setStep] = useState(0);
   const [gender, setGender] = useState('');
   const [occasions, setOccasions] = useState<string[]>([]);
@@ -63,6 +71,7 @@ export default function QuizScreen() {
   const toggleItem = (
     list: string[], setList: (v: string[]) => void, item: string,
   ) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setList(list.includes(item) ? list.filter(i => i !== item) : [...list, item]);
   };
 
@@ -73,16 +82,24 @@ export default function QuizScreen() {
     return budget !== '';
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step < 3) { setStep(step + 1); return; }
     const quiz = { occasions, aesthetics, budget, gender };
     setOnboardingQuiz(quiz);
+    setSelectedGender(gender);
     setUserProfile({
       name: 'Style Explorer',
       memberSince: new Date().toISOString(),
       stylePreferences: [...aesthetics, ...occasions],
       savedTranslations: [],
     });
+    // Sync quiz data to backend (fire-and-forget — user may not be authed yet)
+    try {
+      await Promise.allSettled([
+        updateProfile({ style_preferences: [...aesthetics, ...occasions] } as any),
+        saveUserPreferences({ gender, occasions, aesthetics, budget }),
+      ]);
+    } catch {}
     router.push('/onboarding/auth-choice');
   };
 
@@ -124,9 +141,9 @@ export default function QuizScreen() {
                 <Pressable
                   key={g.label}
                   style={[styles.genderCard, gender === g.label && styles.genderCardActive]}
-                  onPress={() => setGender(g.label)}
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setGender(g.label); }}
                 >
-                  <Text style={styles.genderEmoji}>{g.emoji}</Text>
+                  <g.icon size={36} color={gender === g.label ? colors.accent.primary : colors.text.secondary} />
                   <Text style={[styles.genderLabel, gender === g.label && styles.genderLabelActive]}>
                     {g.label}
                   </Text>
@@ -143,7 +160,7 @@ export default function QuizScreen() {
                   style={[styles.chip, occasions.includes(o.label) && styles.chipActive]}
                   onPress={() => toggleItem(occasions, setOccasions, o.label)}
                 >
-                  <Text style={styles.chipEmoji}>{o.emoji}</Text>
+                  <o.icon size={18} color={occasions.includes(o.label) ? colors.accent.primary : colors.text.secondary} />
                   <Text style={[styles.chipLabel, occasions.includes(o.label) && styles.chipLabelActive]}>
                     {o.label}
                   </Text>
@@ -160,7 +177,7 @@ export default function QuizScreen() {
                   style={[styles.chip, aesthetics.includes(a.label) && styles.chipActive]}
                   onPress={() => toggleItem(aesthetics, setAesthetics, a.label)}
                 >
-                  <Text style={styles.chipEmoji}>{a.emoji}</Text>
+                  <a.icon size={18} color={aesthetics.includes(a.label) ? colors.accent.primary : colors.text.secondary} />
                   <Text style={[styles.chipLabel, aesthetics.includes(a.label) && styles.chipLabelActive]}>
                     {a.label}
                   </Text>
@@ -178,16 +195,18 @@ export default function QuizScreen() {
                     styles.budgetCard,
                     budget === b.label && { borderColor: b.color, borderWidth: 2 },
                   ]}
-                  onPress={() => setBudget(b.label)}
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setBudget(b.label); }}
                 >
-                  <View style={[styles.budgetDot, { backgroundColor: b.color }]} />
+                  <View style={[styles.budgetIconWrap, { backgroundColor: b.color + '22' }]}>
+                    <b.icon size={20} color={b.color} />
+                  </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.budgetLabel}>{b.label}</Text>
                     <Text style={styles.budgetSub}>{b.sub}</Text>
                   </View>
                   {budget === b.label && (
                     <View style={[styles.budgetCheck, { backgroundColor: b.color }]}>
-                      <Check size={13} color="#FFF" weight="bold" />
+                      <Check size={13} color={colors.text.inverse} weight="bold" />
                     </View>
                   )}
                 </Pressable>
@@ -268,7 +287,6 @@ const styles = StyleSheet.create({
     borderColor: colors.accent.primary,
     backgroundColor: colors.accent.muted,
   },
-  genderEmoji: { fontSize: 36 },
   genderLabel: {
     ...typography.headlineSmall,
     color: colors.text.secondary,
@@ -307,7 +325,6 @@ const styles = StyleSheet.create({
     borderColor: colors.accent.primary,
     backgroundColor: colors.accent.muted,
   },
-  chipEmoji: { fontSize: 18 },
   chipLabel: {
     ...typography.labelMedium,
     color: colors.text.secondary,
@@ -324,7 +341,7 @@ const styles = StyleSheet.create({
     borderColor: colors.card.border,
     backgroundColor: colors.bg.secondary,
   },
-  budgetDot: { width: 12, height: 12, borderRadius: 6 },
+  budgetIconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const },
   budgetLabel: { ...typography.headlineSmall, color: colors.text.primary },
   budgetSub: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 2 },
   budgetCheck: {
@@ -335,7 +352,7 @@ const styles = StyleSheet.create({
   nextBtn: { borderRadius: 16, overflow: 'hidden' },
   nextBtnDisabled: { opacity: 0.6 },
   nextGrad: { paddingVertical: 18, alignItems: 'center', borderRadius: 16 },
-  nextText: { ...typography.labelLarge, color: '#FFF', fontSize: 16 },
+  nextText: { ...typography.labelLarge, color: colors.text.inverse, fontSize: 16 },
   skipBtn: { alignItems: 'center', paddingVertical: 6 },
   skipText: { ...typography.bodyMedium, color: colors.text.tertiary },
 });

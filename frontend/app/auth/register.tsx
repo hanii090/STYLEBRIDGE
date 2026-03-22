@@ -9,12 +9,13 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EnvelopeSimple, LockSimple, ArrowRight, User, Eye, EyeSlash, ArrowLeft, StyleBridgeLogo } from '../../icons';
+import { EnvelopeSimple, LockSimple, ArrowRight, User, Eye, EyeSlash, ArrowLeft } from '../../icons';
+import { ZebaLogoMark } from '../../icons/ZebaLogo';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -54,12 +55,19 @@ export default function RegisterScreen() {
     setServerError(null);
     try {
       const res = await register({ name: nameValue.trim(), email: emailValue.trim(), password: passwordValue });
-      setCurrentUser(res.user);
-      setHasSeenOnboarding();
-      setHasCompletedOnboarding(true);
-      router.replace('/(tabs)');
+      if (res.requires_confirmation) {
+        // Email confirmation required — navigate to verify screen
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        router.replace({ pathname: '/auth/verify-email', params: { email: emailValue.trim() } } as any);
+      } else if (res.token && res.user) {
+        // Legacy flow (fallback if Supabase Auth not configured)
+        setCurrentUser(res.user);
+        setHasSeenOnboarding();
+        setHasCompletedOnboarding(true);
+        router.replace('/(tabs)');
+      }
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || 'Registration failed. Please try again.';
+      const msg = err?.message || 'Registration failed. Please try again.';
       setServerError(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
@@ -70,12 +78,12 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFill}
-        locations={[0, 0.6, 1]}
+        locations={[0, 0.5, 1]}
       />
 
       <ScrollView
@@ -91,14 +99,14 @@ export default function RegisterScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(180).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
-          <StyleBridgeLogo size={52} color={colors.accent.primary} />
+          <ZebaLogoMark size={52} />
           <Text style={styles.brandName}>Create your account</Text>
           <Text style={styles.tagline}>Join thousands of style explorers</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(300).duration(600).easing(Easing.out(Easing.cubic))} style={styles.form}>
           {serverError && (
-            <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
+            <Animated.View entering={FadeInDown.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
@@ -115,7 +123,7 @@ export default function RegisterScreen() {
               leftIcon={<User size={18} color={nameError ? colors.semantic.error : colors.text.tertiary} />}
             />
             {nameError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>{nameError}</Animated.Text>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>{nameError}</Animated.Text>
             )}
           </View>
 
@@ -132,7 +140,7 @@ export default function RegisterScreen() {
               leftIcon={<EnvelopeSimple size={18} color={emailError ? colors.semantic.error : colors.text.tertiary} />}
             />
             {emailError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>{emailError}</Animated.Text>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>{emailError}</Animated.Text>
             )}
           </View>
 
@@ -154,7 +162,7 @@ export default function RegisterScreen() {
               }
             />
             {passwordError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>{passwordError}</Animated.Text>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>{passwordError}</Animated.Text>
             )}
           </View>
 
@@ -163,7 +171,7 @@ export default function RegisterScreen() {
             onPress={handleRegister}
             variant="primary"
             disabled={isSubmitting}
-            icon={!isSubmitting ? <ArrowRight size={18} color="#FFF" weight="bold" /> : undefined}
+            icon={!isSubmitting ? <ArrowRight size={18} color={colors.text.inverse} weight="bold" /> : undefined}
             style={styles.submitBtn}
           />
         </Animated.View>
@@ -188,7 +196,7 @@ const styles = StyleSheet.create({
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { ...typography.labelLarge, color: colors.accent.primary },
   logoContainer: { alignItems: 'center', marginBottom: 36 },
-  brandName: { ...typography.headlineLarge, color: colors.text.primary, marginTop: 14 },
+  brandName: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 26, lineHeight: 32, color: colors.text.primary, marginTop: 14 },
   tagline: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 4 },
   form: {
     backgroundColor: colors.glass.bg,
@@ -196,6 +204,11 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.glass.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
   serverError: {
     backgroundColor: colors.semantic.error + '18',
@@ -216,7 +229,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   submitBtn: { marginTop: 16 },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 32, gap: 4 },
   footerText: { ...typography.bodyMedium, color: colors.text.secondary },
   footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
 });

@@ -9,12 +9,13 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EnvelopeSimple, LockSimple, ArrowRight, Eye, EyeSlash, StyleBridgeLogo } from '../../icons';
+import { EnvelopeSimple, LockSimple, ArrowRight, Eye, EyeSlash } from '../../icons';
+import { ZebaLogoMark, ZebaLogo } from '../../icons/ZebaLogo';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -57,7 +58,7 @@ export default function LoginScreen() {
       setHasCompletedOnboarding(true);
       router.replace('/(tabs)');
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || 'Invalid email or password.';
+      const msg = err?.message || 'Invalid email or password.';
       setServerError(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
@@ -68,12 +69,12 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFill}
-        locations={[0, 0.6, 1]}
+        locations={[0, 0.5, 1]}
       />
 
       <ScrollView
@@ -83,8 +84,8 @@ export default function LoginScreen() {
       >
         {/* Brand logo */}
         <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
-          <StyleBridgeLogo size={64} color={colors.accent.primary} />
-          <Text style={styles.brandName}>STYLEBRIDGE</Text>
+          <ZebaLogoMark size={64} />
+          <ZebaLogo size={28} style={{ marginTop: 14 }} />
           <Text style={styles.tagline}>AI-powered virtual try-on</Text>
         </Animated.View>
 
@@ -93,7 +94,7 @@ export default function LoginScreen() {
           <Text style={styles.formTitle}>Welcome back</Text>
 
           {serverError && (
-            <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
+            <Animated.View entering={FadeInDown.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
@@ -111,7 +112,7 @@ export default function LoginScreen() {
               leftIcon={<EnvelopeSimple size={18} color={emailError ? colors.semantic.error : colors.text.tertiary} />}
             />
             {emailError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>
                 {emailError}
               </Animated.Text>
             )}
@@ -135,7 +136,7 @@ export default function LoginScreen() {
               }
             />
             {passwordError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>
                 {passwordError}
               </Animated.Text>
             )}
@@ -146,7 +147,7 @@ export default function LoginScreen() {
             onPress={handleLogin}
             variant="primary"
             disabled={isSubmitting}
-            icon={!isSubmitting ? <ArrowRight size={18} color="#FFF" weight="bold" /> : undefined}
+            icon={!isSubmitting ? <ArrowRight size={18} color={colors.text.inverse} weight="bold" /> : undefined}
             style={styles.submitBtn}
           />
         </Animated.View>
@@ -183,8 +184,13 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.glass.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
-  formTitle: { ...typography.headlineLarge, color: colors.text.primary, marginBottom: 20 },
+  formTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 26, lineHeight: 32, color: colors.text.primary, marginBottom: 20 },
   serverError: {
     backgroundColor: colors.semantic.error + '18',
     borderRadius: radius.md,
@@ -204,7 +210,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   submitBtn: { marginTop: 16 },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 32, gap: 4 },
   footerText: { ...typography.bodyMedium, color: colors.text.secondary },
   footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
 });
