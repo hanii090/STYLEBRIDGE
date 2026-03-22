@@ -76,7 +76,7 @@ export interface GeneratedOutfit {
   id: string;
   occasion?: string;
   mood?: string;
-  items: Array<{
+  items: {
     source: 'wardrobe' | 'marketplace';
     item_id?: string;
     name: string;
@@ -85,7 +85,7 @@ export interface GeneratedOutfit {
     color: string;
     imageUrl?: string;
     shopUrl?: string;
-  }>;
+  }[];
   products: ProductMatch[];
   score: number;
   style_notes?: string;
@@ -96,20 +96,20 @@ export interface GeneratedOutfit {
     overall: number;
   };
   occasion_tag?: string;
-  missing_pieces?: Array<{ name: string; search_query: string; estimated_price: string }>;
+  missing_pieces?: { name: string; search_query: string; estimated_price: string }[];
   generated_at: string;
 }
 
 export interface ColorProfile {
   undertone: 'warm' | 'cool' | 'neutral';
   season: StyleSeason;
-  best_colors: Array<{ hex: string; name: string }>;
-  avoid_colors: Array<{ hex: string; name: string }>;
+  best_colors: { hex: string; name: string }[];
+  avoid_colors: { hex: string; name: string }[];
 }
 
 export interface StyleProfile {
   primary_style?: string;
-  style_tags?: Array<{ tag: string; percentage: number }>;
+  style_tags?: { tag: string; percentage: number }[];
   style_archetypes?: string[];
   occasions?: string[];
   budget_range?: string;
