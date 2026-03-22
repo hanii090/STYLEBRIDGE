@@ -170,10 +170,14 @@ export default function GenerateOutfitScreen() {
             </GlassCard>
 
             {/* Product matches */}
-            <Text style={styles.sectionLabel}>Shop This Look</Text>
-            {outfit.products.map((p, i) => (
-              <ProductCard key={p.id} product={p} index={i} />
-            ))}
+            {outfit.products && outfit.products.length > 0 && (
+              <>
+                <Text style={styles.sectionLabel}>Shop This Look</Text>
+                {outfit.products.map((p, i) => (
+                  <ProductCard key={p.id} product={p} index={i} />
+                ))}
+              </>
+            )}
           </Animated.View>
         )}
 

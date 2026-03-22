@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
-  FadeIn,
   FadeInDown,
   FadeInUp,
   SlideInDown,
@@ -149,13 +148,8 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
     setStep('analyzing');
 
     try {
-      const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
-      const response = await fetch(`${BACKEND_URL}/api/wardrobe/extract-metadata`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image_base64: base64 }),
-      });
-      const data = await response.json();
+      const { extractWardrobeMetadata } = await import('../../services/api');
+      const data = await extractWardrobeMetadata(base64 || '');
       if (data.success && data.metadata) {
         setMetadata(data.metadata);
       }
@@ -219,7 +213,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
 
           {/* STEP: Pick source */}
           {step === 'pick' && (
-            <Animated.View entering={FadeIn} style={styles.pickContainer}>
+            <Animated.View entering={FadeInDown} style={styles.pickContainer}>
               <Text style={styles.subtitle}>How would you like to add this item?</Text>
               <View style={styles.pickRow}>
                 <GlassCard style={styles.pickCard} onPress={pickFromCamera}>
@@ -238,7 +232,7 @@ export const AddItemFlow: React.FC<AddItemFlowProps> = ({ visible, onClose, onSa
 
           {/* STEP: Analyzing */}
           {step === 'analyzing' && (
-            <Animated.View entering={FadeIn} style={styles.analyzingContainer}>
+            <Animated.View entering={FadeInDown} style={styles.analyzingContainer}>
               {imageUri && (
                 <Image source={{ uri: imageUri }} style={styles.analyzePreview} resizeMode="cover" />
               )}

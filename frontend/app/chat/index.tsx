@@ -8,9 +8,8 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
-import Animated, { FadeIn, FadeInDown, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, Easing } from 'react-native-reanimated';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -23,6 +22,7 @@ import {
   GalleryIcon as ImageIcon,
   SendIcon as PaperPlaneTilt,
   Sparkle,
+  CloseIcon,
 } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -43,7 +43,7 @@ const QUICK_PROMPTS = [
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { chatMessages, addChatMessage, incrementChatSessionCount } = useStore();
+  const { chatMessages, addChatMessage, removeChatMessage, clearChat, incrementChatSessionCount } = useStore();
   const [inputText, setInputText] = useState('');
   const [pendingImage, setPendingImage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -73,15 +73,17 @@ export default function ChatScreen() {
         id: `a_${Date.now()}`,
         role: 'assistant',
         text: data.reply,
-        products: data.products || [],
         createdAt: new Date().toISOString(),
       };
       addChatMessage(aiMsg);
-    } catch {
+    } catch (err: any) {
+      const isNetwork = err?.message?.includes('Network') || err?.message?.includes('fetch');
       const fallbackMsg: ChatMessage = {
         id: `a_${Date.now()}`,
         role: 'assistant',
-        text: "I couldn't connect to the style server right now. Try again in a moment!",
+        text: isNetwork
+          ? "It looks like you're offline. Check your connection and try again."
+          : "I couldn't process that right now. Try rephrasing or sending again in a moment!",
         createdAt: new Date().toISOString(),
       };
       addChatMessage(fallbackMsg);
@@ -121,9 +123,14 @@ export default function ChatScreen() {
     }
   };
 
+  const handleDeleteMessage = useCallback((id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    removeChatMessage(id);
+  }, [removeChatMessage]);
+
   const renderItem = useCallback(({ item, index }: { item: ChatMessage; index: number }) => (
-    <ChatBubble message={item} index={index} />
-  ), []);
+    <ChatBubble message={item} index={index} onDelete={handleDeleteMessage} />
+  ), [handleDeleteMessage]);
 
   const isEmpty = chatMessages.length === 0;
 
@@ -144,6 +151,8 @@ export default function ChatScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.back();
           }}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
         >
           <ArrowLeft size={22} color={colors.text.primary} />
         </Pressable>
@@ -151,12 +160,26 @@ export default function ChatScreen() {
           <View style={styles.aiDot} />
           <Text style={styles.headerTitle}>Style AI</Text>
         </View>
-        <View style={styles.backBtn} />
+        {chatMessages.length > 0 ? (
+          <Pressable
+            style={styles.backBtn}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              clearChat();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Clear chat history"
+          >
+            <CloseIcon size={18} color={colors.text.tertiary} />
+          </Pressable>
+        ) : (
+          <View style={styles.backBtn} />
+        )}
       </Animated.View>
 
       {/* Messages */}
       {isEmpty ? (
-        <Animated.View entering={FadeIn.delay(200).duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
+        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
           <View style={styles.aiOrb}>
             <Sparkle size={32} color={colors.accent.primary} weight="fill" />
           </View>
@@ -168,11 +191,13 @@ export default function ChatScreen() {
             {QUICK_PROMPTS.map((p) => (
               <Pressable
                 key={p}
-                style={styles.quickPrompt}
+                style={({ pressed }) => [styles.quickPrompt, pressed && styles.quickPromptPressed]}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   sendMessage(p);
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={p}
               >
                 <Text style={styles.quickPromptText}>{p}</Text>
               </Pressable>
@@ -195,10 +220,10 @@ export default function ChatScreen() {
 
       {/* Input */}
       <View style={[styles.inputBar, { paddingBottom: insets.bottom + 8 }]}>
-        <Pressable style={styles.mediaBtn} onPress={takePhoto}>
+        <Pressable style={styles.mediaBtn} onPress={takePhoto} accessibilityRole="button" accessibilityLabel="Take a photo">
           <Camera size={20} color={colors.text.tertiary} />
         </Pressable>
-        <Pressable style={styles.mediaBtn} onPress={pickImage}>
+        <Pressable style={styles.mediaBtn} onPress={pickImage} accessibilityRole="button" accessibilityLabel="Pick image from gallery">
           <ImageIcon size={20} color={colors.text.tertiary} />
         </Pressable>
         <GlassInput
@@ -214,6 +239,9 @@ export default function ChatScreen() {
           style={[styles.sendBtn, (!inputText.trim() && !isLoading) && styles.sendBtnDisabled]}
           onPress={() => sendMessage(inputText)}
           disabled={!inputText.trim() || isLoading}
+          accessibilityRole="button"
+          accessibilityLabel={isLoading ? 'Sending message' : 'Send message'}
+          accessibilityState={{ disabled: !inputText.trim() || isLoading }}
         >
           {isLoading ? (
             <ActivityIndicator size="small" color={colors.text.inverse} />
@@ -299,6 +327,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  quickPromptPressed: {
+    backgroundColor: colors.accent.muted,
+    borderColor: colors.accent.primary + '40',
+    transform: [{ scale: 0.97 }],
   },
   quickPromptText: {
     ...typography.bodyMedium,

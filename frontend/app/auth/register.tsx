@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, FadeIn, Easing } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -67,7 +67,7 @@ export default function RegisterScreen() {
         router.replace('/(tabs)');
       }
     } catch (err: any) {
-      const msg = err?.response?.data?.detail || 'Registration failed. Please try again.';
+      const msg = err?.message || 'Registration failed. Please try again.';
       setServerError(msg);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
@@ -81,9 +81,9 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <LinearGradient
-        colors={[colors.bg.primary, colors.bg.secondary, colors.accent.muted]}
+        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
         style={StyleSheet.absoluteFill}
-        locations={[0, 0.6, 1]}
+        locations={[0, 0.5, 1]}
       />
 
       <ScrollView
@@ -106,7 +106,7 @@ export default function RegisterScreen() {
 
         <Animated.View entering={FadeInDown.delay(300).duration(600).easing(Easing.out(Easing.cubic))} style={styles.form}>
           {serverError && (
-            <Animated.View entering={FadeIn.duration(250)} style={styles.serverError}>
+            <Animated.View entering={FadeInDown.duration(250)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
@@ -123,7 +123,7 @@ export default function RegisterScreen() {
               leftIcon={<User size={18} color={nameError ? colors.semantic.error : colors.text.tertiary} />}
             />
             {nameError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>{nameError}</Animated.Text>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>{nameError}</Animated.Text>
             )}
           </View>
 
@@ -140,7 +140,7 @@ export default function RegisterScreen() {
               leftIcon={<EnvelopeSimple size={18} color={emailError ? colors.semantic.error : colors.text.tertiary} />}
             />
             {emailError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>{emailError}</Animated.Text>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>{emailError}</Animated.Text>
             )}
           </View>
 
@@ -162,7 +162,7 @@ export default function RegisterScreen() {
               }
             />
             {passwordError && (
-              <Animated.Text entering={FadeIn.duration(200)} style={styles.fieldError}>{passwordError}</Animated.Text>
+              <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>{passwordError}</Animated.Text>
             )}
           </View>
 
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   backBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { ...typography.labelLarge, color: colors.accent.primary },
   logoContainer: { alignItems: 'center', marginBottom: 36 },
-  brandName: { ...typography.headlineLarge, color: colors.text.primary, marginTop: 14 },
+  brandName: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 26, lineHeight: 32, color: colors.text.primary, marginTop: 14 },
   tagline: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 4 },
   form: {
     backgroundColor: colors.glass.bg,
@@ -204,6 +204,11 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.glass.border,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
   serverError: {
     backgroundColor: colors.semantic.error + '18',
@@ -224,7 +229,7 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   submitBtn: { marginTop: 16 },
-  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 28 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 32, gap: 4 },
   footerText: { ...typography.bodyMedium, color: colors.text.secondary },
   footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
 });

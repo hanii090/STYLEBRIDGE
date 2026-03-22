@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Camera, Sparkle, SunHorizon, Moon, Leaf } from '../../icons';
+import { ArrowLeft, Camera, Sparkle, SunHorizon, Moon, Leaf, FlowerIcon, MoonCrescentIcon, type IconProps } from '../../icons';
 import { requestCameraPermission } from '../../services/imageUtils';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
@@ -24,18 +24,20 @@ import { GlassCard, GlassButton, ShimmerLoader } from '../../components/ui';
 import { useStore } from '../../store/useStore';
 import type { ColorProfile } from '../../store/useStore';
 import { analyzeColorProfile } from '../../services/api';
+import { useToast } from '../../components/ToastProvider';
 
-const SEASON_CONFIG = {
-  Spring: { icon: '🌸', desc: 'Warm, light, and clear tones', gradient: '#FFD89B' },
-  Summer: { icon: '🌊', desc: 'Cool, muted, and soft tones', gradient: '#A8EDEA' },
-  Autumn: { icon: '🍂', desc: 'Warm, rich, and earthy tones', gradient: '#C9A96E' },
-  Winter: { icon: '❄️', desc: 'Cool, clear, and contrasting tones', gradient: '#A0C4FF' },
+const SEASON_CONFIG: Record<string, { Icon: React.ComponentType<IconProps>; desc: string; gradient: string }> = {
+  Spring: { Icon: FlowerIcon, desc: 'Warm, light, and clear tones', gradient: '#FFD89B' },
+  Summer: { Icon: SunHorizon, desc: 'Cool, muted, and soft tones', gradient: '#A8EDEA' },
+  Autumn: { Icon: Leaf, desc: 'Warm, rich, and earthy tones', gradient: '#C9A96E' },
+  Winter: { Icon: MoonCrescentIcon, desc: 'Cool, clear, and contrasting tones', gradient: '#A0C4FF' },
 };
 
 export default function ColorAnalysisScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { colorProfile, setColorProfile } = useStore();
+  const toast = useToast();
 
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -69,10 +71,7 @@ export default function ColorAnalysisScreen() {
       } else throw new Error();
     } catch {
       // Demo fallback — inform user this is sample data
-      Alert.alert(
-        'Using Sample Results',
-        'Could not reach the AI server. Showing example results so you can see the feature.',
-      );
+      toast.warning('Could not reach the AI server. Showing example results so you can see the feature.', 'Using Sample Results');
       const demo: ColorProfile = {
         undertone: 'warm',
         season: 'Autumn',
@@ -160,7 +159,7 @@ export default function ColorAnalysisScreen() {
             {/* Season card */}
             <GlassCard style={[styles.seasonCard, { borderColor: seasonCfg?.gradient + '60' }]}>
               <View style={[styles.seasonOrb, { backgroundColor: seasonCfg?.gradient + '30' }]}>
-                <Text style={styles.seasonIcon}>{seasonCfg?.icon}</Text>
+                {seasonCfg?.Icon && <seasonCfg.Icon size={28} color={seasonCfg.gradient} weight="fill" />}
               </View>
               <View style={styles.seasonInfo}>
                 <Text style={styles.seasonTitle}>{result.season} Palette</Text>
@@ -238,7 +237,7 @@ const styles = StyleSheet.create({
   results: { gap: 20 },
   seasonCard: { flexDirection: 'row', gap: 16, alignItems: 'center', borderWidth: 1.5 },
   seasonOrb: { width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center' },
-  seasonIcon: { fontSize: 28 },
+  seasonIcon: { },
   seasonInfo: { flex: 1, gap: 4 },
   seasonTitle: { ...typography.headlineMedium, color: colors.text.primary },
   seasonDesc: { ...typography.bodySmall, color: colors.text.secondary },

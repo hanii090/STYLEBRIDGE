@@ -1,3 +1,3 @@
-## 2026-03-16 - Caching CPU-bound color math and concurrent task handling
-**Learning:** Deeply nested CPU-bound functions like `hex_to_hsl` in color proximity mapping create significant bottlenecks when dealing with N=hundreds of products, slowing down event-loop dependent systems like FastAPI. In addition, performing expensive operations (like base64 image resizing) sequentially with `asyncio.to_thread` wastes concurrency.
-**Action:** Decorate frequently executed deterministic math functions with `@functools.lru_cache` to drastically reduce execution overhead. Always wrap independent `asyncio.to_thread` blocking tasks with `asyncio.gather` to parallelize them.
+## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
+**Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
+**Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]

@@ -1,6 +1,6 @@
 // app/(tabs)/_layout.tsx - Zeba 4-tab layout: Try On | Explore | Saved | Profile
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Tabs , useRouter, usePathname } from 'expo-router';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -13,7 +13,6 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, usePathname } from 'expo-router';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -47,7 +46,7 @@ function CustomTabBar() {
 
   return (
     <View style={[styles.tabBarWrapper, { paddingBottom: insets.bottom }]}>
-      <View style={styles.tabBar}>
+      <View style={styles.tabBar} accessibilityRole="tablist">
         {TABS.map((tab) => {
           const active = isActive(tab.path);
           return (
@@ -78,7 +77,13 @@ function TabPill({ tab, active, onPress }: { tab: TabItem; active: boolean; onPr
   const Icon = tab.icon;
 
   return (
-    <AnimatedPressable style={[styles.tabItem, animStyle]} onPress={onPress}>
+    <AnimatedPressable
+      style={[styles.tabItem, animStyle]}
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityLabel={tab.label}
+      accessibilityState={{ selected: active }}
+    >
       {active && <View style={styles.activePill} />}
       <Icon
         size={22}
@@ -123,15 +128,15 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.bg.primary,
-    borderRadius: radius.xl + 4,
+    backgroundColor: colors.bg.primary + 'F5',
+    borderRadius: radius['2xl'],
     paddingHorizontal: 8,
     paddingVertical: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 16,
     borderWidth: 1,
     borderColor: colors.card.border,
   },
@@ -146,17 +151,19 @@ const styles = StyleSheet.create({
   activePill: {
     position: 'absolute',
     top: -6,
-    width: 32,
+    width: 20,
     height: 3,
-    borderRadius: 2,
+    borderRadius: 1.5,
     backgroundColor: colors.accent.primary,
   },
   tabLabel: {
-    ...typography.labelSmall,
-    color: colors.text.tertiary,
     fontSize: 10,
+    fontFamily: 'DMSans_500Medium',
+    color: colors.text.tertiary,
+    letterSpacing: 0.2,
   },
   tabLabelActive: {
     color: colors.accent.primary,
+    fontFamily: 'DMSans_600SemiBold',
   },
 });

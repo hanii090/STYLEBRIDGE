@@ -1,4 +1,4 @@
-// app/(tabs)/explore.tsx - Zeba Explore grid with gender-filtered API data
+// app/(tabs)/explore.tsx - Zeba Explore grid (modernized)
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -11,11 +11,13 @@ import {
   Pressable,
   Image,
 } from 'react-native';
+import { MasonryFlashList } from '@shopify/flash-list';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { SearchIcon as MagnifyingGlass, ShoppingBag, UserFocus } from '../../icons';
+import { SearchIcon as MagnifyingGlass, ShoppingBag, UserFocus, Sparkle } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -90,7 +92,7 @@ export default function ExploreScreen() {
       const gender = storeGender || (quiz?.gender && quiz.gender !== 'All' ? quiz.gender : undefined);
 
       const [translationsRes, productsRes] = await Promise.allSettled([
-        getExploreTranslations(),
+        getExploreTranslations(undefined, gender),
         searchProducts({ limit: 30, gender }),
       ]);
 
@@ -144,7 +146,7 @@ export default function ExploreScreen() {
       if (gender) {
         const gLower = gender.toLowerCase();
         products = products.filter((p) =>
-          !p.vibes || p.vibes.some((v) => v.toLowerCase().includes(gLower)) || true
+          !p.vibes || p.vibes.some((v) => v.toLowerCase().includes(gLower))
         );
       }
 
@@ -154,9 +156,14 @@ export default function ExploreScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [selectedGender]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchData();
+    // Safety: force loading=false after 15s in case API hangs
+    const safetyTimer = setTimeout(() => setLoading(false), 15000);
+    return () => clearTimeout(safetyTimer);
+  }, [fetchData]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -184,13 +191,112 @@ export default function ExploreScreen() {
     return matchesSearch && matchesFilter;
   });
 
-  const leftCol = filteredItems.filter((_, i) => i % 2 === 0);
-  const rightCol = filteredItems.filter((_, i) => i % 2 !== 0);
+  const renderOutfitItem = useCallback(({ item, index, columnIndex }: any) => {
+    // Determine size to create a staggered masonry look
+    // If we're in column 0, alternate large/medium. If column 1, alternate medium/large.
+    const isEvenRow = Math.floor(index / 2) % 2 === 0;
+    const size = columnIndex === 0
+      ? (isEvenRow ? 'large' : 'medium')
+      : (isEvenRow ? 'medium' : 'large');
+
+    return (
+      <Animated.View
+        entering={FadeInUp.delay(250 + (index % 10) * 50).duration(320).easing(Easing.out(Easing.cubic))}
+        style={{
+          marginLeft: columnIndex === 0 ? 0 : CARD_GAP / 2,
+          marginRight: columnIndex === 0 ? CARD_GAP / 2 : 0,
+          marginBottom: CARD_GAP,
+        }}
+      >
+        <OutfitCard
+          id={item.id}
+          title={item.title}
+          image={item.sourceImage || ''}
+          direction={item.direction as any}
+          likes={item.likes}
+          onPress={() => handleCardPress(item)}
+          size={size}
+        />
+      </Animated.View>
+    );
+  }, []);
+
+  const renderHeader = useCallback(() => (
+    <View>
+      {/* Header */}
+      <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Text style={styles.title}>Explore</Text>
+      </Animated.View>
+
+      {/* Search */}
+      <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}>
+        <Input
+          placeholder="Search styles, occasions..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          icon={<MagnifyingGlass size={20} color={colors.text.tertiary} />}
+          containerStyle={styles.searchInput}
+        />
+      </Animated.View>
+
+      {/* Filter chips */}
+      <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterScroll}
+        >
+          {filterCategories.map((filter) => (
+            <Chip
+              key={filter}
+              label={filter}
+              selected={selectedFilter === filter}
+              onPress={() => handleFilterPress(filter)}
+              size="small"
+            />
+          ))}
+        </ScrollView>
+      </Animated.View>
+
+      {/* Loading skeletons */}
+      {loading && (
+        <View style={styles.gridContainer}>
+          <View style={styles.column}>
+            {[1, 2, 3].map((i) => <OutfitCardSkeleton key={i} />)}
+          </View>
+          <View style={styles.column}>
+            {[4, 5, 6].map((i) => <OutfitCardSkeleton key={i} />)}
+          </View>
+        </View>
+      )}
+
+      {/* Empty state */}
+      {!loading && filteredItems.length === 0 && (
+        <Animated.View entering={FadeInUp.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
+          <View style={styles.emptyIcon}>
+            <MagnifyingGlass size={32} color={colors.accent.primary} weight="thin" />
+          </View>
+          <Text style={styles.emptyTitle}>
+            {searchQuery ? 'No results found' : 'No looks yet'}
+          </Text>
+          <Text style={styles.emptySubtitle}>
+            {searchQuery
+              ? 'Try a different search term'
+              : 'Upload an outfit to be the first to share a look!'}
+          </Text>
+        </Animated.View>
+      )}
+    </View>
+  ), [searchQuery, selectedFilter, loading, filteredItems.length]);
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scrollView}
+      <MasonryFlashList
+        data={loading ? [] : filteredItems}
+        numColumns={2}
+        renderItem={renderOutfitItem}
+        estimatedItemSize={250}
+        ListHeaderComponent={renderHeader}
         contentContainerStyle={[
           styles.content,
           { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
@@ -203,110 +309,7 @@ export default function ExploreScreen() {
             tintColor={colors.accent.primary}
           />
         }
-      >
-        {/* Header */}
-        <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
-          <Text style={styles.title}>Explore</Text>
-        </Animated.View>
-
-        {/* Search */}
-        <Animated.View entering={FadeInDown.delay(150).duration(320).easing(Easing.out(Easing.cubic))}>
-          <Input
-            placeholder="Search styles, occasions..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            icon={<MagnifyingGlass size={20} color={colors.text.tertiary} />}
-            containerStyle={styles.searchInput}
-          />
-        </Animated.View>
-
-        {/* Filter chips */}
-        <Animated.View entering={FadeInDown.delay(200).duration(320).easing(Easing.out(Easing.cubic))}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterScroll}
-          >
-            {filterCategories.map((filter) => (
-              <Chip
-                key={filter}
-                label={filter}
-                selected={selectedFilter === filter}
-                onPress={() => handleFilterPress(filter)}
-                size="small"
-              />
-            ))}
-          </ScrollView>
-        </Animated.View>
-
-        {/* Loading skeletons */}
-        {loading && (
-          <View style={styles.gridContainer}>
-            <View style={styles.column}>
-              {[1, 2, 3].map((i) => <OutfitCardSkeleton key={i} />)}
-            </View>
-            <View style={styles.column}>
-              {[4, 5, 6].map((i) => <OutfitCardSkeleton key={i} />)}
-            </View>
-          </View>
-        )}
-
-        {/* Empty state */}
-        {!loading && filteredItems.length === 0 && (
-          <Animated.View entering={FadeInUp.duration(320).easing(Easing.out(Easing.cubic))} style={styles.emptyState}>
-            <Text style={styles.emptyTitle}>
-              {searchQuery ? 'No results found' : 'No looks yet'}
-            </Text>
-            <Text style={styles.emptySubtitle}>
-              {searchQuery
-                ? 'Try a different search term'
-                : 'Upload an outfit to be the first to share a look!'}
-            </Text>
-          </Animated.View>
-        )}
-
-        {/* Masonry Grid */}
-        {!loading && filteredItems.length > 0 && (
-          <View style={styles.gridContainer}>
-            <View style={styles.column}>
-              {leftCol.map((item, index) => (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInUp.delay(250 + index * 50).duration(320).easing(Easing.out(Easing.cubic))}
-                >
-                  <OutfitCard
-                    id={item.id}
-                    title={item.title}
-                    image={item.sourceImage || ''}
-                    direction={item.direction as any}
-                    likes={item.likes}
-                    onPress={() => handleCardPress(item)}
-                    size={index % 2 === 0 ? 'large' : 'medium'}
-                  />
-                </Animated.View>
-              ))}
-            </View>
-            <View style={styles.column}>
-              {rightCol.map((item, index) => (
-                <Animated.View
-                  key={item.id}
-                  entering={FadeInUp.delay(280 + index * 50).duration(320).easing(Easing.out(Easing.cubic))}
-                >
-                  <OutfitCard
-                    id={item.id}
-                    title={item.title}
-                    image={item.sourceImage || ''}
-                    direction={item.direction as any}
-                    likes={item.likes}
-                    onPress={() => handleCardPress(item)}
-                    size={index % 2 === 0 ? 'medium' : 'large'}
-                  />
-                </Animated.View>
-              ))}
-            </View>
-          </View>
-        )}
-      </ScrollView>
+      />
 
       {/* Product Action Sheet */}
       <Modal
@@ -316,33 +319,53 @@ export default function ExploreScreen() {
         onRequestClose={() => setActionSheet(null)}
       >
         <Pressable style={styles.sheetBackdrop} onPress={() => setActionSheet(null)}>
-          <View style={[styles.sheetCard, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={[styles.sheetCard, { paddingBottom: insets.bottom + 20 }]}>
+            <View style={styles.sheetHandle} />
             {actionSheet?.item.sourceImage ? (
-              <Image
-                source={{ uri: actionSheet.item.sourceImage }}
-                style={styles.sheetImage}
-                resizeMode="cover"
-              />
+              <View style={styles.sheetImageWrapper}>
+                <Image
+                  source={{ uri: actionSheet.item.sourceImage }}
+                  style={styles.sheetImage}
+                  resizeMode="cover"
+                />
+              </View>
             ) : null}
             <Text style={styles.sheetTitle} numberOfLines={2}>{actionSheet?.item.title}</Text>
             {(actionSheet?.item.vibes || []).length > 0 && (
-              <Text style={styles.sheetVibes}>{actionSheet?.item.vibes?.slice(0, 3).join(' · ')}</Text>
+              <View style={styles.sheetVibesRow}>
+                {actionSheet?.item.vibes?.slice(0, 3).map((v: string, i: number) => (
+                  <View key={i} style={styles.sheetVibePill}>
+                    <Text style={styles.sheetVibeText}>{v}</Text>
+                  </View>
+                ))}
+              </View>
             )}
             <Pressable
               style={styles.sheetBtn}
               onPress={() => handleTryOn(actionSheet!.item)}
+              accessibilityRole="button"
+              accessibilityLabel="Try this outfit on yourself"
             >
-              <UserFocus size={20} color={colors.text.inverse} weight="fill" />
-              <Text style={styles.sheetBtnText}>Try On Yourself</Text>
+              <LinearGradient
+                colors={[colors.accent.gradient1, colors.accent.gradient2]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.sheetBtnGradient}
+              >
+                <Sparkle size={18} color={colors.text.inverse} weight="fill" />
+                <Text style={styles.sheetBtnText}>Try On Yourself</Text>
+              </LinearGradient>
             </Pressable>
             <Pressable
               style={styles.sheetBtnOutline}
               onPress={() => handleShopLook(actionSheet?.item.shopUrl || '')}
+              accessibilityRole="link"
+              accessibilityLabel="Shop this look online"
             >
-              <ShoppingBag size={20} color={colors.accent.primary} />
+              <ShoppingBag size={18} color={colors.accent.primary} />
               <Text style={styles.sheetBtnOutlineText}>Shop This Look</Text>
             </Pressable>
-            <Pressable style={styles.sheetCancel} onPress={() => setActionSheet(null)}>
+            <Pressable style={styles.sheetCancel} onPress={() => setActionSheet(null)} accessibilityRole="button" accessibilityLabel="Close">
               <Text style={styles.sheetCancelText}>Cancel</Text>
             </Pressable>
           </View>
@@ -387,7 +410,16 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: 'center',
     paddingVertical: 60,
-    gap: 8,
+    gap: 12,
+  },
+  emptyIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: colors.accent.muted,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
     ...typography.headlineMedium,
@@ -398,10 +430,11 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
     textAlign: 'center',
     paddingHorizontal: 24,
+    lineHeight: 22,
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(30,25,20,0.6)',
+    backgroundColor: 'rgba(30,25,20,0.55)',
     justifyContent: 'flex-end',
   },
   sheetCard: {
@@ -409,36 +442,72 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 20,
-    gap: 10,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 16,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.card.border,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  sheetImageWrapper: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.card.border,
   },
   sheetImage: {
     width: '100%',
-    height: 160,
-    borderRadius: radius.xl,
-    marginBottom: 4,
+    height: 180,
   },
   sheetTitle: {
     ...typography.headlineLarge,
     color: colors.text.primary,
   },
-  sheetVibes: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-    marginBottom: 4,
+  sheetVibesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 2,
+  },
+  sheetVibePill: {
+    backgroundColor: colors.accent.muted,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.full,
+  },
+  sheetVibeText: {
+    ...typography.caption,
+    color: colors.accent.primary,
   },
   sheetBtn: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    marginTop: 4,
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  sheetBtnGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    backgroundColor: colors.accent.primary,
-    borderRadius: radius.lg,
     paddingVertical: 16,
-    marginTop: 4,
   },
   sheetBtnText: {
-    ...typography.headlineSmall,
+    ...typography.labelLarge,
     color: colors.text.inverse,
+    fontSize: 15,
   },
   sheetBtnOutline: {
     flexDirection: 'row',
@@ -446,17 +515,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     borderWidth: 1.5,
-    borderColor: colors.accent.primary,
-    borderRadius: radius.lg,
+    borderColor: colors.card.border,
+    borderRadius: radius.xl,
     paddingVertical: 14,
+    backgroundColor: colors.bg.secondary,
   },
   sheetBtnOutlineText: {
-    ...typography.headlineSmall,
+    ...typography.labelLarge,
     color: colors.accent.primary,
+    fontSize: 15,
   },
   sheetCancel: {
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   sheetCancelText: {
     ...typography.bodyMedium,

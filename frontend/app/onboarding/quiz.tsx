@@ -20,7 +20,7 @@ import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { setOnboardingQuiz } from '../../services/storage';
 import { useStore } from '../../store/useStore';
-import { updateProfile } from '../../services/api';
+import { updateProfile, saveUserPreferences } from '../../services/api';
 
 const OCCASIONS = [
   { label: 'Casual Daily', icon: CoffeeIcon },
@@ -95,9 +95,10 @@ export default function QuizScreen() {
     });
     // Sync quiz data to backend (fire-and-forget — user may not be authed yet)
     try {
-      await updateProfile({
-        style_preferences: [...aesthetics, ...occasions],
-      } as any);
+      await Promise.allSettled([
+        updateProfile({ style_preferences: [...aesthetics, ...occasions] } as any),
+        saveUserPreferences({ gender, occasions, aesthetics, budget }),
+      ]);
     } catch {}
     router.push('/onboarding/auth-choice');
   };

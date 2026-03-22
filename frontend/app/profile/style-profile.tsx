@@ -11,7 +11,7 @@ import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Check, Sparkle } from '../../icons';
+import { ArrowLeft, Check, Sparkle, DressIcon, MinimalistIcon, FlowerIcon, CapIcon, RoseIcon, SparklesMultiIcon, RainbowIcon, BriefcaseIcon, type IconProps } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
@@ -20,15 +20,15 @@ import { useStore } from '../../store/useStore';
 import type { StyleProfile } from '../../store/useStore';
 import { updateProfile } from '../../services/api';
 
-const STYLE_ARCHETYPES = [
-  { id: 'classic', label: 'Classic', emoji: '👗', desc: 'Timeless, polished, investment pieces' },
-  { id: 'minimalist', label: 'Minimalist', emoji: '⬜', desc: 'Clean lines, neutral palette, less is more' },
-  { id: 'bohemian', label: 'Bohemian', emoji: '🌸', desc: 'Free-spirited, earthy, layered textures' },
-  { id: 'streetwear', label: 'Streetwear', emoji: '🧢', desc: 'Urban, casual, logo-driven' },
-  { id: 'romantic', label: 'Romantic', emoji: '🌹', desc: 'Soft, feminine, floral, delicate details' },
-  { id: 'traditional', label: 'Traditional', emoji: '✨', desc: 'Cultural roots, embroidery, heritage pieces' },
-  { id: 'fusion', label: 'Fusion', emoji: '🎨', desc: 'East-meets-West, cultural remix' },
-  { id: 'power', label: 'Power Dresser', emoji: '💼', desc: 'Sharp tailoring, structured, commanding' },
+const STYLE_ARCHETYPES: { id: string; label: string; Icon: React.ComponentType<IconProps>; desc: string }[] = [
+  { id: 'classic', label: 'Classic', Icon: DressIcon, desc: 'Timeless, polished, investment pieces' },
+  { id: 'minimalist', label: 'Minimalist', Icon: MinimalistIcon, desc: 'Clean lines, neutral palette, less is more' },
+  { id: 'bohemian', label: 'Bohemian', Icon: FlowerIcon, desc: 'Free-spirited, earthy, layered textures' },
+  { id: 'streetwear', label: 'Streetwear', Icon: CapIcon, desc: 'Urban, casual, logo-driven' },
+  { id: 'romantic', label: 'Romantic', Icon: RoseIcon, desc: 'Soft, feminine, floral, delicate details' },
+  { id: 'traditional', label: 'Traditional', Icon: SparklesMultiIcon, desc: 'Cultural roots, embroidery, heritage pieces' },
+  { id: 'fusion', label: 'Fusion', Icon: RainbowIcon, desc: 'East-meets-West, cultural remix' },
+  { id: 'power', label: 'Power Dresser', Icon: BriefcaseIcon, desc: 'Sharp tailoring, structured, commanding' },
 ];
 
 const OCCASIONS = ['Daily Wear', 'Work/Office', 'Casual', 'Festive', 'Wedding Guest', 'Travel', 'Date Night'];
@@ -112,7 +112,7 @@ export default function StyleProfileScreen() {
                   style={[styles.archetypeCard, isSelected && styles.archetypeCardSelected]}
                   onPress={() => toggleArchetype(a.id)}
                 >
-                  <Text style={styles.archetypeEmoji}>{a.emoji}</Text>
+                  <a.Icon size={22} color={isSelected ? colors.accent.primary : colors.text.secondary} weight={isSelected ? 'fill' : 'regular'} />
                   <Text style={[styles.archetypeLabel, isSelected && styles.archetypeLabelSelected]}>{a.label}</Text>
                   <Text style={styles.archetypeDesc}>{a.desc}</Text>
                   {isSelected && (
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
     borderColor: colors.accent.primary,
     backgroundColor: colors.accent.muted,
   },
-  archetypeEmoji: { fontSize: 22, marginBottom: 4 },
+  archetypeEmoji: { marginBottom: 4 },
   archetypeLabel: { ...typography.headlineSmall, color: colors.text.secondary },
   archetypeLabelSelected: { color: colors.accent.primary },
   archetypeDesc: { ...typography.caption, color: colors.text.tertiary, lineHeight: 14 },

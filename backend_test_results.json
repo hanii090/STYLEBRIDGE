@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-03-16T22:56:46.616267",
+  "tests_run": 8,
+  "tests_passed": 7,
+  "success_rate": 87.5,
+  "detailed_results": {
+    "public_url_accessible": true,
+    "local_backend_functional": false,
+    "health_check": true,
+    "products_api": true,
+    "brands_api": true,
+    "scraper_status": true,
+    "ai_chat_api": true,
+    "ai_explore_translations": true,
+    "tryon_endpoint": true,
+    "fal_integration": false
+  },
+  "all_passed": false
+}
