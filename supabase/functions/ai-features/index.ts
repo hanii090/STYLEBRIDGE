@@ -10,7 +10,7 @@ const TEXT_MODEL = "meta-llama/Llama-3.3-70B-Instruct-Turbo";
 const VISION_MODEL = "meta-llama/Llama-3.2-90B-Vision-Instruct-Turbo";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
