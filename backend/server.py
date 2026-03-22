@@ -953,9 +953,19 @@ async def get_products(
     
     skip = (page - 1) * limit
     
-    cursor = products_collection.find(query, {"_id": 0}).sort("scraped_at", -1).skip(skip).limit(limit)
-    products = list(cursor)
-    total = products_collection.count_documents(query)
+    loop = asyncio.get_event_loop()
+
+    def fetch_data():
+        cursor = products_collection.find(query, {"_id": 0}).sort("scraped_at", -1).skip(skip).limit(limit)
+        return list(cursor)
+
+    def fetch_total():
+        return products_collection.count_documents(query)
+
+    products, total = await asyncio.gather(
+        loop.run_in_executor(None, fetch_data),
+        loop.run_in_executor(None, fetch_total)
+    )
     
     return ProductListResponse(
         products=[ProductResponse(id=p.get("product_id", ""), **{k: v for k, v in p.items() if k != "product_id" and k != "scraped_at"}) for p in products],
