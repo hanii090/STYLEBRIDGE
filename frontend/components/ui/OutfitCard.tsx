@@ -33,7 +33,7 @@ interface OutfitCardProps {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export const OutfitCard: React.FC<OutfitCardProps> = ({
+export const OutfitCard: React.FC<OutfitCardProps> = React.memo(function OutfitCard({
   id,
   title,
   image,
@@ -41,7 +41,7 @@ export const OutfitCard: React.FC<OutfitCardProps> = ({
   onPress,
   likes,
   size = 'medium',
-}) => {
+}) {
   const scale = useSharedValue(1);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -127,7 +127,7 @@ export const OutfitCard: React.FC<OutfitCardProps> = ({
       </LinearGradient>
     </AnimatedPressable>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
