@@ -14,7 +14,7 @@ load_dotenv()
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from pymongo import MongoClient
+from pymongo import MongoClient, UpdateOne
 import httpx
 from bs4 import BeautifulSoup
 
@@ -853,16 +853,19 @@ async def run_scraper():
             try:
                 products = await scrape_shopify_store(brand_id, brand_config, category)
                 
-                for product in products:
+                if products and products_collection is not None:
                     try:
-                        products_collection.update_one(
-                            {"product_id": product["product_id"]},
-                            {"$set": product},
-                            upsert=True
-                        )
-                        total_products += 1
+                        operations = [
+                            UpdateOne(
+                                {"product_id": p["product_id"]},
+                                {"$set": p},
+                                upsert=True
+                            ) for p in products
+                        ]
+                        products_collection.bulk_write(operations)
+                        total_products += len(products)
                     except Exception as e:
-                        print(f"Error saving product: {e}")
+                        print(f"Error bulk saving products: {e}")
                         
                 print(f"  {category['path']}: {len(products)} products")
                 await asyncio.sleep(1)  # Rate limiting
