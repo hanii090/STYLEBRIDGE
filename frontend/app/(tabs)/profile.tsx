@@ -5,6 +5,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   Pressable,
   Image,
   Switch,
@@ -416,14 +417,15 @@ export default function ProfileScreen() {
             </View>
           </View>
           
-          <ScrollView
+          {/* ⚡ Bolt: Replaced ScrollView + map with FlatList for O(1) memory complexity during horizontal scrolling via view recycling */}
+          <FlatList
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.savedScroll}
-          >
-            {displaySaved.map((item) => (
+            data={displaySaved}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
               <OutfitCard
-                key={item.id}
                 id={item.id}
                 title={item.title}
                 image={item.sourceImage}
@@ -431,8 +433,9 @@ export default function ProfileScreen() {
                 onPress={() => {}}
                 size="small"
               />
-            ))}
-          </ScrollView>
+            )}
+            initialNumToRender={3}
+          />
         </Animated.View>
 
         {/* AI Features */}
