@@ -7,6 +7,7 @@ import {
   Pressable,
   Image,
   ScrollView,
+  FlatList,
   Dimensions,
 } from 'react-native';
 import { File, Paths } from 'expo-file-system';
@@ -273,15 +274,17 @@ export default function TryOnResultScreen() {
         </View>
 
         {shopProducts.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
+          <>
+            {/* ⚡ Bolt: Replaced ScrollView + map with FlatList for view recycling to improve rendering performance for product cards */}
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.productScroll}
             style={{ marginBottom: 16 }}
-          >
-            {shopProducts.map((p: any) => (
+            data={shopProducts}
+            keyExtractor={(p) => p.id}
+            renderItem={({ item: p }: any) => (
               <Pressable
-                key={p.id}
                 style={styles.productCard}
                 onPress={() => openShopUrl(p.shop_url || '', { productId: p.id, brandId: p.brand_id, productName: p.name })}
               >
@@ -298,8 +301,10 @@ export default function TryOnResultScreen() {
                   {p.price_raw && <Text style={styles.productPrice}>{p.price_raw}</Text>}
                 </View>
               </Pressable>
-            ))}
-          </ScrollView>
+            )}
+            initialNumToRender={3}
+          />
+          </>
         )}
 
         <View style={styles.brandsGrid}>
