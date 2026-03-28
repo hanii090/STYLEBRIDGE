@@ -5,6 +5,7 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  FlatList,
   Pressable,
   ActivityIndicator,
 } from 'react-native';
@@ -99,32 +100,40 @@ export default function GenerateOutfitScreen() {
         {/* Occasion */}
         <Animated.View entering={FadeInDown.delay(80).duration(300).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionLabel}>Occasion</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {OCCASIONS.map((o) => (
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+            data={OCCASIONS}
+            keyExtractor={(item) => item}
+            renderItem={({ item: o }) => (
               <GlassChip
-                key={o}
                 label={o}
                 selected={selectedOccasion === o}
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setSelectedOccasion(o); }}
                 icon={o === 'Festive' || o === 'Wedding' ? <CalendarBlank size={13} color={selectedOccasion === o ? colors.text.inverse : colors.text.tertiary} /> : undefined}
               />
-            ))}
-          </ScrollView>
+            )}
+          />
         </Animated.View>
 
         {/* Mood */}
         <Animated.View entering={FadeInDown.delay(120).duration(300).easing(Easing.out(Easing.cubic))}>
           <Text style={styles.sectionLabel}>Mood</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {MOODS.map((m) => (
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+            data={MOODS}
+            keyExtractor={(item) => item}
+            renderItem={({ item: m }) => (
               <GlassChip
-                key={m}
                 label={m}
                 selected={selectedMood === m}
                 onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setSelectedMood(m); }}
               />
-            ))}
-          </ScrollView>
+            )}
+          />
         </Animated.View>
 
         {/* Generate button */}
