@@ -29,7 +29,7 @@ export async function hydrateStorage(): Promise<void> {
   }
 }
 
-const _store = {
+export const _store = {
   getString: (k: string): string | undefined => _map.get(k),
   set: (k: string, v: string): void => {
     _map.set(k, v);
