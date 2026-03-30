@@ -243,10 +243,6 @@ export default function RootLayout() {
               options={{ animation: 'slide_from_right' }}
             />
             <Stack.Screen
-              name="tryon/setup"
-              options={{ animation: 'slide_from_right' }}
-            />
-            <Stack.Screen
               name="tryon/result"
               options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             />
@@ -265,10 +261,6 @@ export default function RootLayout() {
             <Stack.Screen
               name="profile/style-profile"
               options={{ animation: 'slide_from_right' }}
-            />
-            <Stack.Screen
-              name="subscription"
-              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="paywall"

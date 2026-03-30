@@ -1,9 +1,12 @@
-# server.py - Zeba Fashion Backend with Pakistani Brand Scraper
+# server.py - Zeba Fashion Backend (Supabase edition)
 import os
 import re
 import json
 import asyncio
 import hashlib
+import random
+import base64 as b64_module
+import uuid
 from datetime import datetime, timezone
 from typing import Optional, List
 from contextlib import asynccontextmanager
@@ -11,37 +14,39 @@ from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 load_dotenv()
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import FastAPI, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from pymongo import MongoClient
 import httpx
 from bs4 import BeautifulSoup
 
-# ── Configuration ─────────────────────────────────────────────────────────────
-MONGO_URL = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
-DB_NAME = os.environ.get("DB_NAME", "zeba_fashion")
-
+# ── Supabase ──────────────────────────────────────────────────────────────────
 try:
-    client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=3000)
-    client.server_info()  # Force connection check
-    db = client[DB_NAME]
-    products_collection = db["products"]
-    brands_collection = db["brands"]
-    # Create indexes
-    products_collection.create_index("product_id", unique=True)
-    products_collection.create_index("brand_id")
-    products_collection.create_index("category")
-    products_collection.create_index("scraped_at")
-    print("[MongoDB] Connected successfully")
-except Exception as e:
-    print(f"[MongoDB] Not available ({e}). Running without product DB.")
-    client = None
-    db = None
-    products_collection = None
-    brands_collection = None
+    from supabase import create_client, Client as SupabaseClient
+    _supabase_pkg = True
+except ImportError:
+    _supabase_pkg = False
+    SupabaseClient = None  # type: ignore
 
-# ── Pakistani Fashion Brands Configuration ────────────────────────────────────
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "")
+SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
+
+db: Optional[SupabaseClient] = None  # type: ignore
+if _supabase_pkg and SUPABASE_URL and SUPABASE_SERVICE_KEY:
+    try:
+        db = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+        print("[Supabase] Client created")
+    except Exception as _e:
+        print(f"[Supabase] Init failed: {_e}")
+else:
+    print("[Supabase] Not configured — running in demo mode")
+
+# ── API Keys ──────────────────────────────────────────────────────────────────
+FAL_KEY = os.environ.get("FAL_KEY", "")
+REPLICATE_API_TOKEN = os.environ.get("REPLICATE_API_TOKEN", "")
+TOGETHER_API_KEY = os.environ.get("TOGETHER_API_KEY", "")
+
+# ── Pakistani Fashion Brands ──────────────────────────────────────────────────
 PAKISTANI_BRANDS = {
     "khaadi": {
         "name": "Khaadi",
@@ -49,9 +54,8 @@ PAKISTANI_BRANDS = {
         "categories": [
             {"path": "/ready-to-wear/women", "gender": "women"},
             {"path": "/ready-to-wear/men", "gender": "men"},
-            {"path": "/unstitched/women", "gender": "women"},
         ],
-        "logo": "https://pk.khaadi.com/media/logo/stores/1/khaadi-logo.svg"
+        "logo": "https://pk.khaadi.com/media/logo/stores/1/khaadi-logo.svg",
     },
     "sapphire": {
         "name": "Sapphire",
@@ -60,7 +64,7 @@ PAKISTANI_BRANDS = {
             {"path": "/women/ready-to-wear", "gender": "women"},
             {"path": "/men/ready-to-wear", "gender": "men"},
         ],
-        "logo": "https://pk.sapphireonline.pk/media/logo/stores/1/sapphire.svg"
+        "logo": "https://pk.sapphireonline.pk/media/logo/stores/1/sapphire.svg",
     },
     "gul_ahmed": {
         "name": "Gul Ahmed",
@@ -69,7 +73,7 @@ PAKISTANI_BRANDS = {
             {"path": "/women/ready-to-wear.html", "gender": "women"},
             {"path": "/men/ready-to-wear.html", "gender": "men"},
         ],
-        "logo": "https://www.gulahmedshop.com/media/logo/stores/1/ideas-logo.png"
+        "logo": "https://www.gulahmedshop.com/media/logo/stores/1/ideas-logo.png",
     },
     "alkaram": {
         "name": "Alkaram Studio",
@@ -78,7 +82,7 @@ PAKISTANI_BRANDS = {
             {"path": "/women/ready-to-wear", "gender": "women"},
             {"path": "/men/ready-to-wear", "gender": "men"},
         ],
-        "logo": "https://www.alkaramstudio.com/media/logo/stores/1/logo.png"
+        "logo": "https://www.alkaramstudio.com/media/logo/stores/1/logo.png",
     },
     "limelight": {
         "name": "Limelight",
@@ -87,7 +91,7 @@ PAKISTANI_BRANDS = {
             {"path": "/pret", "gender": "women"},
             {"path": "/menswear", "gender": "men"},
         ],
-        "logo": "https://www.limelight.pk/cdn/shop/files/Logo.svg"
+        "logo": "https://www.limelight.pk/cdn/shop/files/Logo.svg",
     },
     "bonanza_satrangi": {
         "name": "Bonanza Satrangi",
@@ -96,7 +100,7 @@ PAKISTANI_BRANDS = {
             {"path": "/collections/women-stitched", "gender": "women"},
             {"path": "/collections/men-stitched", "gender": "men"},
         ],
-        "logo": "https://bonanzasatrangi.com/cdn/shop/files/logo.svg"
+        "logo": "https://bonanzasatrangi.com/cdn/shop/files/logo.svg",
     },
     "nishat_linen": {
         "name": "Nishat Linen",
@@ -105,7 +109,7 @@ PAKISTANI_BRANDS = {
             {"path": "/collections/women-ready-to-wear", "gender": "women"},
             {"path": "/collections/men", "gender": "men"},
         ],
-        "logo": "https://nishatlinen.com/cdn/shop/files/logo.svg"
+        "logo": "https://nishatlinen.com/cdn/shop/files/logo.svg",
     },
     "sana_safinaz": {
         "name": "Sana Safinaz",
@@ -113,7 +117,7 @@ PAKISTANI_BRANDS = {
         "categories": [
             {"path": "/collections/ready-to-wear", "gender": "women"},
         ],
-        "logo": "https://www.sanasafinaz.com/cdn/shop/files/logo.svg"
+        "logo": "https://www.sanasafinaz.com/cdn/shop/files/logo.svg",
     },
     "maria_b": {
         "name": "Maria.B",
@@ -121,15 +125,7 @@ PAKISTANI_BRANDS = {
         "categories": [
             {"path": "/collections/ready-to-wear", "gender": "women"},
         ],
-        "logo": "https://www.mariab.pk/cdn/shop/files/mariab-logo.svg"
-    },
-    "zellbury": {
-        "name": "Zellbury",
-        "base_url": "https://www.zellbury.com",
-        "categories": [
-            {"path": "/collections/stitched", "gender": "women"},
-        ],
-        "logo": "https://www.zellbury.com/cdn/shop/files/logo.svg"
+        "logo": "https://www.mariab.pk/cdn/shop/files/mariab-logo.svg",
     },
     "edenrobe": {
         "name": "Edenrobe",
@@ -138,7 +134,7 @@ PAKISTANI_BRANDS = {
             {"path": "/collections/women", "gender": "women"},
             {"path": "/collections/men", "gender": "men"},
         ],
-        "logo": "https://www.edenrobe.com/cdn/shop/files/logo.svg"
+        "logo": "https://www.edenrobe.com/cdn/shop/files/logo.svg",
     },
     "outfitters": {
         "name": "Outfitters",
@@ -147,11 +143,11 @@ PAKISTANI_BRANDS = {
             {"path": "/collections/women", "gender": "women"},
             {"path": "/collections/men", "gender": "men"},
         ],
-        "logo": "https://outfitters.com.pk/cdn/shop/files/logo.svg"
+        "logo": "https://outfitters.com.pk/cdn/shop/files/logo.svg",
     },
 }
 
-# ── Demo Products (Fallback when scraping fails) ──────────────────────────────
+# ── Demo Products (fallback when Supabase is empty / unavailable) ─────────────
 DEMO_PRODUCTS = [
     {
         "product_id": "demo_khaadi_001",
@@ -169,21 +165,6 @@ DEMO_PRODUCTS = [
         "fabric": "Lawn",
     },
     {
-        "product_id": "demo_khaadi_002",
-        "name": "Digital Print Cotton Kurta",
-        "brand_id": "khaadi",
-        "brand_name": "Khaadi",
-        "category": "women",
-        "price_pkr": 4990,
-        "price_gbp": 14.99,
-        "images": ["https://pk.khaadi.com/media/catalog/product/k/k/kk24007-blue-01.jpg"],
-        "shop_url": "https://pk.khaadi.com/ready-to-wear/women",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Office"],
-        "colors": ["Blue"],
-        "fabric": "Cotton",
-    },
-    {
         "product_id": "demo_sapphire_001",
         "name": "Printed Cambric Suit",
         "brand_id": "sapphire",
@@ -197,36 +178,6 @@ DEMO_PRODUCTS = [
         "occasion_tags": ["Casual", "Summer"],
         "colors": ["Pink", "White"],
         "fabric": "Cambric",
-    },
-    {
-        "product_id": "demo_gul_ahmed_001",
-        "name": "Jacquard Embroidered Kameez",
-        "brand_id": "gul_ahmed",
-        "brand_name": "Gul Ahmed",
-        "category": "women",
-        "price_pkr": 8990,
-        "price_gbp": 25.99,
-        "images": ["https://www.gulahmedshop.com/media/catalog/product/w/g/wgs-32156_1.jpg"],
-        "shop_url": "https://www.gulahmedshop.com/women/ready-to-wear.html",
-        "in_stock": True,
-        "occasion_tags": ["Formal", "Wedding", "Eid"],
-        "colors": ["Maroon"],
-        "fabric": "Jacquard",
-    },
-    {
-        "product_id": "demo_alkaram_001",
-        "name": "Printed Lawn 2-Piece",
-        "brand_id": "alkaram",
-        "brand_name": "Alkaram Studio",
-        "category": "women",
-        "price_pkr": 5490,
-        "price_gbp": 15.99,
-        "images": ["https://www.alkaramstudio.com/media/catalog/product/s/s/ss-04-24-blue-01.jpg"],
-        "shop_url": "https://www.alkaramstudio.com/women/ready-to-wear",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Summer"],
-        "colors": ["Blue", "Yellow"],
-        "fabric": "Lawn",
     },
     {
         "product_id": "demo_maria_b_001",
@@ -296,7 +247,7 @@ DEMO_PRODUCTS = [
         "category": "men",
         "price_pkr": 7990,
         "price_gbp": 22.99,
-        "images": ["https://www.edenrobe.com/cdn/shop/products/EMTKS23-70235-NVY-01.jpg"],
+        "images": ["https://cdn.shopify.com/s/files/1/0841/3796/7889/files/EMTKS6-41249_9_thumbnail.webp"],
         "shop_url": "https://www.edenrobe.com/collections/men",
         "in_stock": True,
         "occasion_tags": ["Formal", "Eid", "Wedding"],
@@ -304,18 +255,48 @@ DEMO_PRODUCTS = [
         "fabric": "Cotton",
     },
     {
-        "product_id": "demo_bonanza_001",
-        "name": "Printed Lawn 3-Piece",
-        "brand_id": "bonanza_satrangi",
-        "brand_name": "Bonanza Satrangi",
+        "product_id": "demo_khaadi_m001",
+        "name": "Men's Embroidered Kameez Shalwar",
+        "brand_id": "khaadi",
+        "brand_name": "Khaadi",
+        "category": "men",
+        "price_pkr": 6990,
+        "price_gbp": 19.99,
+        "images": ["https://pk.khaadi.com/media/catalog/product/k/m/km240201-white-01.jpg"],
+        "shop_url": "https://pk.khaadi.com/men/kameez-shalwar.html",
+        "in_stock": True,
+        "occasion_tags": ["Eid", "Formal", "Wedding"],
+        "colors": ["Off White", "Gold"],
+        "fabric": "Cotton",
+    },
+    {
+        "product_id": "demo_gul_ahmed_001",
+        "name": "Jacquard Embroidered Kameez",
+        "brand_id": "gul_ahmed",
+        "brand_name": "Gul Ahmed",
         "category": "women",
-        "price_pkr": 4290,
-        "price_gbp": 12.99,
-        "images": ["https://bonanzasatrangi.com/cdn/shop/products/D2341L-MNT-01.jpg"],
-        "shop_url": "https://bonanzasatrangi.com/collections/women-stitched",
+        "price_pkr": 8990,
+        "price_gbp": 25.99,
+        "images": ["https://www.gulahmedshop.com/media/catalog/product/w/g/wgs-32156_1.jpg"],
+        "shop_url": "https://www.gulahmedshop.com/women/ready-to-wear.html",
+        "in_stock": True,
+        "occasion_tags": ["Formal", "Wedding", "Eid"],
+        "colors": ["Maroon"],
+        "fabric": "Jacquard",
+    },
+    {
+        "product_id": "demo_alkaram_001",
+        "name": "Printed Lawn 2-Piece",
+        "brand_id": "alkaram",
+        "brand_name": "Alkaram Studio",
+        "category": "women",
+        "price_pkr": 5490,
+        "price_gbp": 15.99,
+        "images": ["https://www.alkaramstudio.com/media/catalog/product/s/s/ss-04-24-blue-01.jpg"],
+        "shop_url": "https://www.alkaramstudio.com/women/ready-to-wear",
         "in_stock": True,
         "occasion_tags": ["Casual", "Summer"],
-        "colors": ["Mint"],
+        "colors": ["Blue", "Yellow"],
         "fabric": "Lawn",
     },
     {
@@ -334,385 +315,24 @@ DEMO_PRODUCTS = [
         "fabric": "Cotton",
     },
     {
-        "product_id": "demo_zellbury_001",
-        "name": "Embroidered Lawn Suit",
-        "brand_id": "zellbury",
-        "brand_name": "Zellbury",
-        "category": "women",
-        "price_pkr": 3290,
-        "price_gbp": 9.99,
-        "images": ["https://www.zellbury.com/cdn/shop/products/WPS24-05-Coral-01.jpg"],
-        "shop_url": "https://www.zellbury.com/collections/stitched",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Summer"],
-        "colors": ["Coral"],
-        "fabric": "Lawn",
-    },
-    # Additional products for variety
-    {
-        "product_id": "demo_khaadi_003",
-        "name": "Embroidered Chiffon Formal",
-        "brand_id": "khaadi",
-        "brand_name": "Khaadi",
-        "category": "women",
-        "price_pkr": 15990,
-        "price_gbp": 45.99,
-        "images": ["https://pk.khaadi.com/media/catalog/product/placeholder/default/placeholder_1.jpg"],
-        "shop_url": "https://pk.khaadi.com/ready-to-wear/women",
-        "in_stock": True,
-        "occasion_tags": ["Formal", "Wedding", "Party"],
-        "colors": ["Maroon", "Gold"],
-        "fabric": "Chiffon",
-    },
-    {
-        "product_id": "demo_sapphire_002",
-        "name": "Silk Embroidered Kurta",
-        "brand_id": "sapphire",
-        "brand_name": "Sapphire",
-        "category": "women",
-        "price_pkr": 8990,
-        "price_gbp": 25.99,
-        "images": ["https://pk.sapphireonline.pk/cdn/shop/products/01_2.jpg"],
-        "shop_url": "https://pk.sapphireonline.pk/women/ready-to-wear",
-        "in_stock": True,
-        "occasion_tags": ["Formal", "Eid"],
-        "colors": ["Navy", "Silver"],
-        "fabric": "Silk",
-    },
-    {
-        "product_id": "demo_maria_b_002",
-        "name": "Cotton Silk Party Wear",
-        "brand_id": "maria_b",
-        "brand_name": "Maria.B",
-        "category": "women",
-        "price_pkr": 18990,
-        "price_gbp": 54.99,
-        "images": ["https://www.mariab.pk/cdn/shop/products/MPC-23-402-Teal-01.jpg"],
-        "shop_url": "https://www.mariab.pk/collections/ready-to-wear",
-        "in_stock": True,
-        "occasion_tags": ["Party", "Formal", "Eid"],
-        "colors": ["Teal", "Gold"],
-        "fabric": "Cotton Silk",
-    },
-    {
-        "product_id": "demo_gul_ahmed_002",
-        "name": "Printed Lawn 2-Piece",
-        "brand_id": "gul_ahmed",
-        "brand_name": "Gul Ahmed",
-        "category": "women",
-        "price_pkr": 4990,
-        "price_gbp": 14.99,
-        "images": ["https://www.gulahmedshop.com/media/catalog/product/w/g/wgs-32157_1.jpg"],
-        "shop_url": "https://www.gulahmedshop.com/women/ready-to-wear.html",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Summer"],
-        "colors": ["Yellow", "Green"],
-        "fabric": "Lawn",
-    },
-    {
-        "product_id": "demo_alkaram_002",
-        "name": "Digital Print Kurta",
-        "brand_id": "alkaram",
-        "brand_name": "Alkaram Studio",
-        "category": "women",
-        "price_pkr": 3990,
-        "price_gbp": 11.99,
-        "images": ["https://www.alkaramstudio.com/media/catalog/product/s/s/ss-04-24-pink-01.jpg"],
-        "shop_url": "https://www.alkaramstudio.com/women/ready-to-wear",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Office"],
-        "colors": ["Pink"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_sana_safinaz_002",
-        "name": "Organza Formal Collection",
-        "brand_id": "sana_safinaz",
-        "brand_name": "Sana Safinaz",
-        "category": "women",
-        "price_pkr": 22990,
-        "price_gbp": 65.99,
-        "images": ["https://www.sanasafinaz.com/cdn/shop/products/H231-004A-AG-01.jpg"],
-        "shop_url": "https://www.sanasafinaz.com/collections/ready-to-wear",
-        "in_stock": True,
-        "occasion_tags": ["Wedding", "Formal", "Party"],
-        "colors": ["Ivory", "Gold"],
-        "fabric": "Organza",
-    },
-    {
-        "product_id": "demo_limelight_002",
-        "name": "Embroidered Lawn Top",
-        "brand_id": "limelight",
-        "brand_name": "Limelight",
-        "category": "women",
-        "price_pkr": 2990,
-        "price_gbp": 8.99,
-        "images": ["https://www.limelight.pk/cdn/shop/products/P4397-SLB-GRN-01.jpg"],
-        "shop_url": "https://www.limelight.pk/pret",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Summer"],
-        "colors": ["Green"],
-        "fabric": "Lawn",
-    },
-    {
-        "product_id": "demo_outfitters_002",
-        "name": "Cotton Kurta Shalwar",
-        "brand_id": "outfitters",
-        "brand_name": "Outfitters",
-        "category": "men",
-        "price_pkr": 4990,
-        "price_gbp": 14.99,
-        "images": ["https://outfitters.com.pk/cdn/shop/products/F0435107-214-01.jpg"],
-        "shop_url": "https://outfitters.com.pk/collections/men",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Eid"],
-        "colors": ["Beige"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_edenrobe_002",
-        "name": "Formal Waistcoat Set",
-        "brand_id": "edenrobe",
-        "brand_name": "Edenrobe",
-        "category": "men",
-        "price_pkr": 12990,
-        "price_gbp": 37.99,
-        "images": ["https://www.edenrobe.com/cdn/shop/products/EMTKS23-70236-BLK-01.jpg"],
-        "shop_url": "https://www.edenrobe.com/collections/men",
-        "in_stock": True,
-        "occasion_tags": ["Formal", "Wedding", "Eid"],
-        "colors": ["Black", "Gold"],
-        "fabric": "Blended",
-    },
-    {
-        "product_id": "demo_bonanza_002",
-        "name": "Cambric 3-Piece Suit",
+        "product_id": "demo_bonanza_001",
+        "name": "Printed Lawn 3-Piece",
         "brand_id": "bonanza_satrangi",
         "brand_name": "Bonanza Satrangi",
         "category": "women",
-        "price_pkr": 5290,
-        "price_gbp": 15.99,
-        "images": ["https://bonanzasatrangi.com/cdn/shop/products/D2342L-BLU-01.jpg"],
-        "shop_url": "https://bonanzasatrangi.com/collections/women-stitched",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Office"],
-        "colors": ["Blue"],
-        "fabric": "Cambric",
-    },
-    {
-        "product_id": "demo_nishat_002",
-        "name": "Embroidered Lawn 3-Piece",
-        "brand_id": "nishat_linen",
-        "brand_name": "Nishat Linen",
-        "category": "women",
-        "price_pkr": 6990,
-        "price_gbp": 19.99,
-        "images": ["https://nishatlinen.com/cdn/shop/products/42401144-Grn-01.jpg"],
-        "shop_url": "https://nishatlinen.com/collections/women-ready-to-wear",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Summer", "Eid"],
-        "colors": ["Green", "White"],
-        "fabric": "Lawn",
-    },
-    {
-        "product_id": "demo_zellbury_002",
-        "name": "Printed Kurti",
-        "brand_id": "zellbury",
-        "brand_name": "Zellbury",
-        "category": "women",
-        "price_pkr": 1990,
-        "price_gbp": 5.99,
-        "images": ["https://www.zellbury.com/cdn/shop/products/WPS24-06-Ylw-01.jpg"],
-        "shop_url": "https://www.zellbury.com/collections/stitched",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Office"],
-        "colors": ["Yellow"],
-        "fabric": "Cotton",
-    },
-    # ── Men's Products ────────────────────────────────────────────────────────
-    {
-        "product_id": "demo_edenrobe_m003",
-        "name": "Men's Coffee Brown Kurta Shalwar",
-        "brand_id": "edenrobe",
-        "brand_name": "Edenrobe",
-        "category": "men",
-        "price_pkr": 7992,
-        "price_gbp": 22.99,
-        "images": ["https://cdn.shopify.com/s/files/1/0841/3796/7889/files/EMTKS6-41249_9_thumbnail.webp?v=1773644195"],
-        "shop_url": "https://edenrobe.com/products/mens-coffee-brown-kurta-shalwar-emtks6-41249",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Eid", "Friday Prayer"],
-        "colors": ["Brown"],
-        "fabric": "Blended",
-    },
-    {
-        "product_id": "demo_edenrobe_m004",
-        "name": "Men's Cream Shalwar Kameez",
-        "brand_id": "edenrobe",
-        "brand_name": "Edenrobe",
-        "category": "men",
-        "price_pkr": 8793,
-        "price_gbp": 24.99,
-        "images": ["https://cdn.shopify.com/s/files/1/0841/3796/7889/files/EMTKS5-41202_1.webp"],
-        "shop_url": "https://edenrobe.com/products/mens-cream-kurta-shalwar-emtks5-41202",
-        "in_stock": True,
-        "occasion_tags": ["Eid", "Formal", "Friday Prayer"],
-        "colors": ["Cream"],
-        "fabric": "Wash & Wear",
-    },
-    {
-        "product_id": "demo_edenrobe_m005",
-        "name": "Men's Brown Shalwar Kameez",
-        "brand_id": "edenrobe",
-        "brand_name": "Edenrobe",
-        "category": "men",
-        "price_pkr": 7992,
-        "price_gbp": 22.99,
-        "images": ["https://cdn.shopify.com/s/files/1/0841/3796/7889/files/EMTKS5-41211_1.webp"],
-        "shop_url": "https://edenrobe.com/products/mens-brown-kurta-shalwar-emtks5-41211",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Eid"],
-        "colors": ["Brown"],
-        "fabric": "Blended",
-    },
-    {
-        "product_id": "demo_outfitters_m003",
-        "name": "Men's Cotton Kurta - Olive Green",
-        "brand_id": "outfitters",
-        "brand_name": "Outfitters",
-        "category": "men",
-        "price_pkr": 3490,
-        "price_gbp": 9.99,
-        "images": ["https://cdn.shopify.com/s/files/1/0510/7834/9806/products/F0435106-213-01_540x.jpg"],
-        "shop_url": "https://outfitters.com.pk/collections/men-ethnic-wear",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Summer"],
-        "colors": ["Olive"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_outfitters_m004",
-        "name": "Men's White Kurta Pajama Set",
-        "brand_id": "outfitters",
-        "brand_name": "Outfitters",
-        "category": "men",
-        "price_pkr": 5990,
-        "price_gbp": 16.99,
-        "images": ["https://cdn.shopify.com/s/files/1/0510/7834/9806/products/F0435107-214-01_540x.jpg"],
-        "shop_url": "https://outfitters.com.pk/collections/men-ethnic-wear",
-        "in_stock": True,
-        "occasion_tags": ["Eid", "Formal", "Friday Prayer"],
-        "colors": ["White"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_khaadi_m001",
-        "name": "Men's Embroidered Kameez Shalwar - Off White",
-        "brand_id": "khaadi",
-        "brand_name": "Khaadi",
-        "category": "men",
-        "price_pkr": 6990,
-        "price_gbp": 19.99,
-        "images": ["https://pk.khaadi.com/media/catalog/product/k/m/km240201-white-01.jpg"],
-        "shop_url": "https://pk.khaadi.com/men/kameez-shalwar.html",
-        "in_stock": True,
-        "occasion_tags": ["Eid", "Formal", "Wedding"],
-        "colors": ["Off White", "Gold"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_khaadi_m002",
-        "name": "Men's Printed Kurta - Navy",
-        "brand_id": "khaadi",
-        "brand_name": "Khaadi",
-        "category": "men",
-        "price_pkr": 4490,
-        "price_gbp": 12.99,
-        "images": ["https://pk.khaadi.com/media/catalog/product/k/m/km240103-navy-01.jpg"],
-        "shop_url": "https://pk.khaadi.com/men/kurta.html",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Office"],
-        "colors": ["Navy"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_gul_ahmed_m001",
-        "name": "Men's Wash & Wear Suit - Grey",
-        "brand_id": "gul_ahmed",
-        "brand_name": "Gul Ahmed",
-        "category": "men",
-        "price_pkr": 6490,
-        "price_gbp": 18.99,
-        "images": ["https://www.gulahmedshop.com/media/catalog/product/m/k/mksp-32028_1_.jpg"],
-        "shop_url": "https://www.gulahmedshop.com/men/ready-to-wear.html",
-        "in_stock": True,
-        "occasion_tags": ["Office", "Casual", "Friday Prayer"],
-        "colors": ["Grey"],
-        "fabric": "Wash & Wear",
-    },
-    {
-        "product_id": "demo_gul_ahmed_m002",
-        "name": "Men's Embroidered Kurta - White",
-        "brand_id": "gul_ahmed",
-        "brand_name": "Gul Ahmed",
-        "category": "men",
-        "price_pkr": 7990,
-        "price_gbp": 22.99,
-        "images": ["https://www.gulahmedshop.com/media/catalog/product/m/k/mkse-32015_1_.jpg"],
-        "shop_url": "https://www.gulahmedshop.com/men/ready-to-wear.html",
-        "in_stock": True,
-        "occasion_tags": ["Eid", "Formal", "Wedding"],
-        "colors": ["White"],
-        "fabric": "Cotton",
-    },
-    {
-        "product_id": "demo_sapphire_m001",
-        "name": "Men's Textured Kameez Shalwar - Charcoal",
-        "brand_id": "sapphire",
-        "brand_name": "Sapphire",
-        "category": "men",
-        "price_pkr": 5490,
-        "price_gbp": 15.99,
-        "images": ["https://cdn.shopify.com/s/files/1/0098/1374/4553/products/SMKS-0014-CHR-01_540x.jpg"],
-        "shop_url": "https://pk.sapphireonline.pk/products/mens-textured-kameez-shalwar-charcoal",
-        "in_stock": True,
-        "occasion_tags": ["Office", "Casual"],
-        "colors": ["Charcoal"],
-        "fabric": "Blended",
-    },
-    {
-        "product_id": "demo_nishat_m001",
-        "name": "Men's Linen Kurta Shalwar - Olive",
-        "brand_id": "nishat_linen",
-        "brand_name": "Nishat Linen",
-        "category": "men",
-        "price_pkr": 5990,
-        "price_gbp": 17.99,
-        "images": ["https://nishatlinen.com/cdn/shop/products/42301058-Olv-01_540x.jpg"],
-        "shop_url": "https://nishatlinen.com/collections/men",
-        "in_stock": True,
-        "occasion_tags": ["Casual", "Eid", "Office"],
-        "colors": ["Olive"],
-        "fabric": "Linen",
-    },
-    {
-        "product_id": "demo_bonanza_m001",
-        "name": "Men's Embroidered Kameez Shalwar - Sky Blue",
-        "brand_id": "bonanza_satrangi",
-        "brand_name": "Bonanza Satrangi",
-        "category": "men",
         "price_pkr": 4290,
         "price_gbp": 12.99,
-        "images": ["https://bonanzasatrangi.com/cdn/shop/products/ME6205-S-BLUE-01_540x.jpg"],
-        "shop_url": "https://bonanzasatrangi.com/collections/men-stitched",
+        "images": ["https://bonanzasatrangi.com/cdn/shop/products/D2341L-MNT-01.jpg"],
+        "shop_url": "https://bonanzasatrangi.com/collections/women-stitched",
         "in_stock": True,
-        "occasion_tags": ["Casual", "Summer", "Eid"],
-        "colors": ["Sky Blue"],
-        "fabric": "Cotton",
+        "occasion_tags": ["Casual", "Summer"],
+        "colors": ["Mint"],
+        "fabric": "Lawn",
     },
 ]
 
 # ── Pydantic Models ───────────────────────────────────────────────────────────
+
 class ProductResponse(BaseModel):
     id: str
     name: str
@@ -734,39 +354,228 @@ class ProductListResponse(BaseModel):
     page: int
     limit: int
 
-class BrandResponse(BaseModel):
-    id: str
-    name: str
-    logo: Optional[str] = None
-    product_count: int = 0
+class TryOnRequest(BaseModel):
+    user_photo_base64: str
+    outfit_image_base64: str
 
-# ── Scraper Functions ─────────────────────────────────────────────────────────
+class TryOnResponse(BaseModel):
+    success: bool
+    generated_image_base64: str = ""
+    generated_image_url: Optional[str] = None
+    match_assessment: str = ""
+    error: Optional[str] = None
+
+class ChatRequest(BaseModel):
+    messages: List[dict]
+    context: Optional[str] = None
+    gender: Optional[str] = None
+
+class ChatResponse(BaseModel):
+    success: bool
+    message: str = ""
+    error: Optional[str] = None
+
+class OutfitGenerateRequest(BaseModel):
+    prompt: str
+    style: Optional[str] = None
+    gender: Optional[str] = None
+
+class OutfitGenerateResponse(BaseModel):
+    success: bool
+    suggestions: List[dict] = []
+    error: Optional[str] = None
+
+class ColorAnalysisRequest(BaseModel):
+    image_base64: Optional[str] = None
+    messages: Optional[List[dict]] = None
+
+class ColorAnalysisResponse(BaseModel):
+    success: bool
+    color_profile: Optional[dict] = None
+    error: Optional[str] = None
+
+class ExploreTranslationsResponse(BaseModel):
+    translations: List[dict]
+
+class UserPreferencesRequest(BaseModel):
+    user_id: Optional[str] = None
+    gender: Optional[str] = None
+    occasions: Optional[List[str]] = None
+    aesthetics: Optional[List[str]] = None
+    budget: Optional[str] = None
+    color_profile: Optional[dict] = None
+    saved_brands: Optional[List[str]] = None
+
+class UserPreferencesResponse(BaseModel):
+    success: bool
+    preferences: Optional[dict] = None
+    recommendations: Optional[List[dict]] = None
+
+# ── Supabase Helpers ──────────────────────────────────────────────────────────
+
+def _row_to_product_response(p: dict) -> ProductResponse:
+    return ProductResponse(
+        id=p.get("product_id", ""),
+        name=p.get("name", ""),
+        brand_id=p.get("brand_id", ""),
+        brand_name=p.get("brand_name", ""),
+        category=p.get("category", ""),
+        price_pkr=p.get("price_pkr"),
+        price_gbp=p.get("price_gbp"),
+        images=p.get("images") or [],
+        shop_url=p.get("shop_url", ""),
+        in_stock=p.get("in_stock", True),
+        occasion_tags=p.get("occasion_tags") or [],
+        colors=p.get("colors") or [],
+        fabric=p.get("fabric"),
+    )
+
+
+def _db_get_products(
+    q: Optional[str] = None,
+    brand_id: Optional[str] = None,
+    category: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    page: int = 1,
+    limit: int = 20,
+) -> tuple[List[dict], int]:
+    """Query products from Supabase. Returns (rows, total)."""
+    if db is None:
+        return [], 0
+    try:
+        query = db.table("products").select("*", count="exact").eq("in_stock", True)
+        if q:
+            query = query.ilike("name", f"%{q}%")
+        if brand_id:
+            query = query.eq("brand_id", brand_id)
+        if category:
+            query = query.eq("category", category)
+        if min_price is not None:
+            query = query.gte("price_pkr", min_price)
+        if max_price is not None:
+            query = query.lte("price_pkr", max_price)
+        result = query.order("scraped_at", desc=True).range((page - 1) * limit, page * limit - 1).execute()
+        return result.data or [], result.count or 0
+    except Exception as e:
+        print(f"[Supabase] get_products error: {e}")
+        return [], 0
+
+
+def _db_get_brands() -> List[dict]:
+    """Get distinct brands with product counts from Supabase."""
+    if db is None:
+        return []
+    try:
+        result = db.table("products").select("brand_id, brand_name").eq("in_stock", True).execute()
+        brand_map: dict = {}
+        for row in (result.data or []):
+            bid = row["brand_id"]
+            if bid not in brand_map:
+                brand_map[bid] = {"id": bid, "name": row["brand_name"], "count": 0}
+            brand_map[bid]["count"] += 1
+        brands = sorted(brand_map.values(), key=lambda b: b["count"], reverse=True)
+        # Attach logos from config
+        for b in brands:
+            cfg = PAKISTANI_BRANDS.get(b["id"], {})
+            b["logo"] = cfg.get("logo")
+        return brands
+    except Exception as e:
+        print(f"[Supabase] get_brands error: {e}")
+        return []
+
+
+def _db_get_random_products(gender: Optional[str] = None, count: int = 20) -> List[dict]:
+    """Get random products for Explore feed."""
+    if db is None:
+        return []
+    try:
+        query = db.table("products").select("*").eq("in_stock", True)
+        if gender:
+            query = query.eq("category", gender.strip().lower())
+        result = query.limit(100).execute()
+        rows = result.data or []
+        random.shuffle(rows)
+        return rows[:count]
+    except Exception as e:
+        print(f"[Supabase] get_random_products error: {e}")
+        return []
+
+
+def _db_upsert_product(product: dict) -> bool:
+    """Upsert a scraped product into Supabase."""
+    if db is None:
+        return False
+    try:
+        # Convert datetime objects to ISO strings
+        if isinstance(product.get("scraped_at"), datetime):
+            product["scraped_at"] = product["scraped_at"].isoformat()
+        db.table("products").upsert(product, on_conflict="product_id").execute()
+        return True
+    except Exception as e:
+        print(f"[Supabase] upsert_product error: {e}")
+        return False
+
+
+def _db_get_total_products() -> tuple[int, dict]:
+    """Get total product count and breakdown by brand."""
+    if db is None:
+        return 0, {}
+    try:
+        result = db.table("products").select("brand_id", count="exact").execute()
+        total = result.count or 0
+        by_brand: dict = {}
+        for row in (result.data or []):
+            bid = row["brand_id"]
+            by_brand[bid] = by_brand.get(bid, 0) + 1
+        return total, by_brand
+    except Exception as e:
+        print(f"[Supabase] get_total_products error: {e}")
+        return 0, {}
+
+
+def _db_seed_demo_products():
+    """Seed demo products into Supabase if the table is empty."""
+    if db is None:
+        return
+    try:
+        result = db.table("products").select("product_id", count="exact").execute()
+        if (result.count or 0) > 0:
+            return
+        print("[Seed] Seeding demo products into Supabase...")
+        for product in DEMO_PRODUCTS:
+            p = {**product, "scraped_at": datetime.now(timezone.utc).isoformat()}
+            db.table("products").upsert(p, on_conflict="product_id").execute()
+        print(f"[Seed] Seeded {len(DEMO_PRODUCTS)} products")
+    except Exception as e:
+        print(f"[Seed] Failed: {e}")
+
+
+# ── Scraper ───────────────────────────────────────────────────────────────────
+
 async def scrape_shopify_store(brand_id: str, brand_config: dict, category: dict) -> List[dict]:
-    """Scrape products from Shopify-based stores (most Pakistani brands use Shopify)"""
+    """Scrape products from a Shopify brand store."""
     products = []
     url = f"{brand_config['base_url']}{category['path']}"
-    
+
     try:
         async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-            # Try JSON endpoint first (Shopify stores often have this)
-            json_url = f"{url}.json" if not url.endswith('.json') else url
-            
             headers = {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
                 "Accept": "application/json, text/html",
             }
-            
+            # Try JSON endpoint first (Shopify pattern)
+            json_url = f"{url}.json" if not url.endswith(".json") else url
             response = await client.get(json_url, headers=headers)
-            
+
             if response.status_code == 200:
                 try:
                     data = response.json()
                     if "products" in data:
-                        for p in data["products"][:20]:  # Limit to 20 per category
+                        for p in data["products"][:20]:
                             images = [img.get("src", "") for img in p.get("images", [])[:3]]
                             variant = p.get("variants", [{}])[0]
                             price = float(variant.get("price", 0))
-                            
                             products.append({
                                 "product_id": f"{brand_id}_{p.get('id', '')}",
                                 "name": p.get("title", ""),
@@ -781,126 +590,88 @@ async def scrape_shopify_store(brand_id: str, brand_config: dict, category: dict
                                 "occasion_tags": p.get("tags", [])[:5] if isinstance(p.get("tags"), list) else [],
                                 "colors": [],
                                 "fabric": None,
-                                "scraped_at": datetime.now(timezone.utc),
+                                "scraped_at": datetime.now(timezone.utc).isoformat(),
                             })
                 except json.JSONDecodeError:
                     pass
-            
-            # If JSON didn't work, try HTML scraping
+
+            # Fallback to HTML scraping
             if not products:
                 response = await client.get(url, headers=headers)
                 if response.status_code == 200:
                     soup = BeautifulSoup(response.text, "lxml")
-                    
-                    # Common Shopify product card selectors
-                    product_cards = soup.select(".product-card, .product-item, .grid-product, [data-product-card]")
-                    
-                    for card in product_cards[:20]:
+                    cards = soup.select(".product-card, .product-item, .grid-product, [data-product-card]")
+                    for card in cards[:20]:
                         try:
                             name_el = card.select_one(".product-card__title, .product-title, h3, h4")
                             price_el = card.select_one(".price, .product-price, [data-price]")
                             img_el = card.select_one("img")
                             link_el = card.select_one("a")
-                            
-                            if name_el:
-                                name = name_el.get_text(strip=True)
-                                price_text = price_el.get_text(strip=True) if price_el else "0"
-                                price = float(re.sub(r"[^\d.]", "", price_text) or 0)
-                                image = img_el.get("src", "") if img_el else ""
-                                link = link_el.get("href", "") if link_el else ""
-                                
-                                if not link.startswith("http"):
-                                    link = f"{brand_config['base_url']}{link}"
-                                if not image.startswith("http"):
-                                    image = f"https:{image}" if image.startswith("//") else f"{brand_config['base_url']}{image}"
-                                
-                                product_id = hashlib.md5(f"{brand_id}_{name}_{link}".encode()).hexdigest()[:12]
-                                
-                                products.append({
-                                    "product_id": f"{brand_id}_{product_id}",
-                                    "name": name,
-                                    "brand_id": brand_id,
-                                    "brand_name": brand_config["name"],
-                                    "category": category["gender"],
-                                    "price_pkr": price,
-                                    "price_gbp": round(price / 350, 2) if price else None,
-                                    "images": [image] if image else [],
-                                    "shop_url": link,
-                                    "in_stock": True,
-                                    "occasion_tags": [],
-                                    "colors": [],
-                                    "fabric": None,
-                                    "scraped_at": datetime.now(timezone.utc),
-                                })
+                            if not name_el:
+                                continue
+                            name = name_el.get_text(strip=True)
+                            price_text = price_el.get_text(strip=True) if price_el else "0"
+                            price = float(re.sub(r"[^\d.]", "", price_text) or 0)
+                            image = img_el.get("src", "") if img_el else ""
+                            link = link_el.get("href", "") if link_el else ""
+                            if not link.startswith("http"):
+                                link = f"{brand_config['base_url']}{link}"
+                            if not image.startswith("http"):
+                                image = f"https:{image}" if image.startswith("//") else f"{brand_config['base_url']}{image}"
+                            product_id = hashlib.md5(f"{brand_id}_{name}_{link}".encode()).hexdigest()[:12]
+                            products.append({
+                                "product_id": f"{brand_id}_{product_id}",
+                                "name": name,
+                                "brand_id": brand_id,
+                                "brand_name": brand_config["name"],
+                                "category": category["gender"],
+                                "price_pkr": price,
+                                "price_gbp": round(price / 350, 2) if price else None,
+                                "images": [image] if image else [],
+                                "shop_url": link,
+                                "in_stock": True,
+                                "occasion_tags": [],
+                                "colors": [],
+                                "fabric": None,
+                                "scraped_at": datetime.now(timezone.utc).isoformat(),
+                            })
                         except Exception as e:
-                            print(f"Error parsing product card: {e}")
-                            continue
-                            
+                            print(f"[Scraper] Card parse error: {e}")
     except Exception as e:
-        print(f"Error scraping {brand_id}: {e}")
-    
+        print(f"[Scraper] Error scraping {brand_id}: {e}")
+
     return products
 
+
 async def run_scraper():
-    """Run full scraper for all brands"""
-    print("Starting Pakistani fashion scraper...")
-    total_products = 0
-    
+    """Run full scraper for all brands, writing results to Supabase."""
+    print("[Scraper] Starting...")
+    total = 0
     for brand_id, brand_config in PAKISTANI_BRANDS.items():
-        print(f"Scraping {brand_config['name']}...")
-        
+        print(f"[Scraper] {brand_config['name']}...")
         for category in brand_config["categories"]:
             try:
                 products = await scrape_shopify_store(brand_id, brand_config, category)
-                
                 for product in products:
-                    try:
-                        products_collection.update_one(
-                            {"product_id": product["product_id"]},
-                            {"$set": product},
-                            upsert=True
-                        )
-                        total_products += 1
-                    except Exception as e:
-                        print(f"Error saving product: {e}")
-                        
-                print(f"  {category['path']}: {len(products)} products")
-                await asyncio.sleep(1)  # Rate limiting
-                
+                    if _db_upsert_product(product):
+                        total += 1
+                print(f"[Scraper]   {category['path']}: {len(products)} products")
+                await asyncio.sleep(1)
             except Exception as e:
-                print(f"  Error with {category['path']}: {e}")
-    
-    print(f"Scraping complete. Total products: {total_products}")
-    return total_products
+                print(f"[Scraper]   Error {category['path']}: {e}")
+    print(f"[Scraper] Done. Total: {total}")
+    return total
 
-def seed_demo_products():
-    """Seed demo products if database is empty"""
-    if products_collection is None:
-        print("[Seed] Skipped — MongoDB not available")
-        return
-    count = products_collection.count_documents({})
-    if count == 0:
-        print("Seeding demo products...")
-        for product in DEMO_PRODUCTS:
-            product["scraped_at"] = datetime.now(timezone.utc)
-            products_collection.update_one(
-                {"product_id": product["product_id"]},
-                {"$set": product},
-                upsert=True
-            )
-        print(f"Seeded {len(DEMO_PRODUCTS)} demo products")
 
 # ── App Lifecycle ─────────────────────────────────────────────────────────────
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
-    seed_demo_products()
+    _db_seed_demo_products()
     yield
-    # Shutdown
-    if client:
-        client.close()
 
-app = FastAPI(title="Zeba Fashion API", version="1.0.0", lifespan=lifespan)
+
+app = FastAPI(title="Zeba Fashion API", version="2.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -910,11 +681,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── API Routes ────────────────────────────────────────────────────────────────
+# ── Health ────────────────────────────────────────────────────────────────────
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
+    return {
+        "status": "healthy",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "supabase": db is not None,
+    }
+
+
+# ── Products ──────────────────────────────────────────────────────────────────
 
 @app.get("/api/products", response_model=ProductListResponse)
 async def get_products(
@@ -927,199 +705,132 @@ async def get_products(
     page: int = 1,
     limit: int = 20,
 ):
-    """Get products with filtering"""
-    query = {"in_stock": True}
-    
-    if q:
-        query["$or"] = [
-            {"name": {"$regex": q, "$options": "i"}},
-            {"brand_name": {"$regex": q, "$options": "i"}},
-            {"occasion_tags": {"$regex": q, "$options": "i"}},
-        ]
-    
-    if brand_id:
-        query["brand_id"] = brand_id
-    
-    if category or gender:
-        query["category"] = category or gender
-    
-    if min_price:
-        query["price_pkr"] = {"$gte": min_price}
-    if max_price:
-        query.setdefault("price_pkr", {})["$lte"] = max_price
-    
-    if products_collection is None:
-        return ProductListResponse(products=[], total=0, page=page, limit=limit)
-    
-    skip = (page - 1) * limit
-    
-    cursor = products_collection.find(query, {"_id": 0}).sort("scraped_at", -1).skip(skip).limit(limit)
-    products = list(cursor)
-    total = products_collection.count_documents(query)
-    
+    cat = category or gender
+    rows, total = _db_get_products(q=q, brand_id=brand_id, category=cat, min_price=min_price, max_price=max_price, page=page, limit=limit)
+
+    # Demo fallback
+    if not rows:
+        source = DEMO_PRODUCTS[:]
+        if q:
+            source = [p for p in source if q.lower() in p["name"].lower() or q.lower() in p["brand_name"].lower()]
+        if brand_id:
+            source = [p for p in source if p["brand_id"] == brand_id]
+        if cat:
+            source = [p for p in source if p["category"].lower() == cat.lower()]
+        total = len(source)
+        rows = source[(page - 1) * limit: page * limit]
+
     return ProductListResponse(
-        products=[ProductResponse(id=p.get("product_id", ""), **{k: v for k, v in p.items() if k != "product_id" and k != "scraped_at"}) for p in products],
+        products=[_row_to_product_response(p) for p in rows],
         total=total,
         page=page,
         limit=limit,
     )
 
+
+@app.get("/api/products/featured")
+async def get_featured_products(gender: Optional[str] = None, limit: int = 12):
+    rows = _db_get_random_products(gender=gender, count=limit)
+    if not rows:
+        source = DEMO_PRODUCTS[:]
+        if gender:
+            filtered = [p for p in source if p["category"].lower() == gender.lower()]
+            source = filtered or source
+        random.shuffle(source)
+        rows = source[:limit]
+    return {"products": rows, "total": len(rows)}
+
+
 @app.get("/api/brands")
 async def get_brands():
-    """Get all brands with product counts"""
-    if products_collection is None:
-        return {"brands": []}
-    pipeline = [
-        {"$group": {"_id": "$brand_id", "brand_name": {"$first": "$brand_name"}, "count": {"$sum": 1}}},
-        {"$sort": {"count": -1}},
-    ]
-    results = list(products_collection.aggregate(pipeline))
-    
-    brands = []
-    for r in results:
-        brand_id = r["_id"]
-        config = PAKISTANI_BRANDS.get(brand_id, {})
-        brands.append(BrandResponse(
-            id=brand_id,
-            name=r["brand_name"],
-            logo=config.get("logo"),
-            product_count=r["count"],
-        ))
-    
+    brands = _db_get_brands()
+    if not brands:
+        # Build from demo products
+        brand_map: dict = {}
+        for p in DEMO_PRODUCTS:
+            bid = p["brand_id"]
+            if bid not in brand_map:
+                cfg = PAKISTANI_BRANDS.get(bid, {})
+                brand_map[bid] = {"id": bid, "name": p["brand_name"], "logo": cfg.get("logo"), "product_count": 0}
+            brand_map[bid]["product_count"] += 1
+        brands = sorted(brand_map.values(), key=lambda b: b["product_count"], reverse=True)
     return {"brands": brands}
+
+
+# ── Scraper ───────────────────────────────────────────────────────────────────
 
 @app.post("/api/scraper/run")
 async def trigger_scraper(background_tasks: BackgroundTasks):
-    """Trigger a full scrape of all brands"""
     background_tasks.add_task(run_scraper)
     return {"message": "Scraper started in background", "status": "running"}
 
+
 @app.get("/api/scraper/status")
 async def scraper_status():
-    """Get scraper status and product counts"""
-    if products_collection is None:
-        return {"total_products": 0, "by_brand": {}, "last_scrape": None}
-    total = products_collection.count_documents({})
-    by_brand = list(products_collection.aggregate([
-        {"$group": {"_id": "$brand_id", "count": {"$sum": 1}}},
-    ]))
-    
-    return {
-        "total_products": total,
-        "by_brand": {r["_id"]: r["count"] for r in by_brand},
-        "last_scrape": products_collection.find_one(sort=[("scraped_at", -1)], projection={"scraped_at": 1, "_id": 0}),
-    }
+    total, by_brand = _db_get_total_products()
+    return {"total_products": total, "by_brand": by_brand}
 
-# ── Virtual Try-On API ────────────────────────────────────────────────────────
 
-FAL_KEY = os.environ.get("FAL_KEY", "")
-TOGETHER_API_KEY = os.environ.get("TOGETHER_API_KEY", "")
+# ── Virtual Try-On ────────────────────────────────────────────────────────────
 
-class TryOnRequest(BaseModel):
-    user_photo_base64: str
-    outfit_image_base64: str
+async def _upload_to_fal_storage(binary_data: bytes, filename: str) -> Optional[str]:
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            resp = await client.post(
+                "https://v3.fal.media/files/upload",
+                content=binary_data,
+                headers={
+                    "Authorization": f"Key {FAL_KEY}",
+                    "Content-Type": "image/jpeg",
+                    "X-Fal-File-Name": filename,
+                },
+            )
+            if resp.status_code in [200, 201]:
+                data = resp.json()
+                url = data.get("url") or data.get("access_url") or data.get("cdn_url")
+                if url:
+                    print(f"[FAL Storage] Uploaded {filename}")
+                    return url
+        return None
+    except Exception as e:
+        print(f"[FAL Storage] Upload error: {e}")
+        return None
 
-class TryOnResponse(BaseModel):
-    success: bool
-    generated_image_base64: str = ""
-    generated_image_url: Optional[str] = None
-    match_assessment: str = ""
-    error: Optional[str] = None
-
-async def upload_to_fal_storage(base64_data: str) -> str:
-    """Upload base64 image to FAL storage and return URL using fal.ai upload endpoint"""
-    import base64 as b64_module
-    import io
-    
-    # Decode base64 to binary
-    binary_data = b64_module.b64decode(base64_data)
-    
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        # Use the v3 CDN upload endpoint
-        headers = {
-            "Authorization": f"Key {FAL_KEY}",
-            "Content-Type": "image/jpeg",
-        }
-        
-        resp = await client.put(
-            f"https://v3.fal.media/files/upload/{hash(base64_data[:100])}.jpg",
-            content=binary_data,
-            headers=headers,
-        )
-        
-        if resp.status_code in [200, 201]:
-            data = resp.json()
-            return data.get("url", "")
-        
-        # If direct upload fails, return as data URI (FAL accepts this for some models)
-        return f"data:image/jpeg;base64,{base64_data}"
 
 async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
-    """Call FAL.AI virtual try-on API by uploading images to Cloudinary first"""
     if not FAL_KEY:
         return {"image": None, "error": "FAL_KEY not configured"}
-    
+
+    def clean_and_decode(b64_str: str) -> bytes:
+        b64_clean = b64_str.strip()
+        if "," in b64_clean:
+            b64_clean = b64_clean.split(",")[1]
+        padding = 4 - (len(b64_clean) % 4)
+        if padding != 4:
+            b64_clean += "=" * padding
+        return b64_module.b64decode(b64_clean)
+
     try:
-        import cloudinary
-        import cloudinary.uploader
-        import base64 as b64_module
-        import uuid
-        
-        # Configure Cloudinary
-        cloudinary_url = os.environ.get("CLOUDINARY_URL", "")
-        if not cloudinary_url:
-            return {"image": None, "error": "CLOUDINARY_URL not configured"}
-        
-        print("[TryOn] Uploading images to Cloudinary...")
-        
-        # Clean base64 strings
-        def clean_b64(b64_str: str) -> str:
-            b64_clean = b64_str.strip()
-            if "," in b64_clean:
-                b64_clean = b64_clean.split(",")[1]
-            # Fix padding
-            padding = 4 - (len(b64_clean) % 4)
-            if padding != 4:
-                b64_clean += "=" * padding
-            return b64_clean
-        
-        user_clean = clean_b64(user_b64)
-        outfit_clean = clean_b64(outfit_b64)
-        
-        # Upload to Cloudinary
-        try:
-            user_result = cloudinary.uploader.upload(
-                f"data:image/jpeg;base64,{user_clean}",
-                folder="zeba_tryon",
-                public_id=f"user_{uuid.uuid4().hex[:8]}",
-                resource_type="image"
-            )
-            user_url = user_result.get("secure_url")
-            print(f"[TryOn] User image uploaded: {user_url[:60]}...")
-            
-            outfit_result = cloudinary.uploader.upload(
-                f"data:image/jpeg;base64,{outfit_clean}",
-                folder="zeba_tryon",
-                public_id=f"outfit_{uuid.uuid4().hex[:8]}",
-                resource_type="image"
-            )
-            outfit_url = outfit_result.get("secure_url")
-            print(f"[TryOn] Outfit image uploaded: {outfit_url[:60]}...")
-        except Exception as upload_err:
-            print(f"[TryOn] Cloudinary upload failed: {upload_err}")
-            return {"image": None, "error": f"Image upload failed: {str(upload_err)}"}
-        
-        # Call FAL.AI with URLs
-        print("[FAL] Calling FAL API with Cloudinary URLs...")
+        user_bytes = clean_and_decode(user_b64)
+        outfit_bytes = clean_and_decode(outfit_b64)
+
+        print("[TryOn] Uploading to FAL storage...")
+        uid = uuid.uuid4().hex[:8]
+        user_url, outfit_url = await asyncio.gather(
+            _upload_to_fal_storage(user_bytes, f"user_{uid}.jpg"),
+            _upload_to_fal_storage(outfit_bytes, f"outfit_{uid}.jpg"),
+        )
+
+        if not user_url or not outfit_url:
+            print("[FAL] Storage upload failed, using data URIs...")
+            user_url = f"data:image/jpeg;base64,{b64_module.b64encode(user_bytes).decode()}"
+            outfit_url = f"data:image/jpeg;base64,{b64_module.b64encode(outfit_bytes).decode()}"
+
+        print("[FAL] Calling FASHN tryon v1.6...")
         async with httpx.AsyncClient(timeout=180.0) as client:
-            headers = {
-                "Authorization": f"Key {FAL_KEY}",
-                "Content-Type": "application/json",
-            }
-            
             resp = await client.post(
                 "https://fal.run/fal-ai/fashn/tryon/v1.6",
-                headers=headers,
+                headers={"Authorization": f"Key {FAL_KEY}", "Content-Type": "application/json"},
                 json={
                     "model_image": user_url,
                     "garment_image": outfit_url,
@@ -1129,113 +840,122 @@ async def call_fal_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
                     "num_images": 1,
                 },
             )
-            
+
             if resp.status_code == 200:
                 result = resp.json()
-                print(f"[FAL] Response: {str(result)[:200]}")
-                
-                # Get image from result
                 image_url = None
                 if result.get("image"):
-                    image_url = result["image"].get("url") if isinstance(result["image"], dict) else result["image"]
-                elif result.get("images") and len(result["images"]) > 0:
-                    image_url = result["images"][0].get("url") if isinstance(result["images"][0], dict) else result["images"][0]
-                
+                    img = result["image"]
+                    image_url = img.get("url") if isinstance(img, dict) else img
+                elif result.get("images"):
+                    img = result["images"][0]
+                    image_url = img.get("url") if isinstance(img, dict) else img
+
                 if image_url:
-                    print(f"[FAL] ✅ Success! Result URL: {image_url[:60]}...")
-                    # Download image and convert to base64 for frontend
-                    try:
-                        import base64 as b64_module
-                        async with httpx.AsyncClient(timeout=30.0) as dl_client:
-                            img_resp = await dl_client.get(image_url)
-                            if img_resp.status_code == 200:
-                                img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
-                                print(f"[FAL] Downloaded and encoded: {len(img_b64)//1024}KB")
-                                return {"image": img_b64, "image_url": image_url, "error": None}
-                            else:
-                                print(f"[FAL] Download failed: {img_resp.status_code}")
-                                return {"image": image_url, "image_url": image_url, "error": None}
-                    except Exception as dl_err:
-                        print(f"[FAL] Download error: {dl_err}, returning URL")
-                        return {"image": image_url, "image_url": image_url, "error": None}
-                
-                return {"image": None, "error": "No image URL in response"}
-            
-            error_text = resp.text[:500]
-            print(f"[FAL] Error {resp.status_code}: {error_text}")
+                    if isinstance(image_url, str) and image_url.startswith("data:"):
+                        b64_part = image_url.split(",", 1)[1] if "," in image_url else image_url
+                        return {"image": b64_part, "image_url": None, "error": None}
+                    async with httpx.AsyncClient(timeout=45.0) as dl:
+                        img_resp = await dl.get(image_url)
+                        if img_resp.status_code == 200:
+                            img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
+                            print(f"[FAL] ✅ {len(img_b64)//1024}KB")
+                            return {"image": img_b64, "image_url": image_url, "error": None}
+                    return {"image": None, "image_url": image_url, "error": None}
+
+                return {"image": None, "error": "No image in FAL response"}
+
+            error_text = resp.text[:400]
+            print(f"[FAL] HTTP {resp.status_code}: {error_text}")
             return {"image": None, "error": f"FAL error {resp.status_code}: {error_text[:200]}"}
-            
+
     except Exception as e:
-        print(f"[FAL] Error: {str(e)}")
-        import traceback
-        traceback.print_exc()
+        print(f"[FAL] Exception: {e}")
         return {"image": None, "error": str(e)}
 
-async def call_together_ai_fallback() -> dict:
-    """Together AI fallback (text-to-image only)"""
-    if not TOGETHER_API_KEY:
-        return {"image": None, "error": "TOGETHER_API_KEY not configured"}
-    
+
+async def call_replicate_virtual_tryon(user_b64: str, outfit_b64: str) -> dict:
+    if not REPLICATE_API_TOKEN:
+        return {"image": None, "error": "REPLICATE_API_TOKEN not configured"}
+
+    def as_data_uri(b64: str) -> str:
+        clean = b64.strip().split(",")[-1]
+        padding = 4 - (len(clean) % 4)
+        if padding != 4:
+            clean += "=" * padding
+        return f"data:image/jpeg;base64,{clean}"
+
     try:
-        prompt = (
-            "A photorealistic full-body fashion photograph of a South Asian person wearing a beautiful "
-            "traditional Pakistani outfit (shalwar kameez or kurta), standing in a natural elegant pose, "
-            "studio lighting, high quality fashion photography, no text, no watermark, clean background."
-        )
-        
-        async with httpx.AsyncClient(timeout=60.0) as client:
+        print("[Replicate] Starting IDM-VTON...")
+        headers = {
+            "Authorization": f"Token {REPLICATE_API_TOKEN}",
+            "Content-Type": "application/json",
+        }
+        async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(
-                "https://api.together.ai/v1/images/generations",
-                headers={
-                    "Authorization": f"Bearer {TOGETHER_API_KEY}",
-                    "Content-Type": "application/json",
-                },
+                "https://api.replicate.com/v1/models/cuuupid/idm-vton/predictions",
+                headers=headers,
                 json={
-                    "model": "black-forest-labs/FLUX.1-schnell",
-                    "prompt": prompt,
-                    "response_format": "b64_json",
-                    "width": 768,
-                    "height": 1024,
-                    "steps": 4,
-                    "n": 1,
+                    "input": {
+                        "human_img": as_data_uri(user_b64),
+                        "garm_img": as_data_uri(outfit_b64),
+                        "garment_des": "Pakistani fashion outfit",
+                        "is_checked": True,
+                        "is_checked_crop": False,
+                        "denoise_steps": 30,
+                        "seed": 42,
+                    }
                 },
             )
-            
-            if resp.status_code != 200:
-                print(f"[Together] Error {resp.status_code}: {resp.text[:300]}")
-                return {"image": None, "error": f"Together AI error: {resp.status_code}"}
-            
-            data = resp.json()
-            if data.get("data") and len(data["data"]) > 0:
-                img_b64 = data["data"][0].get("b64_json", "")
-                if img_b64:
-                    print(f"[Together] ✅ Image generated ({len(img_b64) // 1024}KB)")
-                    return {"image": img_b64, "error": None}
-            
-            return {"image": None, "error": "No image in Together AI response"}
-            
+        if resp.status_code not in [200, 201]:
+            return {"image": None, "error": f"Replicate create failed: {resp.status_code}"}
+
+        prediction_id = resp.json().get("id")
+        if not prediction_id:
+            return {"image": None, "error": "No prediction ID from Replicate"}
+
+        poll_url = f"https://api.replicate.com/v1/predictions/{prediction_id}"
+        for _ in range(40):
+            await asyncio.sleep(3)
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                poll_resp = await client.get(poll_url, headers=headers)
+            if poll_resp.status_code != 200:
+                continue
+            poll_data = poll_resp.json()
+            status = poll_data.get("status")
+            if status == "succeeded":
+                output = poll_data.get("output")
+                image_url = output[0] if isinstance(output, list) else output
+                if image_url:
+                    async with httpx.AsyncClient(timeout=45.0) as dl:
+                        img_resp = await dl.get(image_url)
+                    if img_resp.status_code == 200:
+                        img_b64 = b64_module.b64encode(img_resp.content).decode("utf-8")
+                        print(f"[Replicate] ✅ {len(img_b64)//1024}KB")
+                        return {"image": img_b64, "image_url": image_url, "error": None}
+                return {"image": None, "error": "Replicate returned no image URL"}
+            if status in ["failed", "canceled"]:
+                return {"image": None, "error": poll_data.get("error", "Replicate failed")}
+
+        return {"image": None, "error": "Replicate timed out"}
+
     except Exception as e:
-        print(f"[Together] Error: {str(e)}")
+        print(f"[Replicate] Exception: {e}")
         return {"image": None, "error": str(e)}
+
 
 @app.post("/api/tryon/generate", response_model=TryOnResponse)
 async def generate_tryon(request: TryOnRequest):
-    """Generate virtual try-on image using FAL.AI only (no fallback)"""
-    
-    # Clean base64 data
     user_b64 = request.user_photo_base64
     outfit_b64 = request.outfit_image_base64
-    
     if "," in user_b64:
         user_b64 = user_b64.split(",")[1]
     if "," in outfit_b64:
         outfit_b64 = outfit_b64.split(",")[1]
-    
-    print(f"[TryOn] Processing: user={len(user_b64)//1024}KB, outfit={len(outfit_b64)//1024}KB")
-    
-    # Use FAL.AI only for real virtual try-on
+
+    print(f"[TryOn] user={len(user_b64)//1024}KB outfit={len(outfit_b64)//1024}KB")
+
     result = await call_fal_virtual_tryon(user_b64, outfit_b64)
-    
     if result.get("image") or result.get("image_url"):
         return TryOnResponse(
             success=True,
@@ -1243,58 +963,43 @@ async def generate_tryon(request: TryOnRequest):
             generated_image_url=result.get("image_url"),
             match_assessment="Here's how you'd look in that outfit! Your features are preserved perfectly.",
         )
-    
+
+    fal_error = result.get("error", "FAL generation failed")
+    print(f"[TryOn] FAL failed ({fal_error})")
+
+    if REPLICATE_API_TOKEN:
+        result2 = await call_replicate_virtual_tryon(user_b64, outfit_b64)
+        if result2.get("image") or result2.get("image_url"):
+            return TryOnResponse(
+                success=True,
+                generated_image_base64=result2.get("image", ""),
+                generated_image_url=result2.get("image_url"),
+                match_assessment="Here's how you'd look in that outfit!",
+            )
+        print(f"[TryOn] Replicate also failed: {result2.get('error')}")
+
     return TryOnResponse(
         success=False,
         generated_image_base64="",
-        generated_image_url=None,
-        match_assessment="We couldn't generate the try-on image. Please ensure you upload a clear full-body photo.",
-        error=result.get("error", "Generation failed"),
+        match_assessment="We couldn't generate the try-on image. Please upload a clear full-body photo with good lighting.",
+        error=fal_error,
     )
 
-# ── AI Chat & Features API ────────────────────────────────────────────────────
 
-class ChatRequest(BaseModel):
-    messages: List[dict]
-    context: Optional[str] = None
-    gender: Optional[str] = None
-
-class ChatResponse(BaseModel):
-    success: bool
-    message: str = ""
-    error: Optional[str] = None
-
-class ExploreTranslationsResponse(BaseModel):
-    translations: List[dict]
-
-class OutfitGenerateRequest(BaseModel):
-    prompt: str
-    style: Optional[str] = None
-    gender: Optional[str] = None
-
-class OutfitGenerateResponse(BaseModel):
-    success: bool
-    suggestions: List[dict] = []
-    error: Optional[str] = None
+# ── AI Chat ───────────────────────────────────────────────────────────────────
 
 async def call_together_chat(messages: List[dict], system_prompt: str = "") -> dict:
-    """Call Together AI for chat completions"""
     if not TOGETHER_API_KEY:
         return {"message": None, "error": "TOGETHER_API_KEY not configured"}
-    
     try:
         full_messages = []
         if system_prompt:
             full_messages.append({"role": "system", "content": system_prompt})
         full_messages.extend(messages)
-        
         async with httpx.AsyncClient(timeout=60.0) as client:
             resp = await client.post(
                 "https://api.together.ai/v1/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {TOGETHER_API_KEY}",
-                    "Content-Type": "application/json",
-                },
+                headers={"Authorization": f"Bearer {TOGETHER_API_KEY}", "Content-Type": "application/json"},
                 json={
                     "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
                     "messages": full_messages,
@@ -1302,223 +1007,113 @@ async def call_together_chat(messages: List[dict], system_prompt: str = "") -> d
                     "temperature": 0.7,
                 },
             )
-            
             if resp.status_code != 200:
-                print(f"[Together Chat] Error {resp.status_code}: {resp.text[:300]}")
                 return {"message": None, "error": f"Together AI error: {resp.status_code}"}
-            
             data = resp.json()
-            if data.get("choices") and len(data["choices"]) > 0:
-                message = data["choices"][0].get("message", {}).get("content", "")
-                return {"message": message, "error": None}
-            
+            if data.get("choices"):
+                return {"message": data["choices"][0]["message"]["content"], "error": None}
             return {"message": None, "error": "No response from Together AI"}
-            
     except Exception as e:
-        print(f"[Together Chat] Error: {str(e)}")
         return {"message": None, "error": str(e)}
+
 
 @app.post("/api/ai/chat", response_model=ChatResponse)
 async def ai_chat(request: ChatRequest):
-    """AI chat for fashion styling advice"""
     gender_label = (request.gender or "").strip().lower()
-    gender_ctx = ""
     if gender_label in ("women", "female", "woman"):
-        gender_ctx = "The user identifies as female. Focus on women's fashion: lawn suits, shalwar kameez, kurtis, chiffon dupattas, bridal lehengas, ready-to-wear pret, and accessories like jhumkas and clutches."
+        gender_ctx = "The user identifies as female. Focus on women's fashion: lawn suits, shalwar kameez, kurtis, chiffon dupattas, bridal lehengas, ready-to-wear pret, and accessories."
     elif gender_label in ("men", "male", "man"):
-        gender_ctx = "The user identifies as male. Focus on men's fashion: kurta shalwar, waistcoats, sherwanis, casual kurtas, dress shirts, chinos, and traditional caps."
-    
-    system_prompt = f"""You are Zeba, a knowledgeable and friendly Pakistani fashion stylist AI. You are an expert in South Asian fashion with deep knowledge of Pakistani designers and brands.
+        gender_ctx = "The user identifies as male. Focus on men's fashion: kurta shalwar, waistcoats, sherwanis, casual kurtas, dress shirts, and traditional caps."
+    else:
+        gender_ctx = ""
 
-Your expertise includes:
-- Pakistani designer collections (Maria.B, Sana Safinaz, Khaadi, Sapphire, Gul Ahmed, Alkaram, Edenrobe, etc.)
-- Fabric guidance: lawn, cotton, chiffon, organza, silk, jacquard, cambric, linen — when to wear each
-- Color theory: seasonal palettes, skin undertone matching, trending color combinations
-- Occasion styling: Eid, weddings (mehndi/baraat/walima), office wear, casual outings, formal events
-- Regional trends: Karachi streetwear, Lahore traditional, Islamabad chic
+    system_prompt = f"""You are Zeba, a knowledgeable and friendly Pakistani fashion stylist AI. Expert in South Asian fashion.
+
+Your expertise:
+- Pakistani designer collections (Maria.B, Sana Safinaz, Khaadi, Sapphire, Gul Ahmed, Alkaram, Edenrobe, Limelight, etc.)
+- Fabric guidance: lawn, cotton, chiffon, organza, silk, jacquard, cambric, linen
+- Color theory: seasonal palettes, skin undertone matching, trending combinations
+- Occasion styling: Eid, weddings (mehndi/baraat/walima), office wear, formal events
 - Budget-conscious alternatives across price ranges
-- Body type and silhouette advice
 
 {gender_ctx}
 
-Guidelines:
-- Keep responses concise (2-4 short paragraphs max) and actionable
-- Suggest specific brands and price ranges when possible
-- Be warm, encouraging, and culturally respectful
-- Use Pakistani fashion terminology naturally
-- If asked about colors, reference the user's skin undertone when known"""
+Guidelines: Keep responses concise (2-4 short paragraphs), suggest specific brands and price ranges, be warm and culturally respectful."""
 
     if request.context:
-        system_prompt += f"\n\nAdditional context: {request.context}"
-    
+        system_prompt += f"\n\nContext: {request.context}"
+
     result = await call_together_chat(request.messages, system_prompt)
-    
     if result.get("message"):
         return ChatResponse(success=True, message=result["message"])
-    
-    return ChatResponse(
-        success=False,
-        message="I'm having trouble responding right now. Please try again.",
-        error=result.get("error"),
-    )
+    return ChatResponse(success=False, message="I'm having trouble responding right now. Please try again.", error=result.get("error"))
 
-@app.get("/api/ai/explore-translations", response_model=ExploreTranslationsResponse)
-async def get_explore_translations(gender: Optional[str] = None):
-    """Get featured outfit translations/inspirations from products"""
-    # Get random products as featured translations
-    if products_collection is None:
-        # Fallback: return demo products when MongoDB is unavailable
-        demo_items = DEMO_PRODUCTS[:]
-        if gender:
-            g = gender.strip().lower()
-            demo_items = [p for p in demo_items if p.get("category", "").lower() == g] or demo_items
-        import random
-        random.shuffle(demo_items)
-        translations = []
-        for p in demo_items[:10]:
-            translations.append({
-                "id": str(p.get("product_id", "")),
-                "title": p.get("name", "Stylish Outfit"),
-                "direction": "pakistani",
-                "sourceImage": p.get("images", [""])[0] if p.get("images") else "",
-                "vibes": p.get("occasion_tags", ["Elegant"]),
-                "likes": 0,
-                "brand": p.get("brand_name", ""),
-                "price_pkr": p.get("price_pkr"),
-            })
-        return ExploreTranslationsResponse(translations=translations)
-    
-    match_filter: dict = {"in_stock": True, "images": {"$exists": True, "$ne": []}}
-    if gender:
-        match_filter["category"] = gender.strip().lower()
-    
-    products = list(products_collection.aggregate([
-        {"$match": match_filter},
-        {"$sample": {"size": 10}},
-    ]))
-    
-    translations = []
-    for p in products:
-        translations.append({
-            "id": str(p.get("product_id", "")),
-            "title": p.get("name", "Stylish Outfit"),
-            "direction": "pakistani",
-            "sourceImage": p.get("images", [""])[0] if p.get("images") else "",
-            "vibes": p.get("occasion_tags", ["Elegant"]),
-            "likes": 0,
-        })
-    
-    return ExploreTranslationsResponse(translations=translations)
 
 @app.post("/api/ai/outfit-generate", response_model=OutfitGenerateResponse)
 async def generate_outfit_suggestions(request: OutfitGenerateRequest):
-    """Generate outfit suggestions based on prompt"""
     gender_label = (request.gender or "").strip().lower()
-    gender_focus = ""
     if gender_label in ("women", "female", "woman"):
-        gender_focus = "Focus on WOMEN's Pakistani fashion: lawn suits, kurtis, shalwar kameez sets, chiffon formal wear, bridal lehengas, pret wear, palazzo sets, and accessories."
+        gender_focus = "Focus on WOMEN's Pakistani fashion: lawn suits, kurtis, shalwar kameez sets, chiffon formal wear, pret wear."
     elif gender_label in ("men", "male", "man"):
-        gender_focus = "Focus on MEN's Pakistani fashion: kurta shalwar, waistcoats, sherwanis, casual kurtas, dress pants with kurta, and traditional caps."
-    
-    system_prompt = f"""You are a Pakistani fashion expert with deep knowledge of local brands (Khaadi, Maria.B, Sapphire, Sana Safinaz, Gul Ahmed, Alkaram, Edenrobe, Limelight, etc.).
+        gender_focus = "Focus on MEN's Pakistani fashion: kurta shalwar, waistcoats, sherwanis, casual kurtas."
+    else:
+        gender_focus = ""
 
-{gender_focus}
+    system_prompt = f"""You are a Pakistani fashion expert. {gender_focus}
 
-Given a prompt, suggest 3-5 outfit ideas. Return ONLY a valid JSON array (no markdown, no extra text) with objects containing:
+Given a prompt, suggest 3-5 outfit ideas. Return ONLY a valid JSON array (no markdown, no extra text) with:
 - "name": outfit name
-- "description": 2-sentence description with fabric, styling tips
-- "occasion": when to wear it
+- "description": 2-sentence description with fabric and styling tips
+- "occasion": when to wear
 - "colors": array of color names
 - "estimated_price": price range in PKR (e.g. "5,000 - 8,000")
-- "brand_suggestion": a Pakistani brand that carries similar styles
-
-Example format: [{{"name": "Summer Lawn Kurta", "description": "...", "occasion": "Casual", "colors": ["Blue", "White"], "estimated_price": "4,000 - 6,000", "brand_suggestion": "Khaadi"}}]"""
+- "brand_suggestion": a Pakistani brand name"""
 
     result = await call_together_chat(
         [{"role": "user", "content": f"Suggest outfits for: {request.prompt}"}],
-        system_prompt
+        system_prompt,
     )
-    
     if result.get("message"):
-        # Try to parse JSON from response
         try:
-            import re
-            json_match = re.search(r'\[.*\]', result["message"], re.DOTALL)
+            json_match = re.search(r"\[.*\]", result["message"], re.DOTALL)
             if json_match:
                 suggestions = json.loads(json_match.group())
                 return OutfitGenerateResponse(success=True, suggestions=suggestions)
-        except:
+        except Exception:
             pass
-        
-        # Fallback: return as single suggestion
-        return OutfitGenerateResponse(
-            success=True,
-            suggestions=[{"name": "Outfit Idea", "description": result["message"]}]
-        )
-    
-    return OutfitGenerateResponse(
-        success=False,
-        error=result.get("error", "Failed to generate suggestions"),
-    )
+        return OutfitGenerateResponse(success=True, suggestions=[{"name": "Outfit Idea", "description": result["message"]}])
 
-# ── Color Analysis API ─────────────────────────────────────────────────────────
+    return OutfitGenerateResponse(success=False, error=result.get("error", "Failed to generate suggestions"))
 
-class ColorAnalysisRequest(BaseModel):
-    image_base64: Optional[str] = None
-    messages: Optional[List[dict]] = None
-
-class ColorAnalysisResponse(BaseModel):
-    success: bool
-    color_profile: Optional[dict] = None
-    error: Optional[str] = None
 
 @app.post("/api/ai/color-analysis", response_model=ColorAnalysisResponse)
 async def analyze_color(request: ColorAnalysisRequest):
-    """Analyze user's color profile from a selfie using AI"""
-    system_prompt = """You are an expert color analyst and image consultant specializing in South Asian skin tones.
+    system_prompt = """You are an expert color analyst specializing in South Asian skin tones.
 
-Analyze the user's photo and determine their personal color season. You must respond with ONLY valid JSON (no markdown, no extra text) in this exact format:
+Respond with ONLY valid JSON (no markdown) in this exact format:
 {
   "undertone": "warm" or "cool" or "neutral",
   "season": "Spring" or "Summer" or "Autumn" or "Winter",
   "best_colors": [{"hex": "#RRGGBB", "name": "Color Name"}, ...],
   "avoid_colors": [{"hex": "#RRGGBB", "name": "Color Name"}, ...],
-  "analysis": "Brief 1-2 sentence explanation of why this season suits them"
+  "analysis": "Brief 1-2 sentence explanation"
 }
 
-Provide exactly 6 best colors and 3 avoid colors. Choose colors that are:
-- Best colors: flattering for their undertone, will make their skin glow
-- Avoid colors: will wash them out or clash with their undertone
-
-For South Asian skin tones, consider:
-- Warm undertones: golden, olive, or peachy — look great in earth tones, warm golds, corals, olive greens
-- Cool undertones: pinkish or bluish — look great in jewel tones, silver, emerald, royal blue, plum
-- Neutral undertones: mix of both — versatile with most colors"""
+Provide exactly 6 best colors and 3 avoid colors."""
 
     messages = request.messages or [
-        {"role": "user", "content": "Analyze my color profile and suggest best colors for me based on my skin tone. What season am I (Spring, Summer, Autumn, Winter)? Respond with ONLY JSON."}
+        {"role": "user", "content": "Analyze my color profile. What season am I? Respond with ONLY JSON."}
     ]
-    
     result = await call_together_chat(messages, system_prompt)
-    
+
     if result.get("message"):
         try:
-            # Try to parse JSON from response
             msg = result["message"].strip()
-            # Remove markdown code fences if present
             if msg.startswith("```"):
-                msg = msg.split("\n", 1)[1] if "\n" in msg else msg[3:]
-                if msg.endswith("```"):
-                    msg = msg[:-3]
-                msg = msg.strip()
-                if msg.startswith("json"):
-                    msg = msg[4:].strip()
-            
+                msg = re.sub(r"^```(?:json)?\n?", "", msg).rstrip("`").strip()
             profile = json.loads(msg)
             return ColorAnalysisResponse(success=True, color_profile=profile)
-        except (json.JSONDecodeError, KeyError) as e:
-            print(f"[ColorAnalysis] JSON parse error: {e}, raw: {result['message'][:200]}")
-            # Return a reasonable default based on common South Asian tones
+        except Exception:
             return ColorAnalysisResponse(success=True, color_profile={
                 "undertone": "warm",
                 "season": "Autumn",
@@ -1535,36 +1130,50 @@ For South Asian skin tones, consider:
                     {"hex": "#00FFFF", "name": "Cyan"},
                     {"hex": "#7B68EE", "name": "Slate Blue"},
                 ],
-                "analysis": "Based on typical South Asian warm undertones, autumn palette colors will complement your skin beautifully."
+                "analysis": "Based on typical South Asian warm undertones, autumn palette colors will complement your skin beautifully.",
             })
-    
+
     return ColorAnalysisResponse(success=False, error=result.get("error", "Analysis failed"))
 
-# ── User Preferences API ──────────────────────────────────────────────────────
 
-# In-memory user preferences store (production: use database)
+@app.get("/api/ai/explore-translations", response_model=ExploreTranslationsResponse)
+async def get_explore_translations(gender: Optional[str] = None):
+    rows = _db_get_random_products(gender=gender, count=12)
+    if not rows:
+        rows = DEMO_PRODUCTS[:]
+        if gender:
+            g = gender.strip().lower()
+            filtered = [p for p in rows if p.get("category", "").lower() == g]
+            rows = filtered or rows
+        random.shuffle(rows)
+        rows = rows[:12]
+
+    translations = []
+    for p in rows:
+        images = p.get("images") or []
+        source_image = images[0] if images else ""
+        translations.append({
+            "id": str(p.get("product_id", "")),
+            "title": p.get("name", "Stylish Outfit"),
+            "direction": "pakistani",
+            "sourceImage": source_image,
+            "vibes": p.get("occasion_tags") or ["Elegant"],
+            "likes": 0,
+            "brand": p.get("brand_name", ""),
+            "price_pkr": p.get("price_pkr"),
+            "price_gbp": p.get("price_gbp"),
+            "shop_url": p.get("shop_url", ""),
+        })
+    return ExploreTranslationsResponse(translations=translations)
+
+
+# ── User Preferences ──────────────────────────────────────────────────────────
+
 _user_preferences: dict = {}
-
-class UserPreferencesRequest(BaseModel):
-    user_id: Optional[str] = None
-    gender: Optional[str] = None
-    occasions: Optional[List[str]] = None
-    aesthetics: Optional[List[str]] = None
-    budget: Optional[str] = None
-    color_profile: Optional[dict] = None
-    saved_brands: Optional[List[str]] = None
-
-class UserPreferencesResponse(BaseModel):
-    success: bool
-    preferences: Optional[dict] = None
-    recommendations: Optional[List[dict]] = None
 
 @app.post("/api/user/preferences", response_model=UserPreferencesResponse)
 async def save_user_preferences(request: UserPreferencesRequest):
-    """Store user preferences and return personalized recommendations"""
     user_id = request.user_id or "default"
-    
-    # Merge with existing preferences
     existing = _user_preferences.get(user_id, {})
     if request.gender:
         existing["gender"] = request.gender
@@ -1580,65 +1189,36 @@ async def save_user_preferences(request: UserPreferencesRequest):
         existing["saved_brands"] = request.saved_brands
     existing["updated_at"] = datetime.now(timezone.utc).isoformat()
     _user_preferences[user_id] = existing
-    
-    # Generate personalized product recommendations
-    recommendations = []
+
     gender = existing.get("gender", "").lower()
     occasions = existing.get("occasions", [])
-    
-    source_products = DEMO_PRODUCTS[:]
-    if gender:
-        filtered = [p for p in source_products if p.get("category", "").lower() == gender]
-        if filtered:
-            source_products = filtered
-    
+    source = _db_get_random_products(gender=gender or None, count=20) or DEMO_PRODUCTS[:]
     if occasions:
-        occasion_filtered = [p for p in source_products if any(o.lower() in [t.lower() for t in p.get("occasion_tags", [])] for o in occasions)]
-        if occasion_filtered:
-            source_products = occasion_filtered
-    
-    import random
-    random.shuffle(source_products)
-    for p in source_products[:8]:
-        recommendations.append({
+        filtered = [p for p in source if any(o.lower() in [t.lower() for t in (p.get("occasion_tags") or [])] for o in occasions)]
+        source = filtered or source
+    random.shuffle(source)
+    recommendations = [
+        {
             "product_id": p.get("product_id"),
             "name": p.get("name"),
             "brand": p.get("brand_name"),
             "price_pkr": p.get("price_pkr"),
-            "image": p.get("images", [""])[0] if p.get("images") else "",
-            "occasion_tags": p.get("occasion_tags", []),
+            "image": (p.get("images") or [""])[0],
+            "occasion_tags": p.get("occasion_tags") or [],
             "match_reason": f"Matches your {', '.join(occasions[:2]) if occasions else 'style'} preference",
-        })
-    
-    return UserPreferencesResponse(
-        success=True,
-        preferences=existing,
-        recommendations=recommendations,
-    )
+        }
+        for p in source[:8]
+    ]
+    return UserPreferencesResponse(success=True, preferences=existing, recommendations=recommendations)
+
 
 @app.get("/api/user/preferences/{user_id}", response_model=UserPreferencesResponse)
 async def get_user_preferences(user_id: str):
-    """Retrieve stored user preferences"""
     prefs = _user_preferences.get(user_id)
     if not prefs:
         return UserPreferencesResponse(success=False, preferences=None)
     return UserPreferencesResponse(success=True, preferences=prefs)
 
-# ── Products fallback (no MongoDB) ────────────────────────────────────────────
-
-@app.get("/api/products/featured")
-async def get_featured_products(gender: Optional[str] = None, limit: int = 12):
-    """Get featured products with optional gender filter — works without MongoDB"""
-    source = DEMO_PRODUCTS[:]
-    if gender:
-        g = gender.strip().lower()
-        filtered = [p for p in source if p.get("category", "").lower() == g]
-        if filtered:
-            source = filtered
-    import random
-    random.shuffle(source)
-    items = source[:limit]
-    return {"products": items, "total": len(items)}
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,81 +1,82 @@
-// theme/colors.ts - Warm Earthy Color Palette
+// theme/colors.ts - Premium Pakistani Fashion Palette
+// Main app: clean white/minimal. Accent: warm copper/gold (visible on both light & dark bg)
 
 export const colors = {
   // ── Primary Backgrounds ──
   bg: {
-    primary: '#FAF7F0',        // Cream - main background
-    secondary: '#F5F1E8',      // Slightly darker cream
-    tertiary: '#EBE6DB',       // Card backgrounds
-    dark: '#4A4947',           // Dark sections
+    primary: '#FFFFFF',        // Pure white — main background
+    secondary: '#F9F7F5',      // Warm off-white
+    tertiary: '#F3EFE9',       // Warm card tint
+    dark: '#0D0B09',           // Near-black for dark sections
   },
 
-  // ── Accent Colors ──
+  // ── Accent Colors (warm copper — works on dark AND light bg) ──
   accent: {
-    primary: '#B17457',        // Terracotta - primary CTA
-    secondary: '#C48B6F',      // Lighter terracotta
-    muted: 'rgba(177, 116, 87, 0.12)', // Background tint
-    gradient1: '#B17457',      // Gradient start (terracotta)
-    gradient2: '#8B5E3C',      // Gradient end (darker terracotta)
+    primary: '#B7895A',        // Warm copper — primary CTA & text
+    secondary: '#8B6542',      // Deep copper
+    muted: '#F8F1E8',          // Very light warm tint for chips/states
+    gradient1: '#C8A06B',      // Gold gradient start
+    gradient2: '#A07040',      // Copper gradient end
   },
 
   // ── Glass / Frosted surface tokens ──
   glass: {
-    bg: 'rgba(250, 247, 240, 0.55)',       // Frosted cream
-    border: 'rgba(177, 116, 87, 0.18)',    // Terracotta glass border
-    borderActive: 'rgba(177, 116, 87, 0.55)', // Active/focused border
-    shimmer: 'rgba(255, 255, 255, 0.25)',  // Top-edge shimmer line
-    dark: 'rgba(74, 73, 71, 0.45)',        // Dark glass (modals)
+    bg: 'rgba(255, 255, 255, 0.88)',
+    border: 'rgba(183, 137, 90, 0.15)',
+    borderActive: 'rgba(183, 137, 90, 0.8)',
+    shimmer: 'rgba(255, 255, 255, 0.6)',
+    dark: 'rgba(13, 11, 9, 0.88)',
   },
 
   // ── Metallic accents ──
   metallic: {
-    gold: '#C9A96E',           // Warm gold — festive / premium
-    silver: '#B0ADAA',         // Soft silver
-    rose: '#C97B7B',           // Rose gold
+    gold: '#C9A96E',           // Rich gold — Pro badge
+    silver: '#B0ADAA',
+    rose: '#C97B7B',
   },
 
   // ── Neutral Tones ──
   neutral: {
-    sand: '#D8D2C2',           // Sandy beige - borders, dividers
-    warm: '#E5DFD0',           // Warm gray
-    cool: '#C9C3B5',           // Cool beige
+    sand: '#E8E2D9',           // Warm border
+    warm: '#F3EFE9',
+    cool: '#D4D0CA',
   },
 
   // ── Text Colors ──
   text: {
-    primary: '#4A4947',        // Dark charcoal - main text
-    secondary: '#7A7875',      // Medium gray - secondary text
-    tertiary: '#A9A5A0',       // Light gray - hints
-    inverse: '#FAF7F0',        // For dark backgrounds
-    accent: '#B17457',         // Terracotta text
+    primary: '#1A1108',        // Near-black warm — main text
+    secondary: '#5C4A35',      // Warm brown — secondary
+    tertiary: '#9C8A76',       // Warm gray — hints/captions
+    inverse: '#FFFFFF',        // For dark backgrounds
+    accent: '#B7895A',         // Copper text
   },
 
   // ── Card & Surface ──
   card: {
     bg: '#FFFFFF',
-    border: '#E5E0D5',
-    shadow: 'rgba(74, 73, 71, 0.08)',
+    border: '#EDE7DD',
+    shadow: 'rgba(183, 137, 90, 0.08)',
   },
 
   // ── Semantic Colors ──
   semantic: {
-    success: '#6B9080',        // Sage green
-    warning: '#D4A574',        // Warm amber
-    error: '#C17B7B',          // Muted red
-    info: '#8BA4B4',           // Soft blue
+    success: '#4A9B6F',
+    warning: '#C9A96E',
+    error: '#D32F2F',
+    info: '#4A7CB5',
   },
 
   // ── Direction Tags ──
   direction: {
-    westernToDesi: { bg: '#F5EDE8', text: '#B17457', border: '#D8C4B8' },
-    desiToWestern: { bg: '#E8F0ED', text: '#6B9080', border: '#B8D4C8' },
-    fusion: { bg: '#F0EDE5', text: '#8B7355', border: '#D4C8B8' },
+    westernToDesi: { bg: '#F8F1E8', text: '#8B6542', border: '#E8D9C4' },
+    desiToWestern: { bg: '#F0F4F8', text: '#4A7CB5', border: '#C8D8E8' },
+    fusion: { bg: '#F0F8F4', text: '#3D7A5C', border: '#C0DDD0' },
   },
 
   // ── Overlays ──
   overlay: {
-    light: 'rgba(250, 247, 240, 0.9)',
-    dark: 'rgba(74, 73, 71, 0.7)',
-    gradient: ['transparent', 'rgba(74, 73, 71, 0.6)'],
+    light: 'rgba(255, 255, 255, 0.95)',
+    dark: 'rgba(13, 11, 9, 0.80)',
+    gradient: ['transparent', 'rgba(13, 11, 9, 0.85)'] as const,
   },
 } as const;

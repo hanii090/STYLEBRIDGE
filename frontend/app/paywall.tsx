@@ -82,7 +82,7 @@ export default function PaywallScreen() {
     try {
       const pkg = pkgMap[selectedPlan];
       if (pkg) {
-        const success = await purchasePackage(pkg);
+        const success = await purchasePackage(pkg, selectedPlan === 'credits');
         if (success) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           if (selectedPlan === 'credits') {

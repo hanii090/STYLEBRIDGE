@@ -246,6 +246,10 @@ interface AppState {
   pendingTryOn: PendingTryOn | null;
   setPendingTryOn: (data: PendingTryOn | null) => void;
 
+  // Pre-loaded outfit URL from Explore "Try On" flow
+  preloadedOutfitUrl: string | null;
+  setPreloadedOutfitUrl: (url: string | null) => void;
+
   // Saved looks (try-on results)
   savedLooks: SavedLook[];
   addSavedLook: (look: SavedLook) => void;
@@ -387,6 +391,10 @@ export const useStore = create<AppState>((set, get) => ({
   // Screenshot try-on pipeline
   pendingTryOn: null,
   setPendingTryOn: (data) => set({ pendingTryOn: data }),
+
+  // Pre-loaded outfit URL from Explore "Try On" flow
+  preloadedOutfitUrl: null,
+  setPreloadedOutfitUrl: (url) => set({ preloadedOutfitUrl: url }),
 
   // Saved looks
   savedLooks: [],

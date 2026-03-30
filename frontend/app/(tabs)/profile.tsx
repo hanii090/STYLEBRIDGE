@@ -48,9 +48,8 @@ import * as Clipboard from 'expo-clipboard';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
-import { Card, OutfitCard } from '../../components/ui';
+import { Card } from '../../components/ui';
 import { useStore } from '../../store/useStore';
-import { demoTranslations } from '../../constants/demo-data';
 import { logout as apiLogout, getReferralCode, claimReferralCode } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
 import { useToast } from '../../components/ToastProvider';
@@ -87,8 +86,8 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const {
-    currentUser, userProfile, savedTranslations, recentTranslations,
-    wardrobeItems, setHasCompletedOnboarding, logoutUser,
+    currentUser, userProfile,
+    wardrobeItems, savedLooks, setHasCompletedOnboarding, logoutUser,
   } = useStore();
   const quiz = getOnboardingQuiz();
   const toast = useToast();
@@ -243,17 +242,12 @@ export default function ProfileScreen() {
     ? new Date(memberSince).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
     : new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
-  const { savedLooks } = useStore();
   const stats = useMemo(() => [
     { label: 'Try-Ons', value: savedLooks.length || 0 },
-    { label: 'Saved', value: savedTranslations.length || 0 },
     { label: 'Wardrobe', value: wardrobeItems.length || 0 },
-  ], [savedLooks.length, savedTranslations.length, wardrobeItems.length]);
+    { label: 'Outfits', value: 0 },
+  ], [savedLooks.length, wardrobeItems.length]);
 
-  const displaySaved = useMemo(
-    () => savedTranslations.length > 0 ? savedTranslations : demoTranslations.slice(0, 3),
-    [savedTranslations],
-  );
 
   return (
     <View style={styles.container}>
@@ -407,33 +401,39 @@ export default function ProfileScreen() {
           </Animated.View>
         )}
 
-        {/* Saved Looks */}
-        <Animated.View entering={FadeInDown.delay(400).duration(600).easing(Easing.out(Easing.cubic))}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Saved Looks</Text>
-              <Heart size={16} color={colors.accent.primary} weight="fill" />
+        {/* Saved Try-On Looks */}
+        {savedLooks.length > 0 && (
+          <Animated.View entering={FadeInDown.delay(400).duration(600).easing(Easing.out(Easing.cubic))}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleRow}>
+                <Text style={styles.sectionTitle}>My Try-Ons</Text>
+                <Heart size={16} color={colors.accent.primary} weight="fill" />
+              </View>
+              <Pressable onPress={() => router.push('/wardrobe' as any)}>
+                <Text style={styles.seeAllText}>See all</Text>
+              </Pressable>
             </View>
-          </View>
-          
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.savedScroll}
-          >
-            {displaySaved.map((item) => (
-              <OutfitCard
-                key={item.id}
-                id={item.id}
-                title={item.title}
-                image={item.sourceImage}
-                direction={item.direction}
-                onPress={() => {}}
-                size="small"
-              />
-            ))}
-          </ScrollView>
-        </Animated.View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.savedScroll}
+            >
+              {savedLooks.slice(0, 8).map((look) => (
+                <Pressable
+                  key={look.id}
+                  style={styles.lookThumb}
+                  onPress={() => router.push('/wardrobe' as any)}
+                >
+                  <Image
+                    source={{ uri: look.fileUri || `data:image/jpeg;base64,${look.imageBase64}` }}
+                    style={styles.lookThumbImage}
+                    resizeMode="cover"
+                  />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </Animated.View>
+        )}
 
         {/* AI Features */}
         <Animated.View entering={FadeInDown.delay(500).duration(600).easing(Easing.out(Easing.cubic))} style={styles.aiSection}>
@@ -669,12 +669,31 @@ const styles = StyleSheet.create({
     color: colors.text.tertiary,
   },
   sectionHeader: {
-    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  seeAllText: {
+    fontSize: 13,
+    fontFamily: 'DMSans_600SemiBold',
+    color: colors.accent.primary,
+  },
+  lookThumb: {
+    width: 100,
+    height: 140,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.bg.tertiary,
+  },
+  lookThumbImage: {
+    width: '100%',
+    height: '100%',
   },
   sectionTitle: {
     ...typography.headlineMedium,

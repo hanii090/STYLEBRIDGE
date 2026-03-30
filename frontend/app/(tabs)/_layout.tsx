@@ -107,8 +107,6 @@ export default function TabLayout() {
       <Tabs.Screen name="explore"  options={{ title: 'Explore' }} />
       <Tabs.Screen name="wardrobe" options={{ title: 'Saved' }} />
       <Tabs.Screen name="profile"  options={{ title: 'Profile' }} />
-      {/* Hidden screens — keep files but exclude from tab bar */}
-      <Tabs.Screen name="upload"   options={{ href: null }} />
     </Tabs>
   );
 }

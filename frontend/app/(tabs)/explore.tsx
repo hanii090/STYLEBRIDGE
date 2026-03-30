@@ -48,7 +48,7 @@ type ProductActionSheet = {
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setCurrentTranslation } = useStore();
+  const { setCurrentTranslation, setPreloadedOutfitUrl } = useStore();
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -56,7 +56,7 @@ export default function ExploreScreen() {
   const [rawTranslations, setRawTranslations] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [actionSheet, setActionSheet] = useState<ProductActionSheet>(null);
-  const handleCardPress = (item: ExploreItem) => {
+  const handleCardPress = useCallback((item: ExploreItem) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (item.isProduct) {
       setActionSheet({ item });
@@ -65,10 +65,9 @@ export default function ExploreScreen() {
       if (raw) {
         setCurrentTranslation(raw);
       }
-      // Show action sheet for all items (translate route was archived)
       setActionSheet({ item });
     }
-  };
+  }, [rawTranslations, setCurrentTranslation]);
 
   const handleShopLook = (url: string) => {
     setActionSheet(null);
@@ -77,10 +76,10 @@ export default function ExploreScreen() {
 
   const handleTryOn = (item: ExploreItem) => {
     setActionSheet(null);
-    router.push({
-      pathname: '/tryon',
-      params: { outfitImageUrl: item.sourceImage || '', outfitTitle: item.title },
-    } as any);
+    if (item.sourceImage) {
+      setPreloadedOutfitUrl(item.sourceImage);
+    }
+    setTimeout(() => router.push('/' as any), 300);
   };
 
   const { selectedGender } = useStore();
@@ -192,8 +191,6 @@ export default function ExploreScreen() {
   });
 
   const renderOutfitItem = useCallback(({ item, index, columnIndex }: any) => {
-    // Determine size to create a staggered masonry look
-    // If we're in column 0, alternate large/medium. If column 1, alternate medium/large.
     const isEvenRow = Math.floor(index / 2) % 2 === 0;
     const size = columnIndex === 0
       ? (isEvenRow ? 'large' : 'medium')
@@ -219,13 +216,16 @@ export default function ExploreScreen() {
         />
       </Animated.View>
     );
-  }, []);
+  }, [handleCardPress]);
 
   const renderHeader = useCallback(() => (
     <View>
       {/* Header */}
-      <Animated.View entering={FadeInDown.delay(100).duration(320).easing(Easing.out(Easing.cubic))}>
-        <Text style={styles.title}>Explore</Text>
+      <Animated.View entering={FadeInDown.delay(80).duration(320).easing(Easing.out(Easing.cubic))} style={styles.headerRow}>
+        <View>
+          <Text style={styles.title}>Explore</Text>
+          <Text style={styles.subtitle}>Pakistani fashion · AI try-on</Text>
+        </View>
       </Animated.View>
 
       {/* Search */}
@@ -299,7 +299,7 @@ export default function ExploreScreen() {
         ListHeaderComponent={renderHeader}
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 110 },
+          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 110 },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -380,16 +380,25 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg.primary,
   },
-  scrollView: {
-    flex: 1,
-  },
   content: {
     paddingHorizontal: 20,
   },
+  headerRow: {
+    marginBottom: 14,
+  },
   title: {
-    ...typography.displaySmall,
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    fontSize: 32,
     color: colors.text.primary,
-    marginBottom: 16,
+    letterSpacing: 0.2,
+    lineHeight: 38,
+  },
+  subtitle: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: colors.text.tertiary,
+    letterSpacing: 0.5,
+    marginTop: 2,
   },
   searchInput: {
     marginBottom: 16,
@@ -492,22 +501,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     marginTop: 4,
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 6,
   },
   sheetBtnGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    paddingVertical: 16,
+    paddingVertical: 17,
   },
   sheetBtnText: {
-    ...typography.labelLarge,
+    fontFamily: 'DMSans_600SemiBold',
     color: colors.text.inverse,
     fontSize: 15,
+    letterSpacing: 0.2,
   },
   sheetBtnOutline: {
     flexDirection: 'row',
@@ -517,20 +527,21 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colors.card.border,
     borderRadius: radius.xl,
-    paddingVertical: 14,
+    paddingVertical: 15,
     backgroundColor: colors.bg.secondary,
   },
   sheetBtnOutlineText: {
-    ...typography.labelLarge,
+    fontFamily: 'DMSans_600SemiBold',
     color: colors.accent.primary,
     fontSize: 15,
   },
   sheetCancel: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   sheetCancelText: {
-    ...typography.bodyMedium,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 14,
     color: colors.text.tertiary,
   },
 });

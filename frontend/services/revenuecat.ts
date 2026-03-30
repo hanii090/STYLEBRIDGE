@@ -14,33 +14,38 @@ export const ENTITLEMENT_PRO = 'pro';
 
 let _initialized = false;
 
-// Check if running in Expo Go or web
-const isExpoGo = Constants.appOwnership === 'expo';
+// SDK 54+: use executionEnvironment instead of deprecated appOwnership
+const isExpoGo = (Constants.executionEnvironment as string) === 'storeClient';
 const isWeb = Platform.OS === 'web';
+
+// True placeholder key — treat as unconfigured
+const isPlaceholderKey = (key: string) =>
+  !key || key === 'test_key' || key.startsWith('your_');
 
 export function initRevenueCat(userId?: string) {
   if (_initialized) return;
-  
-  // Skip on web and Expo Go (RevenueCat doesn't work properly there)
+
+  // Skip on web and Expo Go (native IAP APIs unavailable)
   if (isWeb || isExpoGo) {
     console.info('[RevenueCat] Skipped — not supported in Expo Go/web.');
-    _initialized = true; // Mark as initialized to prevent retry
+    _initialized = true;
     return;
   }
-  
+
   const apiKey = Platform.OS === 'ios' ? RC_IOS_KEY : RC_ANDROID_KEY;
-  if (!apiKey) {
-    console.warn('[RevenueCat] No API key set — purchases disabled.');
+  if (isPlaceholderKey(apiKey)) {
+    console.warn('[RevenueCat] API key not configured — purchases disabled. Set EXPO_PUBLIC_REVENUECAT_IOS_KEY in .env');
+    _initialized = true; // prevent retry
     return;
   }
-  
+
   try {
-    Purchases.setLogLevel(LOG_LEVEL.WARN);
+    Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN);
     Purchases.configure({ apiKey, appUserID: userId ?? null });
     _initialized = true;
   } catch (e) {
     console.warn('[RevenueCat] Init failed:', e);
-    _initialized = true; // Prevent retry on error
+    _initialized = true; // prevent retry
   }
 }
 
@@ -73,9 +78,19 @@ export async function getOfferings(): Promise<PurchasesOffering | null> {
   }
 }
 
-export async function purchasePackage(pkg: PurchasesPackage): Promise<boolean> {
+/**
+ * Purchase a package.
+ * - For subscriptions: returns true only if the `pro` entitlement is now active.
+ * - For consumables (credits packs): returns true if the purchase completed
+ *   without throwing, regardless of entitlement (consumables aren't entitlements).
+ */
+export async function purchasePackage(
+  pkg: PurchasesPackage,
+  isConsumable = false,
+): Promise<boolean> {
   try {
     const { customerInfo } = await Purchases.purchasePackage(pkg);
+    if (isConsumable) return true; // consumable completed — caller grants credits
     return customerInfo.entitlements.active[ENTITLEMENT_PRO] !== undefined;
   } catch (e: any) {
     if (e?.userCancelled) return false;
