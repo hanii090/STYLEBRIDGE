@@ -80,33 +80,35 @@ export function StatsSkeleton() {
 }
 
 export function CardSkeleton({ count = 1 }: { count?: number }) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <View key={i} style={styles.card}>
-          <Skeleton width="100%" height={140} borderRadius={radius.xl} style={styles.spacing} />
-          <Skeleton width="80%" height={16} borderRadius={8} style={styles.spacing} />
-          <Skeleton width="60%" height={12} borderRadius={6} />
-        </View>
-      ))}
-    </>
-  );
+  const cards = new Array(count);
+  for (let i = 0; i < count; i++) {
+    cards[i] = (
+      <View key={i} style={styles.card}>
+        <Skeleton width="100%" height={140} borderRadius={radius.xl} style={styles.spacing} />
+        <Skeleton width="80%" height={16} borderRadius={8} style={styles.spacing} />
+        <Skeleton width="60%" height={12} borderRadius={6} />
+      </View>
+    );
+  }
+
+  return <>{cards}</>;
 }
 
 export function ListItemSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <View key={i} style={styles.listItem}>
-          <Skeleton width={48} height={48} borderRadius={16} />
-          <View style={styles.listItemContent}>
-            <Skeleton width="70%" height={16} borderRadius={8} style={styles.spacing} />
-            <Skeleton width="50%" height={12} borderRadius={6} />
-          </View>
+  const items = new Array(count);
+  for (let i = 0; i < count; i++) {
+    items[i] = (
+      <View key={i} style={styles.listItem}>
+        <Skeleton width={48} height={48} borderRadius={16} />
+        <View style={styles.listItemContent}>
+          <Skeleton width="70%" height={16} borderRadius={8} style={styles.spacing} />
+          <Skeleton width="50%" height={12} borderRadius={6} />
         </View>
-      ))}
-    </>
-  );
+      </View>
+    );
+  }
+
+  return <>{items}</>;
 }
 
 const styles = StyleSheet.create({
