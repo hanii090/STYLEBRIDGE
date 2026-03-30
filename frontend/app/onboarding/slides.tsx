@@ -1,4 +1,4 @@
-// app/onboarding/slides.tsx — Editorial onboarding slides
+// app/onboarding/slides.tsx — Editorial onboarding slides (light bottom panel)
 import React, { useRef, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Image, useWindowDimensions,
@@ -32,7 +32,7 @@ const SLIDES = [
     title: 'Screenshot\nAny Look',
     subtitle: 'See an outfit on TikTok, Instagram, or Pinterest? Screenshot it and bring it to Zeba.',
     accent: colors.accent.primary,
-    gradient: ['#B78762', '#96704D'] as const,
+    gradient: [colors.accent.gradient1, colors.accent.gradient2] as const,
   },
   {
     id: 2,
@@ -52,10 +52,12 @@ const SLIDES = [
   },
 ];
 
+const BOTTOM_PANEL_HEIGHT = 180;
+
 function AnimatedDot({ index, scrollX, W }: { index: number; scrollX: any; W: number }) {
   const style = useAnimatedStyle(() => {
     const inputRange = [(index - 1) * W, index * W, (index + 1) * W];
-    const width = interpolate(scrollX.value, inputRange, [6, 28, 6], Extrapolation.CLAMP);
+    const width = interpolate(scrollX.value, inputRange, [6, 24, 6], Extrapolation.CLAMP);
     const opacity = interpolate(scrollX.value, inputRange, [0.3, 1, 0.3], Extrapolation.CLAMP);
     return { width, opacity };
   });
@@ -64,8 +66,9 @@ function AnimatedDot({ index, scrollX, W }: { index: number; scrollX: any; W: nu
 
 function SlideContent({ slide, isActive, H }: { slide: typeof SLIDES[0]; isActive: boolean; H: number }) {
   const image = SLIDE_IMAGES[slide.id];
+  const imageHeight = H - BOTTOM_PANEL_HEIGHT;
   return (
-    <View style={{ width: undefined, height: H }}>
+    <View style={{ width: undefined, height: imageHeight }}>
       {/* Full-bleed image */}
       {image && (
         <Image
@@ -75,35 +78,32 @@ function SlideContent({ slide, isActive, H }: { slide: typeof SLIDES[0]; isActiv
         />
       )}
 
-      {/* Gradient overlay — heavy at bottom for legibility */}
+      {/* Warm-white fade at bottom — image blends into the panel */}
       <LinearGradient
-        colors={['transparent', 'rgba(13,11,9,0.55)', 'rgba(13,11,9,0.92)', '#0D0B09']}
-        style={StyleSheet.absoluteFill}
-        locations={[0.1, 0.45, 0.72, 1]}
+        colors={['transparent', 'rgba(250,248,245,0.45)', 'rgba(250,248,245,0.88)', '#FAF8F5']}
+        style={[StyleSheet.absoluteFill, { top: imageHeight * 0.45 }]}
+        locations={[0, 0.45, 0.78, 1]}
       />
 
-      {/* Text anchored at bottom */}
+      {/* Text anchored at bottom of image area */}
       <View style={styles.textArea}>
         {/* Tag pill */}
         {isActive ? (
           <Animated.View
-            entering={FadeInDown.delay(80).duration(350)}
-            style={[styles.tagPill, { borderColor: slide.accent + '50', backgroundColor: slide.accent + '14' }]}
+            entering={FadeInDown.delay(80).duration(320)}
+            style={[styles.tagPill, { borderColor: slide.accent + '60', backgroundColor: slide.accent + '15' }]}
           >
             <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
           </Animated.View>
         ) : (
-          <View style={[styles.tagPill, { borderColor: slide.accent + '50', backgroundColor: slide.accent + '14' }]}>
+          <View style={[styles.tagPill, { borderColor: slide.accent + '60', backgroundColor: slide.accent + '15' }]}>
             <Text style={[styles.tagText, { color: slide.accent }]}>{slide.tag}</Text>
           </View>
         )}
 
         {/* Title */}
         {isActive ? (
-          <Animated.Text
-            entering={FadeInDown.delay(180).duration(380)}
-            style={styles.title}
-          >
+          <Animated.Text entering={FadeInDown.delay(160).duration(340)} style={styles.title}>
             {slide.title}
           </Animated.Text>
         ) : (
@@ -112,10 +112,7 @@ function SlideContent({ slide, isActive, H }: { slide: typeof SLIDES[0]; isActiv
 
         {/* Subtitle */}
         {isActive ? (
-          <Animated.Text
-            entering={FadeInDown.delay(280).duration(380)}
-            style={styles.subtitle}
-          >
+          <Animated.Text entering={FadeInDown.delay(260).duration(340)} style={styles.subtitle}>
             {slide.subtitle}
           </Animated.Text>
         ) : (
@@ -161,10 +158,8 @@ export default function SlidesScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={['#0D0B09', '#0A0806']}
-        style={StyleSheet.absoluteFill}
-      />
+      {/* Light background behind the panel */}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FAF8F5' }]} />
 
       {/* Skip button */}
       <Pressable
@@ -178,7 +173,7 @@ export default function SlidesScreen() {
         <Text style={styles.skipText}>Skip</Text>
       </Pressable>
 
-      {/* Slides — each full screen height, no padding offset hacks */}
+      {/* Slides */}
       <Animated.ScrollView
         ref={scrollRef}
         horizontal
@@ -197,7 +192,7 @@ export default function SlidesScreen() {
         ))}
       </Animated.ScrollView>
 
-      {/* Bottom controls — fixed outside scroll */}
+      {/* Bottom panel — light */}
       <View style={[styles.bottomSection, { paddingBottom: insets.bottom + 20 }]}>
         {/* Progress dots */}
         <View style={styles.dotsContainer}>
@@ -228,7 +223,7 @@ export default function SlidesScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0B09',
+    backgroundColor: '#FAF8F5',
   },
   skipBtn: {
     position: 'absolute',
@@ -237,12 +232,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(26,17,8,0.06)',
   },
   skipText: {
     fontFamily: fonts.sans.medium,
     fontSize: 13,
-    color: 'rgba(255,255,255,0.55)',
+    color: colors.text.secondary,
     letterSpacing: 0.2,
   },
   textArea: {
@@ -251,8 +246,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     paddingHorizontal: 28,
-    paddingBottom: 28,
-    gap: 14,
+    paddingBottom: 20,
+    gap: 12,
   },
   tagPill: {
     alignSelf: 'flex-start',
@@ -264,26 +259,27 @@ const styles = StyleSheet.create({
   tagText: {
     fontFamily: fonts.sans.bold,
     fontSize: 10,
-    letterSpacing: 2.2,
+    letterSpacing: 2.0,
   },
   title: {
     fontFamily: fonts.serif.semiBold,
-    fontSize: 38,
-    color: '#F2EEE7',
-    lineHeight: 46,
+    fontSize: 36,
+    color: colors.text.primary,
+    lineHeight: 44,
     letterSpacing: -0.3,
   },
   subtitle: {
     fontFamily: fonts.sans.regular,
-    fontSize: 15,
-    color: 'rgba(242,238,231,0.62)',
-    lineHeight: 24,
+    fontSize: 14,
+    color: colors.text.secondary,
+    lineHeight: 22,
   },
   bottomSection: {
     paddingHorizontal: 24,
-    paddingTop: 16,
-    gap: 14,
-    backgroundColor: '#0D0B09',
+    paddingTop: 12,
+    gap: 12,
+    backgroundColor: '#FAF8F5',
+    height: BOTTOM_PANEL_HEIGHT,
   },
   dotsContainer: {
     flexDirection: 'row',
@@ -299,10 +295,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 14,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 6,
   },
   ctaGrad: {
     paddingVertical: 17,

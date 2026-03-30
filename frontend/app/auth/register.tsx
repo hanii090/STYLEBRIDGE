@@ -1,4 +1,4 @@
-// app/auth/register.tsx - Dark luxury register screen
+// app/auth/register.tsx - Light register screen
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -24,8 +24,8 @@ import { setHasSeenOnboarding } from '../../services/storage';
 import { useStore } from '../../store/useStore';
 import { useFormStore, registerSchema } from '../../store/useFormStore';
 
-// Dark-themed input
-function DarkInput({
+// Light-themed input
+function LightInput({
   value,
   onChangeText,
   onBlur,
@@ -41,45 +41,45 @@ function DarkInput({
   const [focused, setFocused] = useState(false);
   return (
     <View style={[
-      darkInputStyles.container,
-      focused && darkInputStyles.focused,
-      hasError && darkInputStyles.error,
+      lightInputStyles.container,
+      focused && lightInputStyles.focused,
+      hasError && lightInputStyles.error,
     ]}>
-      {leftIcon && <View style={darkInputStyles.iconLeft}>{leftIcon}</View>}
+      {leftIcon && <View style={lightInputStyles.iconLeft}>{leftIcon}</View>}
       <TextInput
-        style={darkInputStyles.input}
+        style={lightInputStyles.input}
         value={value}
         onChangeText={onChangeText}
         onBlur={() => { setFocused(false); onBlur?.(); }}
         onFocus={() => setFocused(true)}
         placeholder={placeholder}
-        placeholderTextColor="rgba(242,238,231,0.28)"
+        placeholderTextColor={colors.text.tertiary}
         secureTextEntry={secureTextEntry}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}
       />
-      {rightIcon && <View style={darkInputStyles.iconRight}>{rightIcon}</View>}
+      {rightIcon && <View style={lightInputStyles.iconRight}>{rightIcon}</View>}
     </View>
   );
 }
 
-const darkInputStyles = StyleSheet.create({
+const lightInputStyles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1510',
+    backgroundColor: '#FFFFFF',
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: 'rgba(183,137,90,0.18)',
+    borderWidth: 1.5,
+    borderColor: colors.neutral.sand,
     paddingHorizontal: 16,
     height: 52,
   },
   focused: {
-    borderColor: 'rgba(183,137,90,0.65)',
+    borderColor: colors.accent.primary,
   },
   error: {
-    borderColor: 'rgba(211,47,47,0.55)',
+    borderColor: colors.semantic.error,
   },
   iconLeft: {
     marginRight: 10,
@@ -91,7 +91,7 @@ const darkInputStyles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.sans.regular,
     fontSize: 15,
-    color: '#F2EEE7',
+    color: colors.text.primary,
     paddingVertical: 0,
   },
 });
@@ -149,20 +149,13 @@ export default function RegisterScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      {/* Dark background */}
-      <LinearGradient
-        colors={['#1C130A', '#0D0B06', '#080604']}
-        style={StyleSheet.absoluteFill}
-        locations={[0, 0.5, 1]}
-      />
-
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Back button */}
-        <Animated.View entering={FadeInDown.delay(60).duration(400).easing(Easing.out(Easing.cubic))}>
+        <Animated.View entering={FadeInDown.delay(60).duration(380).easing(Easing.out(Easing.cubic))}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <ArrowLeft size={18} color={colors.accent.primary} />
             <Text style={styles.backText}>Back</Text>
@@ -171,7 +164,7 @@ export default function RegisterScreen() {
 
         {/* Heading */}
         <Animated.View
-          entering={FadeInDown.delay(160).duration(500).easing(Easing.out(Easing.cubic))}
+          entering={FadeInDown.delay(140).duration(460).easing(Easing.out(Easing.cubic))}
           style={styles.headingBlock}
         >
           <Text style={styles.heading}>Create account.</Text>
@@ -180,7 +173,7 @@ export default function RegisterScreen() {
 
         {/* Form */}
         <Animated.View
-          entering={FadeInDown.delay(280).duration(500).easing(Easing.out(Easing.cubic))}
+          entering={FadeInDown.delay(240).duration(460).easing(Easing.out(Easing.cubic))}
           style={styles.form}
         >
           {serverError && (
@@ -192,14 +185,14 @@ export default function RegisterScreen() {
           {/* Name */}
           <View style={styles.field}>
             <Text style={styles.label}>Full Name</Text>
-            <DarkInput
+            <LightInput
               value={nameValue}
               onChangeText={(v: string) => setField('name', v)}
               onBlur={() => validateField('name', registerSchema.name)}
               placeholder="Your name"
               autoCapitalize="words"
               autoComplete="name"
-              leftIcon={<User size={17} color={nameError ? colors.semantic.error : 'rgba(183,137,90,0.5)'} />}
+              leftIcon={<User size={17} color={nameError ? colors.semantic.error : colors.text.tertiary} />}
               hasError={!!nameError}
             />
             {nameError && (
@@ -210,7 +203,7 @@ export default function RegisterScreen() {
           {/* Email */}
           <View style={styles.field}>
             <Text style={styles.label}>Email</Text>
-            <DarkInput
+            <LightInput
               value={emailValue}
               onChangeText={(v: string) => setField('email', v)}
               onBlur={() => validateField('email', registerSchema.email)}
@@ -218,7 +211,7 @@ export default function RegisterScreen() {
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              leftIcon={<EnvelopeSimple size={17} color={emailError ? colors.semantic.error : 'rgba(183,137,90,0.5)'} />}
+              leftIcon={<EnvelopeSimple size={17} color={emailError ? colors.semantic.error : colors.text.tertiary} />}
               hasError={!!emailError}
             />
             {emailError && (
@@ -229,18 +222,18 @@ export default function RegisterScreen() {
           {/* Password */}
           <View style={styles.field}>
             <Text style={styles.label}>Password</Text>
-            <DarkInput
+            <LightInput
               value={passwordValue}
               onChangeText={(v: string) => setField('password', v)}
               onBlur={() => validateField('password', registerSchema.password)}
               placeholder="At least 6 characters"
               secureTextEntry={!showPassword}
-              leftIcon={<LockSimple size={17} color={passwordError ? colors.semantic.error : 'rgba(183,137,90,0.5)'} />}
+              leftIcon={<LockSimple size={17} color={passwordError ? colors.semantic.error : colors.text.tertiary} />}
               rightIcon={
                 <Pressable onPress={() => setShowPassword((p) => !p)} hitSlop={8}>
                   {showPassword
-                    ? <EyeSlash size={17} color="rgba(183,137,90,0.5)" />
-                    : <Eye size={17} color="rgba(183,137,90,0.5)" />}
+                    ? <EyeSlash size={17} color={colors.text.tertiary} />
+                    : <Eye size={17} color={colors.text.tertiary} />}
                 </Pressable>
               }
               hasError={!!passwordError}
@@ -253,7 +246,7 @@ export default function RegisterScreen() {
 
         {/* Create account button */}
         <Animated.View
-          entering={FadeInDown.delay(400).duration(500).easing(Easing.out(Easing.cubic))}
+          entering={FadeInDown.delay(360).duration(460).easing(Easing.out(Easing.cubic))}
           style={styles.ctaWrap}
         >
           <Pressable
@@ -263,7 +256,7 @@ export default function RegisterScreen() {
           >
             <LinearGradient
               colors={isSubmitting
-                ? ['rgba(183,137,90,0.5)', 'rgba(160,112,64,0.5)']
+                ? [colors.neutral.sand, colors.neutral.cool]
                 : [colors.accent.gradient1, colors.accent.gradient2]}
               style={styles.ctaGrad}
               start={{ x: 0, y: 0 }}
@@ -279,7 +272,7 @@ export default function RegisterScreen() {
 
         {/* Footer */}
         <Animated.View
-          entering={FadeInUp.delay(480).duration(500).easing(Easing.out(Easing.cubic))}
+          entering={FadeInUp.delay(440).duration(460).easing(Easing.out(Easing.cubic))}
           style={styles.footer}
         >
           <Text style={styles.footerText}>Already have an account?</Text>
@@ -295,7 +288,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0B06',
+    backgroundColor: '#FAF8F5',
   },
   content: {
     paddingHorizontal: 24,
@@ -314,38 +307,38 @@ const styles = StyleSheet.create({
     color: colors.accent.primary,
   },
   headingBlock: {
-    marginBottom: 36,
+    marginBottom: 32,
     marginTop: 8,
   },
   heading: {
     fontFamily: fonts.serif.semiBold,
     fontSize: 34,
     lineHeight: 40,
-    color: '#F2EEE7',
+    color: colors.text.primary,
     letterSpacing: -0.4,
     marginBottom: 8,
   },
   subheading: {
     fontFamily: fonts.sans.regular,
     fontSize: 15,
-    color: 'rgba(242,238,231,0.42)',
+    color: colors.text.secondary,
   },
   form: {
     gap: 0,
     marginBottom: 8,
   },
   serverError: {
-    backgroundColor: 'rgba(211,47,47,0.12)',
+    backgroundColor: 'rgba(211,47,47,0.08)',
     borderRadius: radius.md,
     padding: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: 'rgba(211,47,47,0.28)',
+    borderColor: 'rgba(211,47,47,0.20)',
   },
   serverErrorText: {
     fontFamily: fonts.sans.regular,
     fontSize: 13,
-    color: '#FF6B6B',
+    color: colors.semantic.error,
   },
   field: {
     marginBottom: 16,
@@ -353,7 +346,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: fonts.sans.medium,
     fontSize: 11,
-    color: 'rgba(242,238,231,0.45)',
+    color: colors.text.tertiary,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
     marginBottom: 8,
@@ -361,7 +354,7 @@ const styles = StyleSheet.create({
   fieldError: {
     fontFamily: fonts.sans.regular,
     fontSize: 11,
-    color: '#FF6B6B',
+    color: colors.semantic.error,
     marginTop: 5,
     paddingLeft: 2,
   },
@@ -371,10 +364,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     overflow: 'hidden',
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.24,
+    shadowRadius: 14,
+    elevation: 7,
   },
   ctaBtn: {
     borderRadius: radius.xl,
@@ -394,7 +387,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   ctaPressed: {
-    opacity: 0.85,
+    opacity: 0.82,
   },
   footer: {
     flexDirection: 'row',
@@ -406,7 +399,7 @@ const styles = StyleSheet.create({
   footerText: {
     fontFamily: fonts.sans.regular,
     fontSize: 14,
-    color: 'rgba(242,238,231,0.4)',
+    color: colors.text.secondary,
   },
   footerLink: {
     fontFamily: fonts.sans.semiBold,

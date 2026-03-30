@@ -9,7 +9,7 @@ import {
   Dimensions,
   RefreshControl,
 } from 'react-native';
-import { MasonryFlashList } from '@shopify/flash-list';
+import { FlashList } from '@shopify/flash-list';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -198,7 +198,7 @@ export default function SavedLooksScreen() {
             style={styles.emptyBtn}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              router.replace('/');
+              router.push('/tryon' as any);
             }}
             accessibilityRole="button"
             accessibilityLabel="Try an outfit"
@@ -215,7 +215,7 @@ export default function SavedLooksScreen() {
           </Pressable>
         </Animated.View>
       ) : (
-        <MasonryFlashList
+        <FlashList
           data={sortedLooks}
           keyExtractor={(item) => item.id}
           numColumns={2}

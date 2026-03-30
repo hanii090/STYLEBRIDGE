@@ -690,6 +690,16 @@ export const analyzeColorProfile = async (image_base64: string) => {
 };
 
 export const getExploreTranslations = async (category?: string, gender?: string) => {
+  // Edge Function requires a valid user JWT — skip if not authenticated
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      console.log('[API] getExploreTranslations — no session, returning empty');
+      return { translations: [] };
+    }
+  } catch {
+    return { translations: [] };
+  }
   return fetchWithRetry(
     async () => callEdgeFunction('ai-features', {
       action: 'explore-translations',

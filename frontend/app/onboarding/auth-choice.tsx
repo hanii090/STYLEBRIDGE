@@ -1,4 +1,4 @@
-// app/onboarding/auth-choice.tsx — Dark luxury auth entry
+// app/onboarding/auth-choice.tsx — Light auth entry (Doji-inspired)
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
@@ -22,7 +22,7 @@ export default function AuthChoiceScreen() {
   const { setHasCompletedOnboarding } = useStore();
 
   const heroOpacity = useSharedValue(0);
-  const heroY = useSharedValue(18);
+  const heroY = useSharedValue(20);
   const btn1Y = useSharedValue(24);
   const btn2Y = useSharedValue(24);
   const btn1Op = useSharedValue(0);
@@ -30,13 +30,13 @@ export default function AuthChoiceScreen() {
   const footerOp = useSharedValue(0);
 
   useEffect(() => {
-    heroOpacity.value = withDelay(120, withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) }));
-    heroY.value = withDelay(120, withSpring(0, { damping: 22, stiffness: 100 }));
-    btn1Y.value = withDelay(380, withSpring(0, { damping: 20, stiffness: 100 }));
-    btn1Op.value = withDelay(380, withTiming(1, { duration: 450 }));
-    btn2Y.value = withDelay(500, withSpring(0, { damping: 20, stiffness: 100 }));
-    btn2Op.value = withDelay(500, withTiming(1, { duration: 450 }));
-    footerOp.value = withDelay(640, withTiming(1, { duration: 450 }));
+    heroOpacity.value = withDelay(100, withTiming(1, { duration: 550, easing: Easing.out(Easing.cubic) }));
+    heroY.value = withDelay(100, withSpring(0, { damping: 22, stiffness: 100 }));
+    btn1Y.value = withDelay(360, withSpring(0, { damping: 20, stiffness: 100 }));
+    btn1Op.value = withDelay(360, withTiming(1, { duration: 420 }));
+    btn2Y.value = withDelay(460, withSpring(0, { damping: 20, stiffness: 100 }));
+    btn2Op.value = withDelay(460, withTiming(1, { duration: 420 }));
+    footerOp.value = withDelay(580, withTiming(1, { duration: 420 }));
   }, []);
 
   const heroStyle = useAnimatedStyle(() => ({
@@ -60,26 +60,10 @@ export default function AuthChoiceScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom + 32 }]}>
-      {/* Dark background with subtle warm gradient */}
-      <LinearGradient
-        colors={['#1C130A', '#0D0B06', '#080604']}
-        style={StyleSheet.absoluteFill}
-        locations={[0, 0.5, 1]}
-      />
-
-      {/* Faint radial glow behind logo */}
-      <View style={styles.glowBehind} pointerEvents="none">
-        <LinearGradient
-          colors={[colors.accent.primary + '18', 'transparent']}
-          style={{ flex: 1, borderRadius: 240 }}
-          start={{ x: 0.5, y: 0.5 }}
-          end={{ x: 1, y: 1 }}
-        />
-      </View>
 
       {/* Hero */}
       <Animated.View style={[styles.hero, heroStyle]}>
-        <ZebaLogoMark size={64} />
+        <ZebaLogoMark size={60} />
 
         <Text style={styles.heroTitle}>Your style{'\n'}awaits.</Text>
 
@@ -139,16 +123,9 @@ export default function AuthChoiceScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0D0B06',
+    backgroundColor: '#FAF8F5',
     paddingHorizontal: 24,
     justifyContent: 'center',
-  },
-  glowBehind: {
-    position: 'absolute',
-    width: 480,
-    height: 480,
-    top: '8%',
-    alignSelf: 'center',
   },
   hero: {
     alignItems: 'center',
@@ -158,16 +135,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.serif.semiBold,
     fontSize: 36,
     lineHeight: 42,
-    color: '#F2EEE7',
+    color: colors.text.primary,
     marginTop: 24,
-    marginBottom: 14,
+    marginBottom: 12,
     textAlign: 'center',
     letterSpacing: -0.3,
   },
   heroSub: {
     fontFamily: fonts.sans.regular,
     fontSize: 15,
-    color: 'rgba(242,238,231,0.48)',
+    color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 23,
   },
@@ -179,10 +156,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     overflow: 'hidden',
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    elevation: 10,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    elevation: 8,
   },
   primaryGrad: {
     flexDirection: 'row',
@@ -206,18 +183,18 @@ const styles = StyleSheet.create({
     paddingVertical: 17,
     paddingHorizontal: 24,
     borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: 'rgba(183,137,90,0.3)',
-    backgroundColor: 'rgba(183,137,90,0.06)',
+    borderWidth: 1.5,
+    borderColor: colors.neutral.sand,
+    backgroundColor: 'transparent',
   },
   secondaryLabel: {
     fontFamily: fonts.sans.medium,
     fontSize: 15,
-    color: colors.accent.primary,
+    color: colors.text.primary,
     letterSpacing: 0.1,
   },
   pressed: {
-    opacity: 0.82,
+    opacity: 0.80,
   },
   footer: {
     alignItems: 'center',
@@ -226,12 +203,12 @@ const styles = StyleSheet.create({
   footerText: {
     fontFamily: fonts.sans.regular,
     fontSize: 11,
-    color: 'rgba(242,238,231,0.28)',
+    color: colors.text.tertiary,
     textAlign: 'center',
     lineHeight: 18,
     letterSpacing: 0.2,
   },
   footerLink: {
-    color: 'rgba(183,137,90,0.6)',
+    color: colors.accent.primary,
   },
 });

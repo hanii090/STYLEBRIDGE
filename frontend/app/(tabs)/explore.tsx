@@ -11,7 +11,7 @@ import {
   Pressable,
   Image,
 } from 'react-native';
-import { MasonryFlashList } from '@shopify/flash-list';
+import { FlashList } from '@shopify/flash-list';
 import Animated, { FadeInDown, FadeInUp, Easing } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -86,7 +86,7 @@ export default function ExploreScreen() {
     if (item.sourceImage) {
       setPreloadedOutfitUrl(item.sourceImage);
     }
-    setTimeout(() => router.push('/' as any), 300);
+    setTimeout(() => router.push('/tryon' as any), 300);
   };
 
   useEffect(() => {
@@ -216,7 +216,8 @@ export default function ExploreScreen() {
     return matchesSearch && matchesFilter;
   });
 
-  const renderOutfitItem = useCallback(({ item, index, columnIndex }: any) => {
+  const renderOutfitItem = useCallback(({ item, index }: any) => {
+    const columnIndex = index % 2;
     const isEvenRow = Math.floor(index / 2) % 2 === 0;
     const size = columnIndex === 0
       ? (isEvenRow ? 'large' : 'medium')
@@ -325,7 +326,7 @@ export default function ExploreScreen() {
 
   return (
     <View style={styles.container}>
-      <MasonryFlashList
+      <FlashList
         data={loading ? [] : filteredItems}
         numColumns={2}
         renderItem={renderOutfitItem}
