@@ -10,59 +10,30 @@ import Animated, {
   withSequence,
   withRepeat,
   Easing,
-  interpolate,
-  FadeIn,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { colors } from '../theme/colors';
-import { typography, fonts } from '../theme/typography';
+import { fonts } from '../theme/typography';
 import { getMe } from '../services/api';
 import { supabase } from '../services/supabase';
 import { useStore } from '../store/useStore';
 
-const { width: SW, height: SH } = Dimensions.get('window');
-
-// Orbiting accent dot
-function OrbitDot({ radius, delay, size, opacity }: { radius: number; delay: number; size: number; opacity: number }) {
-  const angle = useSharedValue(0);
-  useEffect(() => {
-    angle.value = withDelay(
-      delay,
-      withRepeat(withTiming(Math.PI * 2, { duration: 8000, easing: Easing.linear }), -1, false),
-    );
-  }, []);
-  const style = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: Math.cos(angle.value) * radius },
-      { translateY: Math.sin(angle.value) * radius },
-    ],
-    opacity,
-  }));
-  return (
-    <Animated.View style={[{
-      position: 'absolute',
-      width: size, height: size, borderRadius: size / 2,
-      backgroundColor: colors.accent.primary,
-    }, style]} />
-  );
-}
+const { height: SH } = Dimensions.get('window');
 
 export default function SplashScreen() {
   const router = useRouter();
   const { setCurrentUser } = useStore();
 
-  // Animation values
   const containerOpacity = useSharedValue(0);
-  const logoScale = useSharedValue(0.7);
+  const logoScale = useSharedValue(0.72);
   const logoOpacity = useSharedValue(0);
-  const ringScale = useSharedValue(0.8);
+  const ringScale = useSharedValue(0.85);
   const ringOpacity = useSharedValue(0);
   const textOpacity = useSharedValue(0);
-  const textY = useSharedValue(16);
+  const textY = useSharedValue(14);
   const bottomOpacity = useSharedValue(0);
-  const shimmerX = useSharedValue(-100);
 
   const logoStyle = useAnimatedStyle(() => ({
     transform: [{ scale: logoScale.value }],
@@ -77,30 +48,25 @@ export default function SplashScreen() {
     transform: [{ translateY: textY.value }],
   }));
   const bottomStyle = useAnimatedStyle(() => ({ opacity: bottomOpacity.value }));
-  const shimmerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shimmerX.value }],
-  }));
 
   useEffect(() => {
-    // Entrance sequence
     containerOpacity.value = withTiming(1, { duration: 300 });
-    logoOpacity.value = withTiming(1, { duration: 400, easing: Easing.out(Easing.cubic) });
+    logoOpacity.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) });
     logoScale.value = withSequence(
-      withSpring(1.1, { damping: 9, stiffness: 160 }),
-      withSpring(1, { damping: 14, stiffness: 120 }),
+      withSpring(1.06, { damping: 10, stiffness: 140 }),
+      withSpring(1, { damping: 16, stiffness: 120 }),
     );
-    ringOpacity.value = withDelay(150, withTiming(1, { duration: 500 }));
-    // Entrance spring → then continuous pulse (single assignment, no cancellation)
+    ringOpacity.value = withDelay(200, withTiming(1, { duration: 600 }));
     ringScale.value = withDelay(
-      150,
+      200,
       withSequence(
-        withSpring(1, { damping: 12, stiffness: 80 }),
+        withSpring(1, { damping: 14, stiffness: 70 }),
         withDelay(
-          500,
+          600,
           withRepeat(
             withSequence(
-              withTiming(1.06, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
-              withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }),
+              withTiming(1.07, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
+              withTiming(1, { duration: 2200, easing: Easing.inOut(Easing.sin) }),
             ),
             -1,
             false,
@@ -108,24 +74,10 @@ export default function SplashScreen() {
         ),
       ),
     );
-    textOpacity.value = withDelay(280, withTiming(1, { duration: 400 }));
-    textY.value = withDelay(280, withSpring(0, { damping: 14, stiffness: 120 }));
-    bottomOpacity.value = withDelay(550, withTiming(1, { duration: 450 }));
+    textOpacity.value = withDelay(320, withTiming(1, { duration: 450 }));
+    textY.value = withDelay(320, withSpring(0, { damping: 16, stiffness: 110 }));
+    bottomOpacity.value = withDelay(600, withTiming(1, { duration: 500 }));
 
-    // Shimmer sweep on logo
-    shimmerX.value = withDelay(
-      600,
-      withRepeat(
-        withSequence(
-          withTiming(100, { duration: 900, easing: Easing.inOut(Easing.quad) }),
-          withTiming(-100, { duration: 0 }),
-        ),
-        -1,
-        false,
-      ),
-    );
-
-    // CRITICAL: Always navigate within 2.5s max — no infinite hangs
     const getSessionWithTimeout = (): Promise<any> =>
       Promise.race([
         supabase.auth.getSession(),
@@ -155,12 +107,12 @@ export default function SplashScreen() {
           }
         }
       } catch {
-        // Any error — proceed to onboarding
+        // proceed to onboarding
       }
       router.replace('/onboarding' as any);
     };
 
-    const timer = setTimeout(decide, 1600);
+    const timer = setTimeout(decide, 1800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -168,15 +120,15 @@ export default function SplashScreen() {
     <Animated.View style={[styles.container, { opacity: containerOpacity }]}>
       {/* Dark luxury background */}
       <LinearGradient
-        colors={['#1A1108', '#0D0B06', '#000000']}
+        colors={['#1C130A', '#0D0B06', '#000000']}
         style={StyleSheet.absoluteFill}
         locations={[0, 0.5, 1]}
       />
 
-      {/* Radial warm glow behind logo */}
+      {/* Radial warm glow */}
       <View style={styles.glowContainer}>
         <LinearGradient
-          colors={[colors.accent.primary + '28', colors.accent.primary + '00']}
+          colors={[colors.accent.primary + '22', colors.accent.primary + '00']}
           style={styles.glow}
           start={{ x: 0.5, y: 0.5 }}
           end={{ x: 1, y: 1 }}
@@ -185,15 +137,8 @@ export default function SplashScreen() {
 
       {/* Center group */}
       <View style={styles.centerGroup}>
-        {/* Animated ring */}
-        <Animated.View style={[styles.ringOuter, ringStyle]}>
-          <View style={styles.ringInner} />
-        </Animated.View>
-
-        {/* Orbiting accent dots */}
-        <OrbitDot radius={56} delay={0} size={5} opacity={0.5} />
-        <OrbitDot radius={56} delay={2700} size={3.5} opacity={0.35} />
-        <OrbitDot radius={56} delay={5400} size={4} opacity={0.4} />
+        {/* Single breathing ring */}
+        <Animated.View style={[styles.ring, ringStyle]} />
 
         {/* Logo mark */}
         <Animated.View style={[styles.logoWrap, logoStyle]}>
@@ -203,8 +148,6 @@ export default function SplashScreen() {
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
           >
-            {/* Shimmer overlay */}
-            <Animated.View style={[styles.shimmer, shimmerStyle]} />
             <Text style={styles.logoLetter} allowFontScaling={false}>Z</Text>
           </LinearGradient>
         </Animated.View>
@@ -230,7 +173,7 @@ export default function SplashScreen() {
 }
 
 const LOGO_SIZE = 76;
-const RING_SIZE = 148;
+const RING_SIZE = 152;
 
 const styles = StyleSheet.create({
   container: {
@@ -241,9 +184,9 @@ const styles = StyleSheet.create({
   },
   glowContainer: {
     position: 'absolute',
-    width: SH * 0.6,
-    height: SH * 0.6,
-    top: SH * 0.15,
+    width: SH * 0.55,
+    height: SH * 0.55,
+    top: SH * 0.18,
     alignSelf: 'center',
     justifyContent: 'center',
     alignItems: 'center',
@@ -251,36 +194,26 @@ const styles = StyleSheet.create({
   glow: {
     width: '100%',
     height: '100%',
-    borderRadius: SH * 0.3,
+    borderRadius: SH * 0.275,
   },
   centerGroup: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 0,
   },
-  ringOuter: {
+  ring: {
     position: 'absolute',
     width: RING_SIZE,
     height: RING_SIZE,
     borderRadius: RING_SIZE / 2,
     borderWidth: 1,
-    borderColor: colors.accent.primary + '30',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  ringInner: {
-    width: RING_SIZE - 24,
-    height: RING_SIZE - 24,
-    borderRadius: (RING_SIZE - 24) / 2,
-    borderWidth: 1,
-    borderColor: colors.accent.primary + '15',
+    borderColor: colors.accent.primary + '28',
   },
   logoWrap: {
     marginBottom: 28,
     shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.45,
-    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.4,
+    shadowRadius: 28,
     elevation: 20,
   },
   logoBox: {
@@ -289,15 +222,6 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
-    overflow: 'hidden',
-  },
-  shimmer: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 40,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    transform: [{ skewX: '-20deg' }],
   },
   logoLetter: {
     fontFamily: fonts.logo.regular,
@@ -313,7 +237,7 @@ const styles = StyleSheet.create({
   brandName: {
     fontFamily: fonts.logo.regular,
     fontSize: 34,
-    color: '#FFFFFF',
+    color: '#F2EEE7',
     letterSpacing: 3,
   },
   taglineRow: {
@@ -330,11 +254,11 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontFamily: 'DMSans_500Medium',
-    fontSize: 12,
+    fontSize: 11,
     color: colors.accent.primary,
-    letterSpacing: 2.5,
+    letterSpacing: 2.8,
     textTransform: 'uppercase',
-    opacity: 0.85,
+    opacity: 0.8,
   },
   bottom: {
     position: 'absolute',
@@ -348,7 +272,7 @@ const styles = StyleSheet.create({
   bottomText: {
     fontFamily: 'DMSans_400Regular',
     fontSize: 11,
-    color: 'rgba(255,255,255,0.3)',
+    color: 'rgba(255,255,255,0.28)',
     letterSpacing: 1.5,
     textTransform: 'uppercase',
   },

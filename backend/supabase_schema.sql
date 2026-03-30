@@ -1,5 +1,7 @@
 -- Run this in Supabase Dashboard → SQL Editor
--- Creates the products table for Zeba fashion data
+-- Safe to re-run: drops existing policies before recreating
+
+-- ─── Products ────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS public.products (
   product_id   text         PRIMARY KEY,
@@ -18,22 +20,19 @@ CREATE TABLE IF NOT EXISTS public.products (
   scraped_at   timestamptz  DEFAULT now()
 );
 
--- Index for fast gender/category filtering
 CREATE INDEX IF NOT EXISTS products_category_idx ON public.products (category);
--- Index for brand filtering
-CREATE INDEX IF NOT EXISTS products_brand_idx   ON public.products (brand_id);
--- Index for sort by newest
-CREATE INDEX IF NOT EXISTS products_scraped_idx ON public.products (scraped_at DESC);
+CREATE INDEX IF NOT EXISTS products_brand_idx    ON public.products (brand_id);
+CREATE INDEX IF NOT EXISTS products_scraped_idx  ON public.products (scraped_at DESC);
 
--- Row Level Security: allow public read, service role write
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
--- Policy: anyone can read products (needed for anon frontend queries)
+DROP POLICY IF EXISTS "products_public_read"  ON public.products;
+DROP POLICY IF EXISTS "products_service_write" ON public.products;
+
 CREATE POLICY "products_public_read"
   ON public.products FOR SELECT
   USING (true);
 
--- Policy: service role (backend) can insert/update/delete
 CREATE POLICY "products_service_write"
   ON public.products FOR ALL
   USING (auth.role() = 'service_role');
@@ -53,13 +52,13 @@ CREATE INDEX IF NOT EXISTS analytics_events_time_idx ON public.analytics_events 
 
 ALTER TABLE public.analytics_events ENABLE ROW LEVEL SECURITY;
 
--- Service role writes; no public read (analytics is private)
+DROP POLICY IF EXISTS "analytics_service_all" ON public.analytics_events;
+
 CREATE POLICY "analytics_service_all"
   ON public.analytics_events FOR ALL
   USING (auth.role() = 'service_role');
 
--- ─── Profiles (Supabase Auth creates this via trigger) ───────────────────────
--- If your profiles table does not exist, run this:
+-- ─── Profiles ────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS public.profiles (
   id                uuid         PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -77,17 +76,74 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
--- Users can read/write their own profile
+DROP POLICY IF EXISTS "profiles_self_rw"      ON public.profiles;
+DROP POLICY IF EXISTS "profiles_service_all"  ON public.profiles;
+
 CREATE POLICY "profiles_self_rw"
   ON public.profiles FOR ALL
   USING (auth.uid() = id);
 
--- Service role can manage all profiles
 CREATE POLICY "profiles_service_all"
   ON public.profiles FOR ALL
   USING (auth.role() = 'service_role');
 
--- Auto-create profile on signup (run as superuser / SQL editor)
+-- ─── Subscriptions ───────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS public.subscriptions (
+  id              bigserial    PRIMARY KEY,
+  user_id         uuid         NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  plan_id         text         NOT NULL,
+  status          text         NOT NULL DEFAULT 'active',
+  platform        text,
+  product_identifier text,
+  expires_at      timestamptz,
+  created_at      timestamptz  DEFAULT now(),
+  updated_at      timestamptz  DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS subscriptions_user_idx   ON public.subscriptions (user_id);
+CREATE INDEX IF NOT EXISTS subscriptions_status_idx ON public.subscriptions (status);
+
+ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "subscriptions_self_rw"     ON public.subscriptions;
+DROP POLICY IF EXISTS "subscriptions_service_all" ON public.subscriptions;
+
+CREATE POLICY "subscriptions_self_rw"
+  ON public.subscriptions FOR ALL
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "subscriptions_service_all"
+  ON public.subscriptions FOR ALL
+  USING (auth.role() = 'service_role');
+
+-- ─── Credits ─────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS public.credits (
+  id         bigserial    PRIMARY KEY,
+  user_id    uuid         NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  amount     integer      NOT NULL,
+  source     text         NOT NULL DEFAULT 'iap',
+  created_at timestamptz  DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS credits_user_idx ON public.credits (user_id);
+
+ALTER TABLE public.credits ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "credits_self_rw"     ON public.credits;
+DROP POLICY IF EXISTS "credits_service_all" ON public.credits;
+
+CREATE POLICY "credits_self_rw"
+  ON public.credits FOR ALL
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "credits_service_all"
+  ON public.credits FOR ALL
+  USING (auth.role() = 'service_role');
+
+-- ─── Auto-create profile on signup ───────────────────────────────────────────
+
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN

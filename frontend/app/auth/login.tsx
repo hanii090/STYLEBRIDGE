@@ -1,8 +1,9 @@
-// app/auth/login.tsx - Login screen
+// app/auth/login.tsx - Dark luxury login screen
 import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -14,16 +15,86 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { EnvelopeSimple, LockSimple, ArrowRight, Eye, EyeSlash } from '../../icons';
-import { ZebaLogoMark, ZebaLogo } from '../../icons/ZebaLogo';
+import { EnvelopeSimple, LockSimple, ArrowRight, Eye, EyeSlash, ArrowLeft } from '../../icons';
 import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { fonts } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
-import { GlassButton, GlassInput } from '../../components/ui';
 import { login, getMe } from '../../services/api';
 import { setHasSeenOnboarding } from '../../services/storage';
 import { useStore } from '../../store/useStore';
 import { useFormStore, loginSchema } from '../../store/useFormStore';
+
+// Dark-themed input for use on dark backgrounds
+function DarkInput({
+  value,
+  onChangeText,
+  onBlur,
+  placeholder,
+  secureTextEntry,
+  keyboardType,
+  autoCapitalize,
+  autoComplete,
+  leftIcon,
+  rightIcon,
+  hasError,
+}: any) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[
+      darkInputStyles.container,
+      focused && darkInputStyles.focused,
+      hasError && darkInputStyles.error,
+    ]}>
+      {leftIcon && <View style={darkInputStyles.iconLeft}>{leftIcon}</View>}
+      <TextInput
+        style={darkInputStyles.input}
+        value={value}
+        onChangeText={onChangeText}
+        onBlur={() => { setFocused(false); onBlur?.(); }}
+        onFocus={() => setFocused(true)}
+        placeholder={placeholder}
+        placeholderTextColor="rgba(242,238,231,0.28)"
+        secureTextEntry={secureTextEntry}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+        autoComplete={autoComplete}
+      />
+      {rightIcon && <View style={darkInputStyles.iconRight}>{rightIcon}</View>}
+    </View>
+  );
+}
+
+const darkInputStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1A1510',
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(183,137,90,0.18)',
+    paddingHorizontal: 16,
+    height: 52,
+  },
+  focused: {
+    borderColor: 'rgba(183,137,90,0.65)',
+  },
+  error: {
+    borderColor: 'rgba(211,47,47,0.55)',
+  },
+  iconLeft: {
+    marginRight: 10,
+  },
+  iconRight: {
+    marginLeft: 10,
+  },
+  input: {
+    flex: 1,
+    fontFamily: fonts.sans.regular,
+    fontSize: 15,
+    color: '#F2EEE7',
+    paddingVertical: 0,
+  },
+});
 
 export default function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -71,45 +142,59 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      {/* Dark background */}
       <LinearGradient
-        colors={[colors.bg.primary, '#F3EDE4', colors.bg.secondary]}
+        colors={['#1C130A', '#0D0B06', '#080604']}
         style={StyleSheet.absoluteFill}
         locations={[0, 0.5, 1]}
       />
 
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 40 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 }]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand logo */}
-        <Animated.View entering={FadeInDown.delay(100).duration(600).easing(Easing.out(Easing.cubic))} style={styles.logoContainer}>
-          <ZebaLogoMark size={64} />
-          <ZebaLogo size={28} style={{ marginTop: 14 }} />
-          <Text style={styles.tagline}>AI-powered virtual try-on</Text>
+        {/* Back button */}
+        <Animated.View entering={FadeInDown.delay(60).duration(400).easing(Easing.out(Easing.cubic))}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn}>
+            <ArrowLeft size={18} color={colors.accent.primary} />
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
         </Animated.View>
 
-        {/* Form card */}
-        <Animated.View entering={FadeInDown.delay(250).duration(600).easing(Easing.out(Easing.cubic))} style={styles.form}>
-          <Text style={styles.formTitle}>Welcome back</Text>
+        {/* Heading */}
+        <Animated.View
+          entering={FadeInDown.delay(160).duration(500).easing(Easing.out(Easing.cubic))}
+          style={styles.headingBlock}
+        >
+          <Text style={styles.heading}>Welcome back.</Text>
+          <Text style={styles.subheading}>Sign in to continue</Text>
+        </Animated.View>
 
+        {/* Form fields */}
+        <Animated.View
+          entering={FadeInDown.delay(280).duration(500).easing(Easing.out(Easing.cubic))}
+          style={styles.form}
+        >
           {serverError && (
-            <Animated.View entering={FadeInDown.duration(250)} style={styles.serverError}>
+            <Animated.View entering={FadeInDown.duration(220)} style={styles.serverError}>
               <Text style={styles.serverErrorText}>{serverError}</Text>
             </Animated.View>
           )}
 
+          {/* Email */}
           <View style={styles.field}>
             <Text style={styles.label}>Email</Text>
-            <GlassInput
+            <DarkInput
               value={emailValue}
-              onChangeText={(v) => { setField('email', v); }}
+              onChangeText={(v: string) => setField('email', v)}
               onBlur={() => validateField('email', loginSchema.email)}
               placeholder="you@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
-              leftIcon={<EnvelopeSimple size={18} color={emailError ? colors.semantic.error : colors.text.tertiary} />}
+              leftIcon={<EnvelopeSimple size={17} color={emailError ? colors.semantic.error : 'rgba(183,137,90,0.5)'} />}
+              hasError={!!emailError}
             />
             {emailError && (
               <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>
@@ -118,22 +203,29 @@ export default function LoginScreen() {
             )}
           </View>
 
+          {/* Password */}
           <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
-            <GlassInput
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>Password</Text>
+              <Pressable hitSlop={8} onPress={() => {}}>
+                <Text style={styles.forgotLink}>Forgot?</Text>
+              </Pressable>
+            </View>
+            <DarkInput
               value={passwordValue}
-              onChangeText={(v) => { setField('password', v); }}
+              onChangeText={(v: string) => setField('password', v)}
               onBlur={() => validateField('password', loginSchema.password)}
               placeholder="••••••••"
               secureTextEntry={!showPassword}
-              leftIcon={<LockSimple size={18} color={passwordError ? colors.semantic.error : colors.text.tertiary} />}
+              leftIcon={<LockSimple size={17} color={passwordError ? colors.semantic.error : 'rgba(183,137,90,0.5)'} />}
               rightIcon={
-                <Pressable onPress={() => setShowPassword((p) => !p)}>
+                <Pressable onPress={() => setShowPassword((p) => !p)} hitSlop={8}>
                   {showPassword
-                    ? <EyeSlash size={18} color={colors.text.tertiary} />
-                    : <Eye size={18} color={colors.text.tertiary} />}
+                    ? <EyeSlash size={17} color="rgba(183,137,90,0.5)" />
+                    : <Eye size={17} color="rgba(183,137,90,0.5)" />}
                 </Pressable>
               }
+              hasError={!!passwordError}
             />
             {passwordError && (
               <Animated.Text entering={FadeInDown.duration(200)} style={styles.fieldError}>
@@ -141,76 +233,181 @@ export default function LoginScreen() {
               </Animated.Text>
             )}
           </View>
-
-          <GlassButton
-            title={isSubmitting ? 'Signing in...' : 'Sign In'}
-            onPress={handleLogin}
-            variant="primary"
-            disabled={isSubmitting}
-            icon={!isSubmitting ? <ArrowRight size={18} color={colors.text.inverse} weight="bold" /> : undefined}
-            style={styles.submitBtn}
-          />
         </Animated.View>
 
-        {/* Register link */}
-        <Animated.View entering={FadeInUp.delay(450).duration(600).easing(Easing.out(Easing.cubic))} style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account?</Text>
+        {/* Sign in button */}
+        <Animated.View
+          entering={FadeInDown.delay(380).duration(500).easing(Easing.out(Easing.cubic))}
+          style={styles.ctaWrap}
+        >
           <Pressable
-            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/auth/register'); }}
+            onPress={handleLogin}
+            disabled={isSubmitting}
+            style={({ pressed }) => [styles.ctaBtn, (pressed || isSubmitting) && styles.ctaPressed]}
           >
-            <Text style={styles.footerLink}> Create one</Text>
+            <LinearGradient
+              colors={isSubmitting
+                ? ['rgba(183,137,90,0.5)', 'rgba(160,112,64,0.5)']
+                : [colors.accent.gradient1, colors.accent.gradient2]}
+              style={styles.ctaGrad}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+            >
+              <Text style={styles.ctaText}>
+                {isSubmitting ? 'Signing in…' : 'Sign In'}
+              </Text>
+              {!isSubmitting && <ArrowRight size={17} color="#FFFFFF" weight="bold" />}
+            </LinearGradient>
           </Pressable>
         </Animated.View>
 
+        {/* Footer */}
+        <Animated.View
+          entering={FadeInUp.delay(440).duration(500).easing(Easing.out(Easing.cubic))}
+          style={styles.footer}
+        >
+          <Text style={styles.footerText}>Don't have an account?</Text>
+          <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/auth/register'); }}>
+            <Text style={styles.footerLink}> Create one</Text>
+          </Pressable>
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg.primary },
-  content: { paddingHorizontal: 24 },
-  logoContainer: { alignItems: 'center', marginBottom: 44 },
-  brandName: {
-    ...typography.labelMedium,
-    color: colors.text.secondary,
-    letterSpacing: 5,
-    marginTop: 14,
+  container: {
+    flex: 1,
+    backgroundColor: '#0D0B06',
   },
-  tagline: { ...typography.bodySmall, color: colors.text.tertiary, marginTop: 6 },
+  content: {
+    paddingHorizontal: 24,
+  },
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  backText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 14,
+    color: colors.accent.primary,
+  },
+  headingBlock: {
+    marginBottom: 40,
+    marginTop: 8,
+  },
+  heading: {
+    fontFamily: fonts.serif.semiBold,
+    fontSize: 34,
+    lineHeight: 40,
+    color: '#F2EEE7',
+    letterSpacing: -0.4,
+    marginBottom: 8,
+  },
+  subheading: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 15,
+    color: 'rgba(242,238,231,0.42)',
+  },
   form: {
-    backgroundColor: colors.glass.bg,
-    borderRadius: radius['2xl'],
-    padding: 24,
-    borderWidth: 1,
-    borderColor: colors.glass.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    elevation: 3,
+    gap: 4,
+    marginBottom: 8,
   },
-  formTitle: { fontFamily: 'CormorantGaramond_600SemiBold', fontSize: 26, lineHeight: 32, color: colors.text.primary, marginBottom: 20 },
   serverError: {
-    backgroundColor: colors.semantic.error + '18',
+    backgroundColor: 'rgba(211,47,47,0.12)',
     borderRadius: radius.md,
     padding: 12,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: colors.semantic.error + '30',
+    borderColor: 'rgba(211,47,47,0.28)',
   },
-  serverErrorText: { ...typography.bodySmall, color: colors.semantic.error },
-  field: { marginBottom: 4 },
-  label: { ...typography.labelMedium, color: colors.text.secondary, marginBottom: 8 },
+  serverErrorText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 13,
+    color: '#FF6B6B',
+  },
+  field: {
+    marginBottom: 16,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  label: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 11,
+    color: 'rgba(242,238,231,0.45)',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  forgotLink: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 12,
+    color: colors.accent.primary,
+    opacity: 0.8,
+    marginBottom: 8,
+  },
   fieldError: {
-    ...typography.caption,
-    color: colors.semantic.error,
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: '#FF6B6B',
     marginTop: 5,
-    marginBottom: 12,
-    paddingLeft: 4,
+    paddingLeft: 2,
   },
-  submitBtn: { marginTop: 16 },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 32, gap: 4 },
-  footerText: { ...typography.bodyMedium, color: colors.text.secondary },
-  footerLink: { ...typography.bodyMedium, color: colors.accent.primary, fontFamily: 'DMSans_600SemiBold' },
+  ctaWrap: {
+    marginTop: 8,
+    marginBottom: 4,
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  ctaBtn: {
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+  },
+  ctaGrad: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 17,
+    gap: 10,
+  },
+  ctaText: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 16,
+    color: '#FFFFFF',
+    letterSpacing: 0.2,
+  },
+  ctaPressed: {
+    opacity: 0.85,
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 32,
+    gap: 2,
+  },
+  footerText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 14,
+    color: 'rgba(242,238,231,0.4)',
+  },
+  footerLink: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 14,
+    color: colors.accent.primary,
+  },
 });
