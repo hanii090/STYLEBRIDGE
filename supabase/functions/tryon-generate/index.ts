@@ -8,7 +8,7 @@ const FAL_KEY = Deno.env.get("FAL_KEY") ?? "";
 const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
 };
