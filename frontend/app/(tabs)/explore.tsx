@@ -49,7 +49,7 @@ type ProductActionSheet = {
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setCurrentTranslation, setPreloadedOutfitUrl, selectedGender: storeGender } = useStore();
+  const { setCurrentTranslation, setPreloadedOutfitUrl, selectedGender } = useStore();
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,8 +88,6 @@ export default function ExploreScreen() {
     }
     setTimeout(() => router.push('/' as any), 300);
   };
-
-  const { selectedGender } = useStore();
 
   useEffect(() => {
     track('screen_view', { screen: 'explore', gender: selectedGender || 'all' });

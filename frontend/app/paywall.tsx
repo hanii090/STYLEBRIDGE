@@ -13,6 +13,14 @@ import Animated, {
   FadeInDown,
   FadeInUp,
   Easing,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withSequence,
+  withTiming,
+  withRepeat,
+  interpolateColor,
+  ZoomIn,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -43,6 +51,46 @@ const PLANS: { id: PlanOption; name: string; price: string; detail: string; badg
   { id: 'monthly', name: 'Zeba Unlimited', price: '£3.99', detail: '/month' },
   { id: 'credits', name: 'Credits Pack', price: '£1.99', detail: '20 try-ons' },
 ];
+
+// Pulsing crown animation
+function CrownPulse() {
+  const scale = useSharedValue(1);
+  const glow = useSharedValue(0.35);
+  useEffect(() => {
+    scale.value = withRepeat(
+      withSequence(
+        withTiming(1.08, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
+        withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+    glow.value = withRepeat(
+      withSequence(
+        withTiming(0.55, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0.3, { duration: 1600, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    );
+  }, []);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    shadowOpacity: glow.value,
+  }));
+  return (
+    <Animated.View style={[styles.crownCircleWrap, style]}>
+      <LinearGradient
+        colors={[colors.accent.gradient1, colors.accent.gradient2]}
+        style={styles.crownCircle}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+      >
+        <Crown size={32} color={colors.text.inverse} weight="fill" />
+      </LinearGradient>
+    </Animated.View>
+  );
+}
 
 export default function PaywallScreen() {
   const insets = useSafeAreaInsets();
@@ -147,6 +195,18 @@ export default function PaywallScreen() {
     router.back();
   };
 
+  // Plan selection spring animation
+  const planScale = useSharedValue(1);
+  const handlePlanSelect = (id: PlanOption) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    planScale.value = withSequence(
+      withSpring(0.97, { damping: 12, stiffness: 200 }),
+      withSpring(1, { damping: 10, stiffness: 160 }),
+    );
+    setSelectedPlan(id);
+  };
+  const planAnimStyle = useAnimatedStyle(() => ({ transform: [{ scale: planScale.value }] }));
+
   const ctaLabel = selectedPlan === 'credits' ? 'Buy Credits Pack' : 'Start Free Trial';
   const ctaSub = selectedPlan === 'yearly'
     ? '£24.99/year. Cancel anytime.'
@@ -168,21 +228,22 @@ export default function PaywallScreen() {
       >
         {/* Hero */}
         <Animated.View
-          entering={FadeInDown.delay(60).duration(400).easing(Easing.out(Easing.cubic))}
+          entering={FadeInDown.delay(60).duration(500).easing(Easing.out(Easing.cubic))}
           style={styles.hero}
         >
-          <LinearGradient
-            colors={[colors.accent.gradient1, colors.accent.gradient2]}
-            style={styles.crownCircle}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+          <CrownPulse />
+          <Animated.Text
+            entering={ZoomIn.delay(200).duration(400).easing(Easing.out(Easing.back(1.5)))}
+            style={styles.heroTitle}
           >
-            <Crown size={32} color={colors.text.inverse} weight="fill" />
-          </LinearGradient>
-          <Text style={styles.heroTitle}>Zeba Pro</Text>
-          <Text style={styles.heroSub}>
+            Zeba Pro
+          </Animated.Text>
+          <Animated.Text
+            entering={FadeInUp.delay(320).duration(400).easing(Easing.out(Easing.cubic))}
+            style={styles.heroSub}
+          >
             Unlock unlimited AI virtual try-ons{'\n'}and premium features
-          </Text>
+          </Animated.Text>
         </Animated.View>
 
         {/* Feature grid */}
@@ -223,15 +284,15 @@ export default function PaywallScreen() {
           entering={FadeInDown.delay(260).duration(400).easing(Easing.out(Easing.cubic))}
           style={styles.plansColumn}
         >
-          {PLANS.map((plan) => {
+          {PLANS.map((plan, idx) => {
             const isSelected = selectedPlan === plan.id;
             return (
-              <Pressable
+              <Animated.View
                 key={plan.id}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSelectedPlan(plan.id);
-                }}
+                entering={FadeInDown.delay(300 + idx * 60).duration(350).easing(Easing.out(Easing.cubic))}
+              >
+              <Pressable
+                onPress={() => handlePlanSelect(plan.id)}
                 style={[styles.planCard, isSelected && styles.planCardSelected]}
               >
                 {plan.badge && (
@@ -252,6 +313,7 @@ export default function PaywallScreen() {
                   {plan.price}
                 </Text>
               </Pressable>
+              </Animated.View>
             );
           })}
         </Animated.View>
@@ -341,17 +403,19 @@ const styles = StyleSheet.create({
     marginBottom: 28,
     gap: 10,
   },
+  crownCircleWrap: {
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 10,
+  },
   crownCircle: {
     width: 72,
     height: 72,
     borderRadius: 36,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 10,
   },
   heroTitle: {
     ...typography.displaySmall,

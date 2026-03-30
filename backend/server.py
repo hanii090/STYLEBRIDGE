@@ -676,7 +676,7 @@ app = FastAPI(title="Zeba Fashion API", version="2.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,  # Must be False when allow_origins=["*"] (CORS spec)
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -1277,6 +1277,19 @@ async def save_user_preferences(request: UserPreferencesRequest):
     existing["updated_at"] = datetime.now(timezone.utc).isoformat()
     _user_preferences[user_id] = existing
 
+    # Persist preferences to Supabase profiles table if available
+    if db and user_id != "default":
+        try:
+            update_data: dict = {}
+            if request.gender:
+                update_data["gender"] = request.gender
+            if request.aesthetics or request.occasions:
+                update_data["style_preferences"] = (request.aesthetics or []) + (request.occasions or [])
+            if update_data:
+                db.table("profiles").update(update_data).eq("id", user_id).execute()
+        except Exception as e:
+            print(f"[Preferences] Supabase update failed: {e}")
+
     gender = existing.get("gender", "").lower()
     occasions = existing.get("occasions", [])
     source = _db_get_random_products(gender=gender or None, count=20) or DEMO_PRODUCTS[:]
@@ -1305,6 +1318,33 @@ async def get_user_preferences(user_id: str):
     if not prefs:
         return UserPreferencesResponse(success=False, preferences=None)
     return UserPreferencesResponse(success=True, preferences=prefs)
+
+
+# ── Analytics Events ──────────────────────────────────────────────────────────
+
+@app.post("/api/analytics/events")
+async def ingest_analytics_events(payload: dict):
+    """Accept batched analytics events from the app (fire-and-forget store)."""
+    events = payload.get("events", [])
+    if not events:
+        return {"received": 0}
+    # Persist to Supabase analytics table if available
+    if db:
+        try:
+            rows = []
+            for ev in events[:200]:  # cap at 200 per flush
+                rows.append({
+                    "event_name": ev.get("name", "unknown"),
+                    "properties": ev.get("properties", {}),
+                    "session_id": ev.get("session_id"),
+                    "timestamp": ev.get("timestamp") or datetime.now(timezone.utc).isoformat(),
+                })
+            if rows:
+                db.table("analytics_events").insert(rows).execute()
+        except Exception as e:
+            # Table may not exist — log and continue (non-fatal)
+            print(f"[Analytics] Ingest warning: {e}")
+    return {"received": len(events)}
 
 
 if __name__ == "__main__":
