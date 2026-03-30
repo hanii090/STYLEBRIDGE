@@ -210,7 +210,7 @@ export default function WelcomeScreen() {
         {/* Trust signal */}
         <View style={styles.trustRow}>
           <View style={styles.trustDot} />
-          <Text style={styles.trustText}>Free to start · No account needed</Text>
+          <Text style={styles.trustText}>Free to start · Sign up in 30 seconds</Text>
           <View style={styles.trustDot} />
         </View>
 

@@ -1,6 +1,6 @@
-// app/(tabs)/_layout.tsx - Zeba 4-tab layout: Try On | Explore | Saved | Profile
-import React from 'react';
-import { Tabs , useRouter, usePathname } from 'expo-router';
+// app/(tabs)/_layout.tsx - Zeba 5-tab layout: Home | Explore | Try On | AI | Profile
+import React, { useEffect } from 'react';
+import { Tabs, useRouter, usePathname } from 'expo-router';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -8,11 +8,12 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { House, Heart, User, Compass } from '../../icons';
+import { House, Heart, User, Compass, Sparkle, TShirt } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from '../../store/useStore';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -26,11 +27,27 @@ type TabItem = {
 };
 
 const TABS: TabItem[] = [
-  { name: 'index',    label: 'Try On',   icon: House,    path: '/' },
+  { name: 'index',    label: 'Home',     icon: House,    path: '/' },
   { name: 'explore',  label: 'Explore',  icon: Compass,  path: '/explore' },
-  { name: 'wardrobe', label: 'Saved',    icon: Heart,    path: '/wardrobe' },
+  { name: 'tryon',    label: 'Try On',   icon: TShirt,   path: '/tryon' },
+  { name: 'ai',       label: 'AI',       icon: Sparkle,  path: '/ai' },
   { name: 'profile',  label: 'Profile',  icon: User,     path: '/profile' },
 ];
+
+// ── Auth guard ───────────────────────────────────────────────────────────────
+
+function TabAuthGuard() {
+  const router = useRouter();
+  const { isAuthenticated } = useStore();
+  useEffect(() => {
+    if (!isAuthenticated) {
+      // Small delay so layout mounts before navigation
+      const t = setTimeout(() => router.replace('/auth/login' as any), 50);
+      return () => clearTimeout(t);
+    }
+  }, [isAuthenticated]);
+  return null;
+}
 
 // ── Custom tab bar ──────────────────────────────────────────────────────────
 
@@ -41,6 +58,7 @@ function CustomTabBar() {
 
   const isActive = (path: string) => {
     if (path === '/') return pathname === '/' || pathname === '/index';
+    if (path === '/tryon') return pathname === '/tryon' || pathname.startsWith('/tryon/');
     return pathname.startsWith(path);
   };
 
@@ -99,15 +117,19 @@ function TabPill({ tab, active, onPress }: { tab: TabItem; active: boolean; onPr
 
 export default function TabLayout() {
   return (
-    <Tabs
-      tabBar={() => <CustomTabBar />}
-      screenOptions={{ headerShown: false }}
-    >
-      <Tabs.Screen name="index"    options={{ title: 'Try On' }} />
-      <Tabs.Screen name="explore"  options={{ title: 'Explore' }} />
-      <Tabs.Screen name="wardrobe" options={{ title: 'Saved' }} />
-      <Tabs.Screen name="profile"  options={{ title: 'Profile' }} />
-    </Tabs>
+    <>
+      <TabAuthGuard />
+      <Tabs
+        tabBar={() => <CustomTabBar />}
+        screenOptions={{ headerShown: false }}
+      >
+        <Tabs.Screen name="index"    options={{ title: 'Home' }} />
+        <Tabs.Screen name="explore"  options={{ title: 'Explore' }} />
+        <Tabs.Screen name="tryon"    options={{ title: 'Try On' }} />
+        <Tabs.Screen name="ai"       options={{ title: 'AI' }} />
+        <Tabs.Screen name="profile"  options={{ title: 'Profile' }} />
+      </Tabs>
+    </>
   );
 }
 
@@ -128,8 +150,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.bg.primary + 'F5',
     borderRadius: radius['2xl'],
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,

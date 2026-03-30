@@ -61,14 +61,19 @@ function AuthGuard() {
     const checkAuth = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
+        if (!session) {
+          // No session — if user is in the tabs, redirect to login
+          // (handled in app/index.tsx splash logic and tab guard below)
+          return;
+        }
         const res = await withTimeout(getMe(), 5000, null);
         if (res?.user) {
           setCurrentUser(res.user);
           identifyUser(res.user.id).catch(() => {});
         }
       } catch {
-        // Session expired / invalid — leave as guest
+        // Session expired / invalid — clear user state so tab guard kicks in
+        setCurrentUser(null);
       }
     };
     checkAuth();

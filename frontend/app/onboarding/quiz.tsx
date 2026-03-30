@@ -21,6 +21,7 @@ import { radius } from '../../theme/spacing';
 import { setOnboardingQuiz } from '../../services/storage';
 import { useStore } from '../../store/useStore';
 import { updateProfile, saveUserPreferences } from '../../services/api';
+import { track } from '../../services/analytics';
 
 const OCCASIONS = [
   { label: 'Casual Daily', icon: CoffeeIcon },
@@ -87,6 +88,7 @@ export default function QuizScreen() {
     const quiz = { occasions, aesthetics, budget, gender };
     setOnboardingQuiz(quiz);
     setSelectedGender(gender);
+    track('quiz_completed', { gender, budget, occasions_count: occasions.length, aesthetics_count: aesthetics.length });
     setUserProfile({
       name: 'Style Explorer',
       memberSince: new Date().toISOString(),
@@ -141,7 +143,11 @@ export default function QuizScreen() {
                 <Pressable
                   key={g.label}
                   style={[styles.genderCard, gender === g.label && styles.genderCardActive]}
-                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); setGender(g.label); }}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    setGender(g.label);
+                    track('gender_selected', { gender: g.label });
+                  }}
                 >
                   <g.icon size={36} color={gender === g.label ? colors.accent.primary : colors.text.secondary} />
                   <Text style={[styles.genderLabel, gender === g.label && styles.genderLabelActive]}>

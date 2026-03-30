@@ -7,28 +7,61 @@ import { safeStorage } from './safeStorage';
 // ── Event Types ─────────────────────────────────────────────────────────────
 
 export type AnalyticsEvent =
+  // App lifecycle
   | 'app_open'
+  | 'screen_view'
+  // Onboarding & auth
   | 'onboarding_complete'
+  | 'gender_selected'
+  | 'occasion_selected'
+  | 'aesthetic_selected'
+  | 'budget_selected'
+  | 'quiz_completed'
+  | 'signup_started'
+  | 'signup_completed'
+  | 'login_completed'
+  // Try-on flow
   | 'tryon_started'
+  | 'tryon_outfit_uploaded'
+  | 'tryon_selfie_uploaded'
   | 'tryon_completed'
   | 'tryon_failed'
+  | 'outfit_analysis_viewed'
+  // Looks & wardrobe
   | 'look_saved'
   | 'look_deleted'
   | 'look_shared'
-  | 'chat_message_sent'
+  // Explore & discovery
   | 'explore_item_viewed'
+  | 'explore_item_tapped'
   | 'explore_search'
+  | 'filter_applied'
+  | 'gender_filter_applied'
+  | 'product_tapped'
+  | 'shop_link_opened'
+  // AI features
+  | 'ai_feature_used'
+  | 'color_analysis_started'
+  | 'color_analysis_completed'
+  | 'outfit_generated'
+  | 'style_chat_opened'
+  | 'style_profile_updated'
+  // Suggestions
+  | 'suggestion_viewed'
+  | 'suggestion_clicked'
+  | 'recommendation_tapped'
+  // Commerce
   | 'paywall_viewed'
   | 'purchase_started'
   | 'purchase_completed'
   | 'purchase_failed'
   | 'restore_completed'
+  // Social
   | 'referral_claimed'
   | 'referral_shared'
   | 'deep_link_opened'
-  | 'color_analysis_started'
-  | 'color_analysis_completed'
-  | 'screen_view';
+  // Chat
+  | 'chat_message_sent';
 
 export interface AnalyticsPayload {
   event: AnalyticsEvent;

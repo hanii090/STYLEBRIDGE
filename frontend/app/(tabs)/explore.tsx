@@ -26,6 +26,7 @@ import { filterCategories } from '../../constants/demo-data';
 import { getExploreTranslations, searchProducts, openShopUrl } from '../../services/api';
 import { getOnboardingQuiz } from '../../services/storage';
 import { useStore } from '../../store/useStore';
+import { track } from '../../services/analytics';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CARD_GAP = 12;
@@ -48,7 +49,7 @@ type ProductActionSheet = {
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setCurrentTranslation, setPreloadedOutfitUrl } = useStore();
+  const { setCurrentTranslation, setPreloadedOutfitUrl, selectedGender: storeGender } = useStore();
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -58,6 +59,11 @@ export default function ExploreScreen() {
   const [actionSheet, setActionSheet] = useState<ProductActionSheet>(null);
   const handleCardPress = useCallback((item: ExploreItem) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    track('explore_item_tapped', {
+      item_id: item.id,
+      is_product: String(item.isProduct || false),
+      title: item.title,
+    });
     if (item.isProduct) {
       setActionSheet({ item });
     } else {
@@ -70,6 +76,7 @@ export default function ExploreScreen() {
   }, [rawTranslations, setCurrentTranslation]);
 
   const handleShopLook = (url: string) => {
+    track('shop_link_opened', { url });
     setActionSheet(null);
     setTimeout(() => openShopUrl(url), 350);
   };
@@ -83,6 +90,10 @@ export default function ExploreScreen() {
   };
 
   const { selectedGender } = useStore();
+
+  useEffect(() => {
+    track('screen_view', { screen: 'explore', gender: selectedGender || 'all' });
+  }, []);
 
   const fetchData = useCallback(async () => {
     try {
@@ -142,14 +153,30 @@ export default function ExploreScreen() {
               })
           : [];
 
-      if (gender) {
+      // Strict gender filter — only show items matching user's gender
+      if (gender && gender !== 'All') {
         const gLower = gender.toLowerCase();
-        products = products.filter((p) =>
-          !p.vibes || p.vibes.some((v) => v.toLowerCase().includes(gLower))
-        );
+        products = products.filter((p) => {
+          if (!p.vibes || p.vibes.length === 0) return true; // include untagged
+          return p.vibes.some((v) => v.toLowerCase().includes(gLower));
+        });
+        // Also filter translations by gender if tagged
+        const genderTaggedTranslations = translations.filter((t) => {
+          const vibes = (t.vibes || []) as string[];
+          if (!vibes.length) return true;
+          const hasGenderTag = vibes.some((v: string) =>
+            v.toLowerCase().includes('women') ||
+            v.toLowerCase().includes('men') ||
+            v.toLowerCase().includes('kids')
+          );
+          if (!hasGenderTag) return true; // untagged = show for everyone
+          return vibes.some((v: string) => v.toLowerCase().includes(gLower));
+        });
+        setAllItems([...genderTaggedTranslations, ...products]);
+        return;
       }
 
-      setAllItems([...translations, ...products]);
+      setAllItems([...translations, ...products]); // no gender filter — show all
     } catch {
       setAllItems([]);
     } finally {
@@ -173,6 +200,7 @@ export default function ExploreScreen() {
 
   const handleFilterPress = (filter: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    track('filter_applied', { filter, gender: selectedGender });
     setSelectedFilter(filter);
   };
 
@@ -222,10 +250,15 @@ export default function ExploreScreen() {
     <View>
       {/* Header */}
       <Animated.View entering={FadeInDown.delay(80).duration(320).easing(Easing.out(Easing.cubic))} style={styles.headerRow}>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={styles.title}>Explore</Text>
           <Text style={styles.subtitle}>Pakistani fashion · AI try-on</Text>
         </View>
+        {selectedGender && selectedGender !== 'All' && (
+          <View style={styles.genderBadge}>
+            <Text style={styles.genderBadgeText}>{selectedGender}</Text>
+          </View>
+        )}
       </Animated.View>
 
       {/* Search */}
@@ -233,7 +266,10 @@ export default function ExploreScreen() {
         <Input
           placeholder="Search styles, occasions..."
           value={searchQuery}
-          onChangeText={setSearchQuery}
+          onChangeText={(text) => {
+            setSearchQuery(text);
+            if (text.length > 2) track('explore_search', { query: text });
+          }}
           icon={<MagnifyingGlass size={20} color={colors.text.tertiary} />}
           containerStyle={styles.searchInput}
         />
@@ -384,7 +420,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   headerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     marginBottom: 14,
+  },
+  genderBadge: {
+    backgroundColor: colors.accent.muted,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '25',
+    alignSelf: 'flex-start',
+    marginTop: 4,
+  },
+  genderBadgeText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 11,
+    color: colors.accent.primary,
+    letterSpacing: 0.2,
   },
   title: {
     fontFamily: 'CormorantGaramond_600SemiBold',

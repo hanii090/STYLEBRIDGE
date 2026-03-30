@@ -28,10 +28,7 @@ import {
   SignOut,
   ChevronRightIcon as CaretRight,
   Heart,
-  Palette,
-  TShirt,
   Sparkle,
-  ChatIcon as ChatCircleDots,
   Star,
   Camera,
   GalleryIcon,
@@ -435,61 +432,24 @@ export default function ProfileScreen() {
           </Animated.View>
         )}
 
-        {/* AI Features */}
-        <Animated.View entering={FadeInDown.delay(500).duration(600).easing(Easing.out(Easing.cubic))} style={styles.aiSection}>
-          <Text style={styles.sectionTitle}>AI Features</Text>
-          <View style={styles.aiGrid}>
-            <Pressable
-              style={styles.aiCard}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/profile/color-analysis'); }}
-            >
-              <View style={[styles.aiIcon, { backgroundColor: colors.metallic.gold + '20' }]}>
-                <Palette size={24} color={colors.metallic.gold} weight="duotone" />
-              </View>
-              <Text style={styles.aiCardTitle}>Colour Analysis</Text>
-              <Text style={styles.aiCardSubtitle}>Discover your season</Text>
-            </Pressable>
-            <Pressable
-              style={styles.aiCard}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/outfits/generate'); }}
-            >
-              <View style={[styles.aiIcon, { backgroundColor: colors.accent.muted }]}>
-                <Sparkle size={24} color={colors.accent.primary} weight="duotone" />
-              </View>
-              <Text style={styles.aiCardTitle}>Outfit Generator</Text>
-              <Text style={styles.aiCardSubtitle}>AI styled looks</Text>
-            </Pressable>
-            <Pressable
-              style={styles.aiCard}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/tryon'); }}
-            >
-              <View style={[styles.aiIcon, { backgroundColor: colors.semantic.success + '20' }]}>
-                <TShirt size={24} color={colors.semantic.success} weight="duotone" />
-              </View>
-              <Text style={styles.aiCardTitle}>Virtual Try-On</Text>
-              <Text style={styles.aiCardSubtitle}>See before you buy</Text>
-            </Pressable>
-            <Pressable
-              style={styles.aiCard}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/chat'); }}
-            >
-              <View style={[styles.aiIcon, { backgroundColor: colors.glass.bg }]}>
-                <ChatCircleDots size={24} color={colors.text.secondary} weight="duotone" />
-              </View>
-              <Text style={styles.aiCardTitle}>Style Chat</Text>
-              <Text style={styles.aiCardSubtitle}>Ask the AI anything</Text>
-            </Pressable>
-            <Pressable
-              style={styles.aiCard}
-              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); router.push('/profile/style-profile'); }}
-            >
-              <View style={[styles.aiIcon, { backgroundColor: colors.accent.muted }]}>
-                <Star size={24} color={colors.accent.primary} weight="duotone" />
-              </View>
-              <Text style={styles.aiCardTitle}>Style Profile</Text>
-              <Text style={styles.aiCardSubtitle}>Define your aesthetic</Text>
-            </Pressable>
-          </View>
+        {/* AI Features shortcut — now in AI tab */}
+        <Animated.View entering={FadeInDown.delay(500).duration(600).easing(Easing.out(Easing.cubic))}>
+          <Pressable
+            style={styles.aiShortcut}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/ai' as any);
+            }}
+          >
+            <View style={[styles.aiShortcutIcon, { backgroundColor: colors.accent.muted }]}>
+              <Sparkle size={20} color={colors.accent.primary} weight="duotone" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.aiShortcutTitle}>AI Studio</Text>
+              <Text style={styles.aiShortcutSub}>Try-On, Outfit Gen, Colour Analysis & more</Text>
+            </View>
+            <CaretRight size={18} color={colors.text.tertiary} />
+          </Pressable>
         </Animated.View>
 
         {/* Permissions */}
@@ -767,42 +727,38 @@ const styles = StyleSheet.create({
     ...typography.labelLarge,
     color: colors.semantic.error,
   },
-  aiSection: {
-    marginBottom: 32,
-  },
-  aiGrid: {
+  aiShortcut: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  aiCard: {
-    width: '47%',
+    alignItems: 'center',
+    gap: 14,
     backgroundColor: colors.card.bg,
     borderRadius: radius.xl,
     padding: 16,
-    gap: 8,
     borderWidth: 1,
     borderColor: colors.card.border,
+    marginBottom: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
     shadowRadius: 6,
     elevation: 1,
   },
-  aiIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
+  aiShortcutIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  aiCardTitle: {
+  aiShortcutTitle: {
     ...typography.headlineSmall,
     color: colors.text.primary,
+    marginBottom: 2,
   },
-  aiCardSubtitle: {
+  aiShortcutSub: {
     ...typography.bodySmall,
     color: colors.text.tertiary,
+    lineHeight: 16,
   },
   styleCard: {
     backgroundColor: colors.card.bg,

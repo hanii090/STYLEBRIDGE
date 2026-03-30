@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useStore, type SavedLook } from '../../store/useStore';
-import { generateTryOnFromImage } from '../../services/api';
+import { generateTryOnFromImage, analyzeOutfit, type OutfitAnalysis } from '../../services/api';
 import { usePurchases } from '../../hooks/usePurchases';
 import { saveLookToDisk, getLookUri } from '../../services/lookStorage';
 import { colors } from '../../theme/colors';
@@ -132,6 +132,7 @@ export default function ProcessingScreen() {
   const stepIndex = useRef(0);
   const [currentStep, setCurrentStep] = React.useState(STEPS[0]);
   const [percentText, setPercentText] = React.useState('0%');
+  const [outfitAnalysis, setOutfitAnalysis] = React.useState<OutfitAnalysis | null>(null);
 
   // Progress
   const progressWidth = useSharedValue(0);
@@ -194,6 +195,11 @@ export default function ProcessingScreen() {
     }, TIMEOUT_MS);
 
     track('tryon_started');
+
+    // Run outfit analysis in parallel (non-blocking — best effort)
+    analyzeOutfit({ outfit_image_base64: pendingTryOn.outfitPhoto })
+      .then((analysis) => { if (!cancelled) setOutfitAnalysis(analysis); })
+      .catch(() => {});
 
     generateTryOnFromImage(
       { user_photo_base64: pendingTryOn.userPhoto, outfit_image_base64: pendingTryOn.outfitPhoto },
@@ -343,6 +349,34 @@ export default function ProcessingScreen() {
           </Animated.View>
         </View>
         <Text style={styles.hint}>Usually 20–60 seconds · Please wait</Text>
+
+        {/* Outfit analysis card — appears once analysis is ready */}
+        {outfitAnalysis && (
+          <Animated.View entering={FadeInUp.duration(400)} style={styles.analysisCard}>
+            <View style={styles.analysisHeader}>
+              <View style={styles.analysisDot} />
+              <Text style={styles.analysisTitle}>Outfit Detected</Text>
+            </View>
+            <Text style={styles.analysisType}>{outfitAnalysis.garment_type}</Text>
+            <View style={styles.analysisRow}>
+              {outfitAnalysis.colors.slice(0, 3).map((c, i) => (
+                <View key={i} style={styles.analysisPill}>
+                  <Text style={styles.analysisPillText}>{c}</Text>
+                </View>
+              ))}
+              {outfitAnalysis.occasion ? (
+                <View style={[styles.analysisPill, styles.analysisPillAccent]}>
+                  <Text style={[styles.analysisPillText, { color: colors.accent.primary }]}>
+                    {outfitAnalysis.occasion}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {outfitAnalysis.enhancement_tip ? (
+              <Text style={styles.analysisTip}>💡 {outfitAnalysis.enhancement_tip}</Text>
+            ) : null}
+          </Animated.View>
+        )}
       </Animated.View>
     </View>
   );
@@ -537,5 +571,66 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.text.tertiary,
     textAlign: 'center',
+  },
+  analysisCard: {
+    backgroundColor: colors.bg.secondary,
+    borderRadius: 16,
+    padding: 14,
+    gap: 8,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '20',
+    marginTop: 4,
+  },
+  analysisHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  analysisDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.accent.primary,
+  },
+  analysisTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 10,
+    color: colors.accent.primary,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  analysisType: {
+    fontFamily: 'CormorantGaramond_600SemiBold',
+    fontSize: 18,
+    color: colors.text.primary,
+  },
+  analysisRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  analysisPill: {
+    backgroundColor: colors.bg.tertiary,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+  },
+  analysisPillAccent: {
+    backgroundColor: colors.accent.muted,
+    borderColor: colors.accent.primary + '25',
+  },
+  analysisPillText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: colors.text.secondary,
+  },
+  analysisTip: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: colors.text.tertiary,
+    lineHeight: 16,
+    fontStyle: 'italic',
   },
 });

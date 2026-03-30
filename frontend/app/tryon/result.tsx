@@ -38,6 +38,14 @@ import { openShopUrl, searchProducts } from '../../services/api';
 import { useToast } from '../../components/ToastProvider';
 import { track } from '../../services/analytics';
 
+// Map store gender label to API gender param
+function toApiGender(g: string): string | undefined {
+  if (g === 'Women') return 'women';
+  if (g === 'Men') return 'men';
+  if (g === 'Kids') return 'kids';
+  return undefined; // 'All' → no filter
+}
+
 const { width: SCREEN_W } = Dimensions.get('window');
 const IMAGE_W = Math.min(SCREEN_W - 40, 360);
 const IMAGE_H = IMAGE_W * 1.38;
@@ -58,10 +66,11 @@ const PAKISTANI_BRANDS = [
 export default function TryOnResultScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { tryOnResult, setTryOnResult, tryOnAssessment, addSavedLook } = useStore();
+  const { tryOnResult, setTryOnResult, tryOnAssessment, addSavedLook, selectedGender } = useStore();
   const [saved, setSaved] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shopProducts, setShopProducts] = useState<any[]>([]);
+  const [similarProducts, setSimilarProducts] = useState<any[]>([]);
   const toast = useToast();
 
   const hasResult = !!(tryOnResult && tryOnResult.length > 0);
@@ -88,10 +97,19 @@ export default function TryOnResultScreen() {
   }));
 
   useEffect(() => {
-    searchProducts({ limit: 6 })
-      .then((res) => { if (res?.products?.length) setShopProducts(res.products.slice(0, 6)); })
+    if (!hasResult) return;
+    const genderParam = toApiGender(selectedGender);
+    // Fetch 8 products; first 4 = "Shop This Look", next 4 = "You May Also Like"
+    searchProducts({ limit: 8, gender: genderParam })
+      .then((res) => {
+        if (res?.products?.length) {
+          setShopProducts(res.products.slice(0, 4));
+          setSimilarProducts(res.products.slice(4, 8));
+        }
+      })
       .catch(() => {});
-  }, []);
+    track('suggestion_viewed', { gender: genderParam ?? 'all' });
+  }, [hasResult, selectedGender]);
 
   const handleClose = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -267,31 +285,43 @@ export default function TryOnResultScreen() {
         )}
       </Animated.View>
 
-      {/* Shop Similar — only on success */}
+      {/* Shop sections — only on success */}
       {hasResult && (
         <Animated.View entering={FadeInUp.delay(600).duration(400)} style={styles.shopSection}>
+
+          {/* Section 1: Shop This Look */}
           <View style={styles.shopHeader}>
             <View style={styles.shopIconBg}>
               <ShoppingBag size={17} color={colors.accent.primary} weight="duotone" />
             </View>
-            <View>
-              <Text style={styles.shopTitle}>Shop Similar</Text>
-              <Text style={styles.shopSub}>Top Pakistani brands</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.shopTitle}>Shop This Look</Text>
+              <Text style={styles.shopSub}>
+                {selectedGender && selectedGender !== 'All' ? `${selectedGender}'s fashion` : 'Top Pakistani brands'}
+              </Text>
             </View>
+            {selectedGender && selectedGender !== 'All' && (
+              <View style={styles.genderFilterPill}>
+                <Text style={styles.genderFilterText}>{selectedGender}</Text>
+              </View>
+            )}
           </View>
 
-          {shopProducts.length > 0 && (
+          {shopProducts.length > 0 ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.productScroll}
-              style={{ marginBottom: 16 }}
+              style={{ marginBottom: 20 }}
             >
               {shopProducts.map((p: any) => (
                 <Pressable
                   key={p.id}
                   style={styles.productCard}
-                  onPress={() => openShopUrl(p.shop_url || '')}
+                  onPress={() => {
+                    track('recommendation_tapped', { product_id: p.id, section: 'exact', gender: toApiGender(selectedGender) ?? 'all' });
+                    openShopUrl(p.shop_url || '');
+                  }}
                 >
                   {p.images?.[0] ? (
                     <Image source={{ uri: p.images[0] }} style={styles.productImage} resizeMode="cover" />
@@ -312,14 +342,75 @@ export default function TryOnResultScreen() {
                 </Pressable>
               ))}
             </ScrollView>
+          ) : (
+            <View style={styles.emptyProducts}>
+              <ShoppingBag size={24} color={colors.text.tertiary} />
+              <Text style={styles.emptyProductsText}>Loading products…</Text>
+            </View>
           )}
 
+          {/* Section 2: You May Also Like */}
+          {similarProducts.length > 0 && (
+            <>
+              <View style={[styles.shopHeader, { marginTop: 4 }]}>
+                <View style={[styles.shopIconBg, { backgroundColor: colors.metallic.gold + '15' }]}>
+                  <Sparkle size={17} color={colors.metallic.gold} weight="duotone" />
+                </View>
+                <View>
+                  <Text style={styles.shopTitle}>You May Also Like</Text>
+                  <Text style={styles.shopSub}>Curated alternatives</Text>
+                </View>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.productScroll}
+                style={{ marginBottom: 20 }}
+              >
+                {similarProducts.map((p: any) => (
+                  <Pressable
+                    key={p.id}
+                    style={styles.productCard}
+                    onPress={() => {
+                      track('recommendation_tapped', { product_id: p.id, section: 'similar', gender: toApiGender(selectedGender) ?? 'all' });
+                      openShopUrl(p.shop_url || '');
+                    }}
+                  >
+                    {p.images?.[0] ? (
+                      <Image source={{ uri: p.images[0] }} style={styles.productImage} resizeMode="cover" />
+                    ) : (
+                      <View style={[styles.productImage, { backgroundColor: colors.bg.tertiary, justifyContent: 'center', alignItems: 'center' }]}>
+                        <ShoppingBag size={22} color={colors.text.tertiary} />
+                      </View>
+                    )}
+                    <View style={styles.productInfo}>
+                      <Text style={styles.productName} numberOfLines={2}>{p.name}</Text>
+                      <Text style={styles.productBrand}>{p.brand_name || p.brand_id}</Text>
+                      {(p.price_gbp || p.price_pkr) && (
+                        <Text style={styles.productPrice}>
+                          {p.price_gbp ? `£${p.price_gbp}` : `PKR ${(p.price_pkr as number)?.toLocaleString()}`}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </>
+          )}
+
+          {/* Browse by brand */}
+          <View style={styles.brandsLabel}>
+            <Text style={styles.brandsSectionTitle}>Browse Brands</Text>
+          </View>
           <View style={styles.brandsGrid}>
             {PAKISTANI_BRANDS.map((brand) => (
               <Pressable
                 key={brand.name}
                 style={styles.brandChip}
-                onPress={() => openShopUrl(brand.url)}
+                onPress={() => {
+                  track('recommendation_tapped', { brand: brand.name, section: 'brand_chip' });
+                  openShopUrl(brand.url);
+                }}
               >
                 <View style={[styles.brandDot, { backgroundColor: brand.color }]} />
                 <Text style={styles.brandName}>{brand.name}</Text>
@@ -627,6 +718,40 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.accent.primary,
     marginTop: 2,
+  },
+  genderFilterPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+    backgroundColor: colors.accent.muted,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '40',
+  },
+  genderFilterText: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 11,
+    color: colors.accent.primary,
+  },
+  emptyProducts: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 20,
+    paddingHorizontal: 4,
+    marginBottom: 16,
+  },
+  emptyProductsText: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 13,
+    color: colors.text.tertiary,
+  },
+  brandsLabel: {
+    marginBottom: 10,
+  },
+  brandsSectionTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: colors.text.secondary,
   },
   brandsGrid: {
     flexDirection: 'row',

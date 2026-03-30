@@ -1,12 +1,12 @@
-// app/(tabs)/index.tsx - Try-On home screen — premium redesign
-import React, { useState, useRef, useEffect } from 'react';
+// app/(tabs)/index.tsx — Personalized Home Dashboard
+import React, { useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
+  ScrollView,
   Pressable,
   Image,
-  ScrollView,
   Dimensions,
 } from 'react-native';
 import Animated, {
@@ -16,476 +16,393 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
-  withTiming,
   withSequence,
+  withTiming,
   withSpring,
   withDelay,
   interpolate,
-  interpolateColor,
 } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import * as ImageManipulator from 'expo-image-manipulator';
 import {
-  Camera, Check, Sparkle, Crown, Plus, CameraIcon, SelfieIcon, CloseIcon,
-  type IconProps,
+  Sparkle, Crown, Heart, Compass,
+  Palette, TShirt, Star,
+  ChatIcon as ChatCircleDots,
+  ArrowRight,
 } from '../../icons';
 import { colors } from '../../theme/colors';
 import { typography, fonts } from '../../theme/typography';
 import { radius } from '../../theme/spacing';
 import { useStore } from '../../store/useStore';
 import { usePurchases } from '../../hooks/usePurchases';
-import { requestMediaLibraryPermission, requestCameraPermission } from '../../services/imageUtils';
-import { useToast } from '../../components/ToastProvider';
+import { track } from '../../services/analytics';
+import { getOnboardingQuiz } from '../../services/storage';
 
 const { width: SCREEN_W } = Dimensions.get('window');
-const ZONE_W = (SCREEN_W - 52) / 2;
+const LOOK_SIZE = 88;
 
-async function pickBase64(
-  useCamera: boolean,
-  allowCrop = false,
-  onCompressionStart?: () => void,
-  onCompressionEnd?: () => void,
-  onError?: (title: string, message: string) => void,
-): Promise<string | null> {
-  const ok = useCamera
-    ? await requestCameraPermission()
-    : await requestMediaLibraryPermission();
-  if (!ok) return null;
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
-  const opts: ImagePicker.ImagePickerOptions = {
-    mediaTypes: 'images',
-    allowsEditing: allowCrop,
-    quality: 0.75,
-    base64: true,
-    ...(allowCrop ? { aspect: [3, 4] as [number, number] } : {}),
+interface QuickAction {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<any>;
+  iconBg: string;
+  iconColor: string;
+  route: string;
+  gradient?: readonly [string, string];
+}
+
+const QUICK_ACTIONS: QuickAction[] = [
+  {
+    id: 'tryon',
+    title: 'Try On',
+    subtitle: 'Screenshot → You',
+    icon: TShirt,
+    iconBg: colors.semantic.success + '22',
+    iconColor: colors.semantic.success,
+    route: '/tryon',
+    gradient: [colors.accent.gradient1, colors.accent.gradient2],
+  },
+  {
+    id: 'explore',
+    title: 'Explore',
+    subtitle: 'Latest Pakistani fashion',
+    icon: Compass,
+    iconBg: colors.accent.muted,
+    iconColor: colors.accent.primary,
+    route: '/explore',
+  },
+  {
+    id: 'outfit_gen',
+    title: 'Style Me',
+    subtitle: 'AI-generated outfits',
+    icon: Sparkle,
+    iconBg: colors.metallic.gold + '20',
+    iconColor: colors.metallic.gold,
+    route: '/outfits/generate',
+  },
+  {
+    id: 'color_analysis',
+    title: 'Colours',
+    subtitle: 'Discover your season',
+    icon: Palette,
+    iconBg: colors.metallic.rose + '20',
+    iconColor: colors.metallic.rose,
+    route: '/profile/color-analysis',
+  },
+];
+
+// Animated background orb
+function FloatOrb({ size, top, right, delay }: { size: number; top: number; right: number; delay: number }) {
+  const y = useSharedValue(0);
+  useEffect(() => {
+    y.value = withDelay(delay, withRepeat(
+      withSequence(
+        withTiming(-12, { duration: 3000, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: 3000, easing: Easing.inOut(Easing.sin) }),
+      ),
+      -1,
+      false,
+    ));
+  }, []);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  return (
+    <Animated.View
+      style={[{
+        position: 'absolute',
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: colors.accent.primary,
+        opacity: 0.06,
+        top,
+        right,
+      }, style]}
+    />
+  );
+}
+
+function QuickActionCard({ action, index }: { action: QuickAction; index: number }) {
+  const scale = useSharedValue(1);
+  const router = useRouter();
+  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    scale.value = withSequence(
+      withSpring(0.94, { damping: 10 }),
+      withSpring(1, { damping: 8 }),
+    );
+    track('ai_feature_used', { feature: action.id, source: 'home_dashboard' });
+    router.push(action.route as any);
   };
 
-  const result = useCamera
-    ? await ImagePicker.launchCameraAsync(opts)
-    : await ImagePicker.launchImageLibraryAsync(opts);
+  const isHighlighted = action.id === 'tryon';
 
-  if (result.canceled || !result.assets[0].base64) return null;
-
-  const b64 = result.assets[0].base64;
-  const sizeKB = b64.length / 1024;
-
-  if (sizeKB > 10240) {
-    onError?.('Image Too Large', 'Please select an image smaller than 10MB.');
-    return null;
-  }
-
-  if (b64.length > 2 * 1024 * 1024) {
-    try {
-      onCompressionStart?.();
-      const compressed = await ImageManipulator.manipulateAsync(
-        result.assets[0].uri,
-        [{ resize: { width: 1024 } }],
-        { compress: 0.68, format: ImageManipulator.SaveFormat.JPEG, base64: true },
-      );
-      onCompressionEnd?.();
-      return compressed.base64 ?? b64;
-    } catch {
-      onCompressionEnd?.();
-      return b64;
-    }
-  }
-  return b64;
+  return (
+    <Animated.View
+      entering={FadeInDown.delay(300 + index * 70).duration(380).easing(Easing.out(Easing.cubic))}
+      style={[styles.actionWrapper, animStyle]}
+    >
+      <Pressable style={styles.actionCard} onPress={handlePress} accessibilityRole="button">
+        {isHighlighted && (
+          <LinearGradient
+            colors={[colors.accent.gradient1 + '18', colors.accent.gradient2 + '10']}
+            style={StyleSheet.absoluteFillObject}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+          />
+        )}
+        <View style={[styles.actionIcon, { backgroundColor: action.iconBg }]}>
+          <action.icon size={22} color={action.iconColor} weight="duotone" />
+        </View>
+        <Text style={styles.actionTitle}>{action.title}</Text>
+        <Text style={styles.actionSub}>{action.subtitle}</Text>
+        {isHighlighted && (
+          <View style={styles.actionHighlightDot} />
+        )}
+      </Pressable>
+    </Animated.View>
+  );
 }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { setPendingTryOn, preloadedOutfitUrl, setPreloadedOutfitUrl } = useStore();
-  const { canTryOn, isPro, freeRemaining, creditBalance } = usePurchases();
-  const toast = useToast();
-
-  const [screenshotB64, setScreenshotB64] = useState<string | null>(null);
-  const [userPhotoB64, setUserPhotoB64] = useState<string | null>(null);
-  const [isCompressing, setIsCompressing] = useState(false);
+  const { currentUser, savedLooks, selectedGender } = useStore();
+  const { isPro, freeRemaining, creditBalance } = usePurchases();
+  const quiz = getOnboardingQuiz();
   const hasAnimated = useRef(false);
   const entering = hasAnimated.current ? undefined : FadeInDown.delay(80).duration(500).easing(Easing.out(Easing.cubic));
-  const enteringUp = hasAnimated.current ? undefined : FadeInUp.delay(420).duration(500).easing(Easing.out(Easing.cubic));
   if (!hasAnimated.current) hasAnimated.current = true;
 
-  // Pick up outfit URL pre-loaded from Explore "Try On Yourself"
+  const TAB_BAR_HEIGHT = 88;
+  const displayName = currentUser?.name?.split(' ')[0] || 'there';
+  const gender = selectedGender || quiz?.gender || '';
+  const greeting = getGreeting();
+
   useEffect(() => {
-    if (!preloadedOutfitUrl) return;
-    setPreloadedOutfitUrl(null);
-    setIsCompressing(true);
-    (async () => {
-      try {
-        const response = await fetch(preloadedOutfitUrl);
-        const blob = await response.blob();
-        const b64: string = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const result = reader.result as string;
-            resolve(result.includes(',') ? result.split(',')[1] : result);
-          };
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        if (b64) setScreenshotB64(b64);
-      } catch {
-        // silently ignore — user can upload manually
-      } finally {
-        setIsCompressing(false);
-      }
-    })();
-  }, [preloadedOutfitUrl]);
-
-  const canGenerate = !!(screenshotB64 && userPhotoB64);
-
-  // CTA press scale
-  const ctaScale = useSharedValue(1);
-  const ctaStyle = useAnimatedStyle(() => ({ transform: [{ scale: ctaScale.value }] }));
-
-  // Idle shimmer on CTA when ready
-  const ctaShimmer = useSharedValue(-SCREEN_W);
-  useEffect(() => {
-    if (!canGenerate) return;
-    ctaShimmer.value = withDelay(
-      400,
-      withRepeat(
-        withSequence(
-          withTiming(SCREEN_W, { duration: 1200, easing: Easing.inOut(Easing.quad) }),
-          withTiming(-SCREEN_W, { duration: 0 }),
-          withTiming(-SCREEN_W, { duration: 2800 }),
-        ),
-        -1,
-        false,
-      ),
-    );
-  }, [canGenerate]);
-  const shimmerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: ctaShimmer.value }],
-  }));
-
-  const pickScreenshot = async (useCamera = false) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    try {
-      const b64 = await pickBase64(
-        useCamera, false,
-        () => setIsCompressing(true),
-        () => setIsCompressing(false),
-        (_, msg) => toast.warning(msg),
-      );
-      if (b64) setScreenshotB64(b64);
-    } catch (e: any) {
-      setIsCompressing(false);
-      if (useCamera && e?.message?.includes('not available')) {
-        toast.warning('Camera unavailable. Use gallery instead.', 'Camera Unavailable');
-      }
-    }
-  };
-
-  const pickYourPhoto = async (useCamera = false) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    try {
-      const b64 = await pickBase64(
-        useCamera, false,
-        () => setIsCompressing(true),
-        () => setIsCompressing(false),
-        (_, msg) => toast.warning(msg),
-      );
-      if (b64) setUserPhotoB64(b64);
-    } catch (e: any) {
-      setIsCompressing(false);
-      if (useCamera && e?.message?.includes('not available')) {
-        toast.warning('Camera unavailable. Use gallery instead.', 'Camera Unavailable');
-      }
-    }
-  };
-
-  const handleTryItOn = async () => {
-    if (!canGenerate || isCompressing) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
-    ctaScale.value = withSequence(
-      withSpring(0.96, { damping: 10 }),
-      withSpring(1, { damping: 8 }),
-    );
-    if (!canTryOn) {
-      router.push('/paywall' as any);
-      return;
-    }
-    setPendingTryOn({ userPhoto: userPhotoB64!, outfitPhoto: screenshotB64! });
-    router.push('/tryon/processing' as any);
-  };
-
-  const showFreeNote = !isPro && (freeRemaining > 0 || creditBalance > 0);
-  const TAB_BAR_HEIGHT = 80;
+    track('screen_view', { screen: 'home_dashboard' });
+  }, []);
 
   return (
     <ScrollView
-      style={[styles.container, { paddingTop: insets.top }]}
-      contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 24 }]}
+      style={styles.container}
+      contentContainerStyle={[
+        styles.scrollContent,
+        { paddingTop: insets.top + 10, paddingBottom: insets.bottom + TAB_BAR_HEIGHT + 24 },
+      ]}
       showsVerticalScrollIndicator={false}
-      bounces={false}
     >
+      {/* Floating orbs for depth */}
+      <FloatOrb size={180} top={-40} right={-50} delay={0} />
+      <FloatOrb size={120} top={160} right={20} delay={1200} />
+
       {/* Header */}
       <Animated.View entering={entering} style={styles.header}>
         <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Zeba</Text>
-          {isPro && (
-            <View style={styles.proActiveBadge}>
-              <Crown size={10} color={colors.metallic.gold} weight="fill" />
-              <Text style={styles.proActiveText}>PRO</Text>
+          <Text style={styles.greeting}>{greeting}</Text>
+          <Text style={styles.headerName}>{displayName} 👋</Text>
+          {gender ? (
+            <View style={styles.genderChip}>
+              <Text style={styles.genderChipText}>{gender}</Text>
             </View>
-          )}
+          ) : null}
         </View>
-        {!isPro && (
-          <Pressable
-            style={styles.proBadge}
-            onPress={() => router.push('/paywall' as any)}
-            accessibilityLabel="Upgrade to Pro"
-            accessibilityRole="button"
+        <Pressable
+          style={styles.proBtn}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            track('paywall_viewed', { source: 'home_header' });
+            router.push('/paywall' as any);
+          }}
+        >
+          <LinearGradient
+            colors={isPro
+              ? [colors.metallic.gold + '20', colors.metallic.gold + '10']
+              : [colors.accent.gradient1, colors.accent.gradient2]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.proBtnGrad}
           >
-            <LinearGradient
-              colors={[colors.accent.gradient1, colors.accent.gradient2]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.proBadgeGradient}
+            <Crown size={12} color={isPro ? colors.metallic.gold : '#FFF'} weight="fill" />
+            <Text style={[styles.proBtnText, isPro && { color: colors.metallic.gold }]}>
+              {isPro ? 'PRO' : freeRemaining + creditBalance > 0 ? `${freeRemaining + creditBalance} left` : 'Go Pro'}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+      </Animated.View>
+
+      {/* Hero Try-On CTA */}
+      <Animated.View
+        entering={FadeInDown.delay(160).duration(480).easing(Easing.out(Easing.cubic))}
+      >
+        <Pressable
+          style={styles.heroCta}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            track('ai_feature_used', { feature: 'tryon', source: 'hero_cta' });
+            router.push('/tryon' as any);
+          }}
+        >
+          <LinearGradient
+            colors={[colors.accent.gradient1, colors.accent.gradient2]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.heroCtaGrad}
+          >
+            <View style={styles.heroCtaIcon}>
+              <TShirt size={24} color="#FFF" weight="fill" />
+            </View>
+            <View style={styles.heroCtaText}>
+              <Text style={styles.heroCtaTitle}>Virtual Try-On</Text>
+              <Text style={styles.heroCtaSub}>Screenshot any outfit → wear it instantly</Text>
+            </View>
+            <ArrowRight size={20} color="#FFF" weight="bold" />
+          </LinearGradient>
+        </Pressable>
+      </Animated.View>
+
+      {/* Quick Actions Grid */}
+      <Animated.View entering={FadeInDown.delay(220).duration(380).easing(Easing.out(Easing.cubic))}>
+        <Text style={styles.sectionTitle}>Quick Actions</Text>
+      </Animated.View>
+
+      <View style={styles.actionsGrid}>
+        {QUICK_ACTIONS.map((action, i) => (
+          <QuickActionCard key={action.id} action={action} index={i} />
+        ))}
+      </View>
+
+      {/* Recent Looks */}
+      {savedLooks.length > 0 && (
+        <Animated.View
+          entering={FadeInUp.delay(460).duration(400).easing(Easing.out(Easing.cubic))}
+        >
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>Recent Looks</Text>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                router.push('/wardrobe' as any);
+              }}
             >
-              <Crown size={12} color="#FFF" weight="fill" />
-              <Text style={styles.proBadgeText}>
-                {freeRemaining === 0 && creditBalance === 0
-                  ? 'Go Pro'
-                  : `${freeRemaining + creditBalance} left`}
-              </Text>
-            </LinearGradient>
-          </Pressable>
-        )}
-      </Animated.View>
-
-      {/* Hero text */}
-      <Animated.View entering={entering} style={styles.hero}>
-        <Text style={styles.heroTitle}>Try on any outfit</Text>
-        <Text style={styles.heroTitleAccent}>from a screenshot</Text>
-        <Text style={styles.heroSub}>
-          See any Pakistani fashion piece on yourself before you buy. Screenshot from anywhere — TikTok, Instagram, brand websites.
-        </Text>
-        <View style={styles.heroQualityRow}>
-          <View style={styles.heroQualityChip}>
-            <Sparkle size={10} color={colors.accent.primary} weight="fill" />
-            <Text style={styles.heroQualityText}>FAL.AI powered</Text>
+              <Text style={styles.seeAll}>See all</Text>
+            </Pressable>
           </View>
-          <View style={styles.heroQualityChip}>
-            <Check size={10} color={colors.semantic.success} weight="bold" />
-            <Text style={[styles.heroQualityText, { color: colors.semantic.success }]}>Realistic results</Text>
-          </View>
-          <View style={styles.heroQualityChip}>
-            <Camera size={10} color={colors.text.secondary} />
-            <Text style={[styles.heroQualityText, { color: colors.text.secondary }]}>30 sec</Text>
-          </View>
-        </View>
-      </Animated.View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.looksScroll}
+          >
+            {savedLooks.slice(0, 8).map((look, idx) => (
+              <Animated.View
+                key={look.id}
+                entering={FadeInUp.delay(500 + idx * 40).duration(300).easing(Easing.out(Easing.cubic))}
+              >
+                <Pressable
+                  style={styles.lookThumb}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                    router.push('/wardrobe' as any);
+                  }}
+                >
+                  <Image
+                    source={{ uri: look.fileUri || `data:image/jpeg;base64,${look.imageBase64}` }}
+                    style={styles.lookThumbImg}
+                    resizeMode="cover"
+                  />
+                  <LinearGradient
+                    colors={['transparent', 'rgba(0,0,0,0.3)']}
+                    style={styles.lookThumbGrad}
+                  />
+                </Pressable>
+              </Animated.View>
+            ))}
 
-      {/* Step tracker */}
-      <Animated.View entering={entering} style={styles.stepsRow}>
-        <StepBadge num={1} done={!!screenshotB64} label="Screenshot" />
-        <View style={[styles.stepLine, screenshotB64 && styles.stepLineDone]} />
-        <StepBadge num={2} done={!!userPhotoB64} label="Your Photo" />
-        <View style={[styles.stepLine, userPhotoB64 && styles.stepLineDone]} />
-        <StepBadge num={3} done={canGenerate} label="Generate" isLast />
-      </Animated.View>
-
-      {/* Upload zones */}
-      <Animated.View entering={entering} style={styles.zonesRow}>
-        <UploadZone
-          label="Outfit Screenshot"
-          IconComponent={CameraIcon}
-          hint="Full outfit visible"
-          tip="TikTok, Instagram, Pinterest"
-          imageB64={screenshotB64}
-          onGallery={() => pickScreenshot(false)}
-          onCamera={() => pickScreenshot(true)}
-          onClear={() => setScreenshotB64(null)}
-        />
-        <UploadZone
-          label="Your Photo"
-          IconComponent={SelfieIcon}
-          hint="Full body, front-facing"
-          tip="Good lighting works best"
-          imageB64={userPhotoB64}
-          onGallery={() => pickYourPhoto(false)}
-          onCamera={() => pickYourPhoto(true)}
-          onClear={() => setUserPhotoB64(null)}
-        />
-      </Animated.View>
-
-      {/* Compressing indicator */}
-      {isCompressing && (
-        <Animated.View entering={FadeInDown.duration(200)} style={styles.compressingBanner}>
-          <Text style={styles.compressingText}>Optimising image…</Text>
+            {/* Add more look button */}
+            <Pressable
+              style={styles.addLookBtn}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                router.push('/tryon' as any);
+              }}
+            >
+              <TShirt size={20} color={colors.accent.primary} weight="duotone" />
+              <Text style={styles.addLookText}>New</Text>
+            </Pressable>
+          </ScrollView>
         </Animated.View>
       )}
 
-      {/* CTA */}
-      <Animated.View entering={enteringUp} style={styles.ctaContainer}>
-        <Animated.View style={ctaStyle}>
-          <Pressable
-            onPress={handleTryItOn}
-            disabled={!canGenerate || isCompressing}
-            accessibilityLabel={canGenerate ? 'Try it on' : 'Upload both photos to continue'}
-            accessibilityRole="button"
-          >
-            <View style={[styles.ctaBtn, (!canGenerate || isCompressing) && styles.ctaBtnDisabled]}>
-              {canGenerate && !isCompressing ? (
-                <LinearGradient
-                  colors={[colors.accent.gradient1, colors.accent.gradient2]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.ctaGradient}
-                >
-                  {/* Shimmer */}
-                  <Animated.View style={[styles.ctaShimmer, shimmerStyle]} />
-                  <Sparkle size={18} color="#FFF" weight="fill" />
-                  <Text style={styles.ctaText}>Try It On</Text>
-                </LinearGradient>
-              ) : (
-                <View style={[styles.ctaGradient, styles.ctaDisabledBg]}>
-                  <Text style={[styles.ctaText, styles.ctaTextDisabled]}>
-                    {isCompressing ? 'Processing…' : 'Upload both photos'}
-                  </Text>
-                </View>
-              )}
-            </View>
-          </Pressable>
+      {/* Style Profile card (if quiz completed) */}
+      {quiz?.gender && (
+        <Animated.View
+          entering={FadeInUp.delay(540).duration(400).easing(Easing.out(Easing.cubic))}
+          style={styles.styleCard}
+        >
+          <View style={styles.styleCardHeader}>
+            <Star size={16} color={colors.accent.primary} weight="fill" />
+            <Text style={styles.styleCardTitle}>Your Style Profile</Text>
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                router.push('/onboarding/quiz' as any);
+              }}
+            >
+              <Text style={styles.styleEditBtn}>Edit</Text>
+            </Pressable>
+          </View>
+          <View style={styles.styleChipsRow}>
+            {quiz.aesthetics.slice(0, 4).map((a: string) => (
+              <View key={a} style={styles.styleChip}>
+                <Text style={styles.styleChipText}>{a}</Text>
+              </View>
+            ))}
+            {quiz.occasions.slice(0, 2).map((o: string) => (
+              <View key={o} style={[styles.styleChip, styles.styleChipAlt]}>
+                <Text style={[styles.styleChipText, { color: colors.text.secondary }]}>{o}</Text>
+              </View>
+            ))}
+          </View>
         </Animated.View>
+      )}
 
-        {showFreeNote && (
-          <Pressable onPress={() => router.push('/paywall' as any)} style={styles.freeNoteBtn}>
-            <Text style={styles.freeNote}>
-              {freeRemaining > 0
-                ? `${freeRemaining} free try-on${freeRemaining > 1 ? 's' : ''} remaining`
-                : `${creditBalance} credits left`}
-            </Text>
-            <Text style={styles.freeNoteLink}> · Get more →</Text>
-          </Pressable>
-        )}
+      {/* Explore Fashion CTA */}
+      <Animated.View
+        entering={FadeInUp.delay(600).duration(400).easing(Easing.out(Easing.cubic))}
+      >
+        <Pressable
+          style={styles.exploreCta}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            router.push('/explore' as any);
+          }}
+        >
+          <View style={styles.exploreCtaContent}>
+            <Compass size={20} color={colors.accent.primary} weight="duotone" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.exploreCtaTitle}>Explore Pakistani Fashion</Text>
+              <Text style={styles.exploreCtaSub}>
+                {gender ? `${gender}'s styles · ` : ''}Latest looks & brands
+              </Text>
+            </View>
+            <ArrowRight size={18} color={colors.accent.primary} weight="bold" />
+          </View>
+        </Pressable>
       </Animated.View>
     </ScrollView>
   );
 }
-
-// Step indicator badge
-function StepBadge({ num, done, label, isLast }: { num: number; done: boolean; label: string; isLast?: boolean }) {
-  const scale = useSharedValue(1);
-  useEffect(() => {
-    if (done) {
-      scale.value = withSequence(
-        withSpring(1.25, { damping: 8, stiffness: 200 }),
-        withSpring(1, { damping: 10 }),
-      );
-    }
-  }, [done]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  return (
-    <View style={styles.stepPill}>
-      <Animated.View style={[styles.stepNum, done && styles.stepNumDone, style]}>
-        {done
-          ? (isLast
-            ? <Sparkle size={10} color="#FFF" weight="fill" />
-            : <Check size={10} color="#FFF" weight="bold" />)
-          : <Text style={styles.stepNumText}>{num}</Text>}
-      </Animated.View>
-      <Text style={[styles.stepLabel, done && styles.stepLabelDone]}>{label}</Text>
-    </View>
-  );
-}
-
-// Upload zone
-const UploadZone = React.memo(function UploadZone({
-  label, IconComponent, hint, tip, imageB64, onGallery, onCamera, onClear,
-}: {
-  label: string;
-  IconComponent: React.ComponentType<IconProps>;
-  hint: string;
-  tip?: string;
-  imageB64: string | null;
-  onGallery: () => void;
-  onCamera: () => void;
-  onClear: () => void;
-}) {
-  const borderAnim = useSharedValue(imageB64 ? 1 : 0);
-  useEffect(() => {
-    borderAnim.value = withTiming(imageB64 ? 1 : 0, { duration: imageB64 ? 300 : 200 });
-  }, [imageB64]);
-  const borderStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(borderAnim.value, [0, 1], [colors.card.border, colors.accent.primary]),
-    borderWidth: interpolate(borderAnim.value, [0, 1], [1.5, 2]),
-  }));
-
-  return (
-    <View style={styles.zoneWrapper}>
-      <Pressable
-        style={({ pressed }) => [
-          styles.zoneCard,
-          pressed && styles.zoneCardPressed,
-        ]}
-        onPress={onGallery}
-        accessibilityLabel={`Pick ${label} from gallery`}
-        accessibilityRole="button"
-      >
-        <Animated.View style={[StyleSheet.absoluteFill, styles.zoneBorderLayer, borderStyle]} />
-        {imageB64 ? (
-          <>
-            <Image
-              source={{ uri: `data:image/jpeg;base64,${imageB64}` }}
-              style={styles.zoneImage}
-              resizeMode="cover"
-            />
-            <LinearGradient
-              colors={['transparent', 'rgba(0,0,0,0.55)']}
-              style={styles.zoneImageOverlay}
-            />
-            <View style={styles.zoneFilledLabel}>
-              <Check size={11} color="#FFF" weight="bold" />
-              <Text style={styles.zoneFilledText}>{label}</Text>
-            </View>
-            <Pressable
-              style={styles.zoneClearBtn}
-              onPress={onClear}
-              hitSlop={14}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${label}`}
-            >
-              <CloseIcon size={13} color="#FFF" weight="bold" />
-            </Pressable>
-          </>
-        ) : (
-          <View style={styles.zonePlaceholder}>
-            <View style={styles.zonePlaceholderIcon}>
-              <IconComponent size={26} color={colors.accent.primary} weight="duotone" />
-            </View>
-            <Text style={styles.zonePlaceholderTitle}>{label}</Text>
-            <Text style={styles.zonePlaceholderHint}>{hint}</Text>
-            {tip && <Text style={styles.zoneTip}>{tip}</Text>}
-            <View style={styles.zoneUploadBadge}>
-              <Plus size={11} color={colors.accent.primary} weight="bold" />
-              <Text style={styles.zoneUploadText}>Upload</Text>
-            </View>
-          </View>
-        )}
-      </Pressable>
-      {!imageB64 && (
-        <Pressable
-          style={styles.zoneCameraBtn}
-          onPress={onCamera}
-          accessibilityLabel={`Take ${label} with camera`}
-          accessibilityRole="button"
-        >
-          <Camera size={13} color={colors.text.secondary} />
-          <Text style={styles.zoneCameraBtnText}>Camera</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-});
 
 const styles = StyleSheet.create({
   container: {
@@ -494,378 +411,283 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    flexGrow: 1,
+    gap: 20,
+    overflow: 'visible',
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 24,
-    paddingTop: 10,
+    marginBottom: 4,
   },
   headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    flex: 1,
+    gap: 2,
   },
-  headerTitle: {
-    fontFamily: fonts.logo.regular,
+  greeting: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: colors.text.tertiary,
+    letterSpacing: 0.3,
+  },
+  headerName: {
+    fontFamily: 'CormorantGaramond_600SemiBold',
     fontSize: 26,
-    color: colors.accent.primary,
-    letterSpacing: 0.5,
+    color: colors.text.primary,
+    lineHeight: 30,
   },
-  proActiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: colors.metallic.gold + '18',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  genderChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accent.muted,
     borderRadius: radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
     borderWidth: 1,
-    borderColor: colors.metallic.gold + '30',
+    borderColor: colors.accent.primary + '25',
+    marginTop: 2,
   },
-  proActiveText: {
-    fontSize: 9,
-    fontFamily: 'DMSans_700Bold',
-    color: colors.metallic.gold,
-    letterSpacing: 1.5,
+  genderChipText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 10,
+    color: colors.accent.primary,
+    letterSpacing: 0.3,
   },
-  proBadge: {
+  proBtn: {
     borderRadius: radius.full,
     overflow: 'hidden',
     shadowColor: colors.accent.primary,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 4,
+    marginTop: 4,
   },
-  proBadgeGradient: {
+  proBtnGrad: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  proBadgeText: {
-    fontSize: 11,
+  proBtnText: {
     fontFamily: 'DMSans_700Bold',
+    fontSize: 11,
     color: '#FFF',
     letterSpacing: 0.5,
   },
-  hero: {
-    marginBottom: 18,
+  heroCta: {
+    borderRadius: radius['2xl'],
+    overflow: 'hidden',
+    shadowColor: colors.accent.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 8,
   },
-  heroTitle: {
-    fontFamily: 'CormorantGaramond_600SemiBold',
-    fontSize: 32,
-    color: colors.text.primary,
-    lineHeight: 38,
-  },
-  heroTitleAccent: {
-    fontFamily: 'CormorantGaramond_600SemiBold',
-    fontSize: 32,
-    color: colors.accent.primary,
-    lineHeight: 38,
-    marginBottom: 10,
-  },
-  heroSub: {
-    ...typography.bodyMedium,
-    color: colors.text.secondary,
-    lineHeight: 22,
-    marginTop: 6,
-    marginBottom: 12,
-  },
-  heroQualityRow: {
+  heroCtaGrad: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
+    gap: 14,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
   },
-  heroQualityChip: {
-    flexDirection: 'row',
+  heroCtaIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.bg.secondary,
-    borderRadius: radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: colors.card.border,
+    flexShrink: 0,
   },
-  heroQualityText: {
-    fontSize: 10,
-    fontFamily: 'DMSans_500Medium',
-    color: colors.accent.primary,
+  heroCtaText: { flex: 1 },
+  heroCtaTitle: {
+    fontFamily: 'DMSans_700Bold',
+    fontSize: 16,
+    color: '#FFF',
     letterSpacing: 0.2,
   },
-  stepsRow: {
+  heroCtaSub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.75)',
+    marginTop: 2,
+  },
+  sectionTitle: {
+    ...typography.headlineMedium,
+    color: colors.text.primary,
+    marginBottom: -8,
+  },
+  sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-    backgroundColor: colors.bg.secondary,
+    justifyContent: 'space-between',
+    marginBottom: -8,
+  },
+  seeAll: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
+    color: colors.accent.primary,
+  },
+  actionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  actionWrapper: {
+    width: (SCREEN_W - 52) / 2,
+  },
+  actionCard: {
+    backgroundColor: colors.card.bg,
     borderRadius: radius.xl,
-    paddingVertical: 13,
-    paddingHorizontal: 16,
+    padding: 16,
+    gap: 8,
     borderWidth: 1,
     borderColor: colors.card.border,
-  },
-  stepPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  stepNum: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.bg.tertiary,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  stepNumDone: {
-    backgroundColor: colors.accent.primary,
-  },
-  stepNumText: {
-    fontSize: 10,
-    fontFamily: 'DMSans_700Bold',
-    color: colors.text.tertiary,
-  },
-  stepLabel: {
-    fontSize: 10,
-    fontFamily: 'DMSans_500Medium',
-    color: colors.text.tertiary,
-    letterSpacing: 0,
-  },
-  stepLabelDone: {
-    color: colors.accent.primary,
-    fontFamily: 'DMSans_600SemiBold',
-  },
-  stepLine: {
-    flex: 1,
-    height: 1.5,
-    backgroundColor: colors.card.border,
-    marginHorizontal: 8,
-    borderRadius: 1,
-  },
-  stepLineDone: {
-    backgroundColor: colors.accent.primary,
-    opacity: 0.5,
-  },
-  zonesRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
-  },
-  zoneWrapper: {
-    flex: 1,
-    gap: 8,
-  },
-  zoneCard: {
-    height: 228,
-    borderRadius: radius.xl,
-    backgroundColor: colors.bg.secondary,
-    justifyContent: 'center',
-    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
     overflow: 'hidden',
     position: 'relative',
   },
-  zoneBorderLayer: {
-    borderRadius: radius.xl,
-    borderStyle: 'dashed',
-    pointerEvents: 'none',
+  actionIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  zoneCardPressed: {
-    opacity: 0.84,
-    transform: [{ scale: 0.98 }],
+  actionTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: colors.text.primary,
   },
-  zoneImage: {
+  actionSub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 11,
+    color: colors.text.tertiary,
+    lineHeight: 15,
+  },
+  actionHighlightDot: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.accent.primary,
+    opacity: 0.6,
+  },
+  looksScroll: {
+    gap: 10,
+    paddingRight: 20,
+  },
+  lookThumb: {
+    width: LOOK_SIZE,
+    height: LOOK_SIZE * 1.4,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.bg.tertiary,
+    position: 'relative',
+  },
+  lookThumbImg: {
     width: '100%',
     height: '100%',
-    position: 'absolute',
   },
-  zoneImageOverlay: {
+  lookThumbGrad: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: 64,
+    height: 36,
   },
-  zoneFilledLabel: {
-    position: 'absolute',
-    bottom: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-  },
-  zoneFilledText: {
-    fontSize: 10,
-    fontFamily: 'DMSans_600SemiBold',
-    color: '#FFF',
-  },
-  zoneClearBtn: {
-    position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(0,0,0,0.48)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  zonePlaceholder: {
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-  },
-  zonePlaceholderIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.accent.muted,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  zonePlaceholderTitle: {
-    ...typography.headlineSmall,
-    color: colors.text.primary,
-    textAlign: 'center',
-    fontSize: 13,
-  },
-  zonePlaceholderHint: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-    textAlign: 'center',
-    lineHeight: 15,
-  },
-  zoneTip: {
-    fontSize: 9,
-    fontFamily: 'DMSans_400Regular',
-    color: colors.accent.primary,
-    textAlign: 'center',
-    opacity: 0.75,
-    marginTop: 1,
-  },
-  zoneUploadBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-    backgroundColor: colors.accent.muted,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-  },
-  zoneUploadText: {
-    ...typography.labelSmall,
-    color: colors.accent.primary,
-    fontSize: 10,
-    textTransform: 'none' as any,
-    letterSpacing: 0.3,
-    fontFamily: 'DMSans_600SemiBold',
-  },
-  zoneCameraBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+  addLookBtn: {
+    width: LOOK_SIZE,
+    height: LOOK_SIZE * 1.4,
+    borderRadius: radius.lg,
     backgroundColor: colors.bg.secondary,
-    borderRadius: radius.lg,
-    paddingVertical: 10,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.card.border,
-  },
-  zoneCameraBtnText: {
-    fontSize: 11,
-    fontFamily: 'DMSans_500Medium',
-    color: colors.text.secondary,
-  },
-  compressingBanner: {
-    backgroundColor: colors.card.bg,
-    borderRadius: radius.lg,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: colors.card.border,
-    alignSelf: 'center',
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  compressingText: {
-    ...typography.bodySmall,
-    color: colors.text.secondary,
-    fontFamily: 'DMSans_500Medium',
-  },
-  ctaContainer: {
-    gap: 12,
-    alignItems: 'center',
-  },
-  ctaBtn: {
-    width: SCREEN_W - 40,
-    borderRadius: radius.xl,
-    overflow: 'hidden',
-    shadowColor: colors.accent.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  ctaBtnDisabled: {
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  ctaGradient: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 18,
-    alignItems: 'center',
+    borderStyle: 'dashed',
     justifyContent: 'center',
-    overflow: 'hidden',
+    alignItems: 'center',
+    gap: 6,
   },
-  ctaDisabledBg: {
-    backgroundColor: colors.bg.tertiary,
+  addLookText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 11,
+    color: colors.accent.primary,
   },
-  ctaShimmer: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 60,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    transform: [{ skewX: '-20deg' }],
+  styleCard: {
+    backgroundColor: colors.card.bg,
+    borderRadius: radius.xl,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    gap: 12,
   },
-  ctaText: {
-    fontFamily: 'DMSans_600SemiBold',
-    color: '#FFF',
-    fontSize: 17,
-    letterSpacing: 0.3,
-  },
-  ctaTextDisabled: {
-    color: colors.text.tertiary,
-  },
-  freeNoteBtn: {
+  styleCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
-  freeNote: {
-    ...typography.bodySmall,
-    color: colors.text.tertiary,
-    fontSize: 12,
-  },
-  freeNoteLink: {
-    fontSize: 12,
+  styleCardTitle: {
     fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: colors.text.primary,
+    flex: 1,
+  },
+  styleEditBtn: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 13,
     color: colors.accent.primary,
+  },
+  styleChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  styleChip: {
+    backgroundColor: colors.accent.muted,
+    borderRadius: radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: colors.accent.primary + '20',
+  },
+  styleChipAlt: {
+    backgroundColor: colors.bg.secondary,
+    borderColor: colors.card.border,
+  },
+  styleChipText: {
+    fontFamily: 'DMSans_500Medium',
+    fontSize: 11,
+    color: colors.accent.primary,
+  },
+  exploreCta: {
+    backgroundColor: colors.bg.secondary,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.card.border,
+    overflow: 'hidden',
+  },
+  exploreCtaContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+  },
+  exploreCtaTitle: {
+    fontFamily: 'DMSans_600SemiBold',
+    fontSize: 14,
+    color: colors.text.primary,
+  },
+  exploreCtaSub: {
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 12,
+    color: colors.text.tertiary,
+    marginTop: 2,
   },
 });
