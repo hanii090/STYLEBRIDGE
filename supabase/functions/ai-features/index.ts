@@ -4,7 +4,7 @@
 import "https://deno.land/x/xhr@0.3.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
-const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "742f5397e7a1a274205a5faf598a9b44e170ed16f68ac01d679e1f3b20988499";
+const TOGETHER_API_KEY = Deno.env.get("TOGETHER_API_KEY") ?? "";
 const TOGETHER_URL = "https://api.together.ai/v1/chat/completions";
 const TEXT_MODEL = "meta-llama/Llama-3.3-70B-Instruct-Turbo";
 const VISION_MODEL = "meta-llama/Llama-3.2-90B-Vision-Instruct-Turbo";
@@ -231,6 +231,57 @@ Return ONLY valid JSON:
   return { success: true, metadata: parsed || {} };
 }
 
+async function handleOutfitAnalyze(body: any) {
+  const { outfit_image_base64, gender } = body;
+  if (!outfit_image_base64) throw new Error("outfit_image_base64 is required");
+
+  const imageB64 = outfit_image_base64.includes(",")
+    ? outfit_image_base64.split(",")[1]
+    : outfit_image_base64;
+
+  const prompt = `You are a fashion expert with deep knowledge of Pakistani and South Asian clothing.
+Analyze this outfit image carefully.
+${gender ? `The person wearing it identifies as ${gender}.` : ""}
+
+Return ONLY valid JSON:
+{
+  "garment_type": "specific garment type (e.g. 'Embroidered Lawn Kurta', 'Shalwar Kameez', 'Casual Top')",
+  "style": "one of: traditional, fusion, western, formal, casual, festive",
+  "colors": ["primary color", "secondary color if any"],
+  "occasion": "one of: casual, formal, wedding, eid, party, office",
+  "fabric": "fabric type (e.g. lawn, chiffon, cotton, silk, unknown)",
+  "enhancement_tip": "One specific styling suggestion to elevate this look",
+  "similar_brands": ["2-3 Pakistani/South Asian brands that sell similar styles"]
+}`;
+
+  const text = await callAI(prompt, imageB64);
+  const parsed = parseJSON(text);
+
+  if (!parsed) {
+    return {
+      success: true,
+      garment_type: "Outfit",
+      style: "Stylish",
+      colors: ["Multicolour"],
+      occasion: "Casual",
+      fabric: "",
+      enhancement_tip: "Pair with minimal jewellery for a polished look.",
+      similar_brands: ["Khaadi", "Sapphire"],
+    };
+  }
+
+  return {
+    success: true,
+    garment_type: parsed.garment_type || "Outfit",
+    style: parsed.style || "Stylish",
+    colors: Array.isArray(parsed.colors) ? parsed.colors : ["Multicolour"],
+    occasion: parsed.occasion || "Casual",
+    fabric: parsed.fabric || "",
+    enhancement_tip: parsed.enhancement_tip || "",
+    similar_brands: Array.isArray(parsed.similar_brands) ? parsed.similar_brands : ["Khaadi", "Sapphire"],
+  };
+}
+
 async function handleMixMatch(body: any) {
   const { wardrobe_items } = body;
   const prompt = `You are an expert fashion stylist specializing in Pakistani and South Asian fashion. Given these wardrobe items:
@@ -284,6 +335,9 @@ serve(async (req: Request) => {
         break;
       case "mix-match":
         result = await handleMixMatch(body);
+        break;
+      case "outfit-analyze":
+        result = await handleOutfitAnalyze(body);
         break;
       default:
         return new Response(
