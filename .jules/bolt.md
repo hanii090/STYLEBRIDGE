@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2024-04-09 - React Optimization - Hoisting Constants
+**Learning:** In React components with frequent rendering or large lists, filtering arrays inline (e.g., inside component body without memoization) is costly. Doing string operations like `.toLowerCase().trim()` *inside* the array `.filter()` callback compounds the cost, creating redundant string allocations on every item, every render.
+**Action:** Always wrap derived filtering logic in `useMemo`. Before looping over large datasets, extract loop-invariant operations (like normalizing search query strings) outside the loop to execute them once, reducing algorithmic overhead from O(N) internal allocations to O(1).
