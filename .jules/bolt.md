@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2024-06-25 - [Optimize List Filtering via useMemo and Loop Hoisting]
+**Learning:** [React functional components executing array filtering logic directly in the render body scale poorly on large datasets, as operations like `.toLowerCase()` are applied per item on every render, wasting CPU cycles.]
+**Action:** [Next time you encounter reactive list filtering inside a render method, wrap the filtering logic in `useMemo` and hoist static modifications (like `.toLowerCase()` on search queries) outside the inner filter callback to eliminate redundant processing.]
