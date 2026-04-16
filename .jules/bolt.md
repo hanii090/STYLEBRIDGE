@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2024-05-19 - [Extract invariant string processing from Array.filter callbacks]
+**Learning:** [In React components, wrapping array filtering operations in `useMemo` is not always enough. If the filter logic executes complex string transformations (like `.toLowerCase().trim()`) on dependencies that don't change during the loop (like a search query or selected filter state), it will redundantly re-allocate and process those strings for every single item in the array being filtered, causing a CPU bottleneck during renders for large data sets.]
+**Action:** [Always extract invariant variable transformations outside of `.map()`, `.filter()`, and `.some()` loop callbacks when optimizing list rendering to strictly operate on pre-computed values inside the loop.]
