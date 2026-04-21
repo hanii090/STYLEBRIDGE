@@ -1,5 +1,5 @@
 // app/(tabs)/explore.tsx - Zeba Explore grid (modernized)
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -196,25 +196,32 @@ export default function ExploreScreen() {
     setRefreshing(false);
   };
 
-  const handleFilterPress = (filter: string) => {
+  const handleFilterPress = useCallback((filter: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     track('filter_applied', { filter, gender: selectedGender });
     setSelectedFilter(filter);
-  };
+  }, [selectedGender]);
 
-  const filteredItems = allItems.filter((item) => {
+  // Optimization: Memoize filtered items to prevent unnecessary recalculations on re-renders,
+  // and extract constant string operations outside the filter loop for faster execution.
+  const filteredItems = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      (item.vibes || []).some((v) => v.toLowerCase().includes(q));
-    const matchesFilter =
-      selectedFilter === 'All' ||
-      (item.vibes || []).some((v) =>
-        v.toLowerCase().includes(selectedFilter.toLowerCase())
-      );
-    return matchesSearch && matchesFilter;
-  });
+    const filterLower = selectedFilter.toLowerCase();
+    const isAllFilter = selectedFilter === 'All';
+
+    return allItems.filter((item) => {
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        (item.vibes || []).some((v) => v.toLowerCase().includes(q));
+      const matchesFilter =
+        isAllFilter ||
+        (item.vibes || []).some((v) =>
+          v.toLowerCase().includes(filterLower)
+        );
+      return matchesSearch && matchesFilter;
+    });
+  }, [allItems, searchQuery, selectedFilter]);
 
   const renderOutfitItem = useCallback(({ item, index }: any) => {
     const columnIndex = index % 2;
@@ -322,7 +329,7 @@ export default function ExploreScreen() {
         </Animated.View>
       )}
     </View>
-  ), [searchQuery, selectedFilter, loading, filteredItems.length]);
+  ), [searchQuery, selectedFilter, loading, filteredItems.length, handleFilterPress, selectedGender]);
 
   return (
     <View style={styles.container}>
