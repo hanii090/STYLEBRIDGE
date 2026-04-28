@@ -1,5 +1,5 @@
 // app/(tabs)/explore.tsx - Zeba Explore grid (modernized)
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -202,19 +202,29 @@ export default function ExploreScreen() {
     setSelectedFilter(filter);
   };
 
-  const filteredItems = allItems.filter((item) => {
+  // ⚡ Bolt Performance Optimization
+  // Wrap expensive array filtering operations that depend on reactive states inside useMemo
+  // Extract constant .toLowerCase().trim() operations outside the map/filter callback
+  // Impact: Reduces unnecessary recalculations on every render and avoids redundant string processing on every iteration
+  const filteredItems = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      (item.vibes || []).some((v) => v.toLowerCase().includes(q));
-    const matchesFilter =
-      selectedFilter === 'All' ||
-      (item.vibes || []).some((v) =>
-        v.toLowerCase().includes(selectedFilter.toLowerCase())
-      );
-    return matchesSearch && matchesFilter;
-  });
+    const sfLower = selectedFilter.toLowerCase();
+
+    return allItems.filter((item) => {
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        (item.vibes || []).some((v) => v.toLowerCase().includes(q));
+
+      const matchesFilter =
+        selectedFilter === 'All' ||
+        (item.vibes || []).some((v) =>
+          v.toLowerCase().includes(sfLower)
+        );
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [allItems, searchQuery, selectedFilter]);
 
   const renderOutfitItem = useCallback(({ item, index }: any) => {
     const columnIndex = index % 2;
