@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2024-05-19 - [Memoize Expensive Array Filtering in React Native]
+**Learning:** [Filtering large arrays dynamically inside functional component render bodies can cause unnecessary O(N) operations (e.g., allocations and string operations like `toLowerCase()`) on every re-render, blocking the JS thread.]
+**Action:** [Next time you encounter array filtering depending on reactive states (like search queries), extract constant operations outside the loop and wrap the filtering logic in a `useMemo` hook to execute in O(1) time when dependencies don't change.]
