@@ -202,19 +202,30 @@ export default function ExploreScreen() {
     setSelectedFilter(filter);
   };
 
-  const filteredItems = allItems.filter((item) => {
+  // ⚡ Bolt Optimization: Memoize filteredItems and extract constant string operations
+  // outside the filter loop to prevent unnecessary recalculations on every render and
+  // avoid redundant object allocations/string lowercasing per item.
+  // Expected impact: Significant reduction in CPU time during list rendering and filtering.
+  const filteredItems = React.useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      (item.vibes || []).some((v) => v.toLowerCase().includes(q));
-    const matchesFilter =
-      selectedFilter === 'All' ||
-      (item.vibes || []).some((v) =>
-        v.toLowerCase().includes(selectedFilter.toLowerCase())
-      );
-    return matchesSearch && matchesFilter;
-  });
+    const isAllFilter = selectedFilter === 'All';
+    const filterLower = isAllFilter ? '' : selectedFilter.toLowerCase();
+
+    return allItems.filter((item) => {
+      const matchesSearch =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        (item.vibes || []).some((v) => v.toLowerCase().includes(q));
+
+      const matchesFilter =
+        isAllFilter ||
+        (item.vibes || []).some((v) =>
+          v.toLowerCase().includes(filterLower)
+        );
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [allItems, searchQuery, selectedFilter]);
 
   const renderOutfitItem = useCallback(({ item, index }: any) => {
     const columnIndex = index % 2;
