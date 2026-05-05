@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2026-05-05 - [Memoizing Array Maps and Filters depending on Reactive State]
+**Learning:** [When mapping or filtering arrays (e.g. `.filter()`) that depend on other state, like string combinations (e.g. `toLowerCase().trim()`), they trigger extremely expensive redundant allocations when React re-renders. We should pull loop-invariant state derivations out of the callback map/filter function, and additionally wrap the list computation in a `useMemo` to prevent the computation from re-running completely if dependencies did not change.]
+**Action:** [Next time you encounter expensive inline array mapping or filtering (especially with string manipulation like lowercasing) based on reactive state in a React component, use `useMemo` and extract invariant derivations from the loop.]
