@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2024-05-10 - Optimizing Render Filters in Explore
+**Learning:** In the `explore.tsx` component, the `filteredItems` array was dynamically recalculating `searchQuery.toLowerCase().trim()` and `selectedFilter.toLowerCase()` inside the inner loop of a `.filter()` call for every mapped item. This caused massive unnecessary string memory allocations and string comparisons on every render.
+**Action:** When filtering arrays based on reactive state like search queries or dropdown selections in React, wrap the filtering logic in a `useMemo` hook to prevent redundant recalculations on unrelated renders, and always extract loop-invariant constant string operations (like `toLowerCase`) outside the `.filter()` callback to avoid creating new string instances inside tight loops.
