@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2024-05-18 - [Memoize complex derived state and extract constants from iterators]
+**Learning:** [When dealing with reactive arrays that filter based on string queries, putting the filter logic inside a `useMemo` and moving constant string operations like `.toLowerCase()` and `.trim()` outside the `.filter()` loop prevents expensive, redundant calculations and allocations on every render.]
+**Action:** [Next time you see an array being filtered or mapped inline based on reactive search inputs, wrap it in a `useMemo` and extract any constant operations out of the iterator.]
