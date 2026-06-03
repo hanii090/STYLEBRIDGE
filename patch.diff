@@ -1,0 +1,14 @@
+--- frontend/app/(tabs)/explore.tsx
++++ frontend/app/(tabs)/explore.tsx
+@@ -201,9 +201,11 @@
+     setSelectedFilter(filter);
+   };
+
++  // ⚡ Bolt: Extracted searchQuery toLowerCase() to prevent redundant allocations on every mapped item.
++  const q = searchQuery.toLowerCase().trim();
++
+   const filteredItems = allItems.filter((item) => {
+-    const q = searchQuery.toLowerCase().trim();
+     const matchesSearch =
+       !q ||
+       item.title.toLowerCase().includes(q) ||

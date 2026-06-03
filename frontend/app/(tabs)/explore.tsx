@@ -202,8 +202,10 @@ export default function ExploreScreen() {
     setSelectedFilter(filter);
   };
 
+  // ⚡ Bolt: Extracted searchQuery toLowerCase() to prevent redundant allocations on every mapped item.
+  const q = searchQuery.toLowerCase().trim();
+
   const filteredItems = allItems.filter((item) => {
-    const q = searchQuery.toLowerCase().trim();
     const matchesSearch =
       !q ||
       item.title.toLowerCase().includes(q) ||
