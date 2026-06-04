@@ -219,14 +219,18 @@ async def scrape_brand(brand_id: str, brand_config: dict, category: dict) -> Lis
     return products
 
 
-def upsert_product(product: dict) -> bool:
-    """Upsert a scraped product into Supabase."""
+def upsert_products(products: List[dict]) -> int:
+    """Upsert a list of scraped products into Supabase."""
+    if not products:
+        return 0
     try:
-        db.table("products").upsert(product, on_conflict="product_id").execute()
-        return True
+        # Bolt performance optimization: Batch database insertions to resolve N+1 API calls issue.
+        # This reduces roundtrips to Supabase by passing the entire list of products to upsert().
+        response = db.table("products").upsert(products, on_conflict="product_id").execute()
+        return len(response.data) if response.data else 0
     except Exception as e:
-        print(f"[Supabase] upsert_product error: {e}")
-        return False
+        print(f"[Supabase] upsert_products error: {e}")
+        return 0
 
 
 async def run():
@@ -239,10 +243,7 @@ async def run():
         for category in brand_config["categories"]:
             try:
                 products = await scrape_brand(brand_id, brand_config, category)
-                saved = 0
-                for product in products:
-                    if upsert_product(product):
-                        saved += 1
+                saved = upsert_products(products)
                 total += saved
                 print(f"[Scraper]   {category['path']}: {len(products)} scraped, {saved} saved")
                 await asyncio.sleep(1)  # Be polite
