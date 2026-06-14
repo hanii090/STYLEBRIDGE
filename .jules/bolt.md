@@ -1,3 +1,6 @@
 ## 2024-05-18 - [Replace ScrollView + Left/Right Col with MasonryFlashList]
 **Learning:** [Replacing manually split columns inside a `<ScrollView>` with `@shopify/flash-list`'s `<MasonryFlashList>` component is significantly more performant due to automated view recycling and efficient memory management compared to rendering everything inside two parallel static columns.]
 **Action:** [Next time you encounter a `ScrollView` containing parallel mapped views to create a masonry layout, consider converting it directly into `<MasonryFlashList>`.]
+## 2026-06-14 - Extract Constant String Operations During Array Filtering
+**Learning:** When filtering large arrays based on reactive string inputs (like search queries or selected filters), avoid performing constant operations like `.toLowerCase()` or `.trim()` inside the `.filter()` callback. This causes redundant string allocations and recalculations for every single item in the array, degrading performance on O(N) operations.
+**Action:** Always extract and assign invariant string transformations to constants *before* the `.filter()` loop. For React components, wrap the entire operation in a `useMemo` hook to prevent recalculation on every render.
