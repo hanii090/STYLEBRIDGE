@@ -73,16 +73,6 @@ export const OutfitCardSkeleton: React.FC = () => (
   </View>
 );
 
-export const TranslationRowSkeleton: React.FC = () => (
-  <View style={skeletonStyles.row}>
-    <ShimmerLoader width={48} height={48} borderRadius={radius.md} />
-    <View style={{ flex: 1, gap: 8 }}>
-      <ShimmerLoader width="70%" height={14} />
-      <ShimmerLoader width="40%" height={11} />
-    </View>
-  </View>
-);
-
 const styles = StyleSheet.create({
   container: { backgroundColor: colors.bg.tertiary, overflow: 'hidden' },
   shimmer: { position: 'absolute', top: 0, bottom: 0, width: 280 },
@@ -101,10 +91,4 @@ const skeletonStyles = StyleSheet.create({
   productImage: { marginRight: 0 },
   productBody: { flex: 1, gap: 4, justifyContent: 'center' },
   outfitCard: { width: 160 },
-  row: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'center',
-    paddingVertical: 12,
-  },
 });
