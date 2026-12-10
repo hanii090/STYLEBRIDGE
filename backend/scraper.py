@@ -16,9 +16,8 @@ import re
 import json
 import asyncio
 import hashlib
-import random
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import List
 
 import httpx
 from bs4 import BeautifulSoup
