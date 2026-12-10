@@ -11,7 +11,6 @@ export { GlassButton } from './GlassButton';
 export { GlassChip } from './GlassChip';
 export { GlassInput } from './GlassInput';
 export { ShimmerLoader, ProductCardSkeleton, OutfitCardSkeleton, TranslationRowSkeleton } from './ShimmerLoader';
-export { OccasionBanner } from './OccasionBanner';
 export { EmptyState } from './EmptyState';
 export {
   Skeleton,
