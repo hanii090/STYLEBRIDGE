@@ -113,18 +113,3 @@ export function handleDeepLink(url: string): DeepLinkRoute {
   }
   return route;
 }
-
-/**
- * Generate a shareable deep link URL for a given route.
- */
-export function createDeepLink(
-  screen: string,
-  params?: Record<string, string>,
-): string {
-  const base = `zeba://${screen}`;
-  if (params) {
-    const first = Object.values(params)[0];
-    if (first) return `${base}/${first}`;
-  }
-  return base;
-}
