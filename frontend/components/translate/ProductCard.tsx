@@ -154,39 +154,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0, on
   );
 };
 
-// Compact alternative card for horizontal scroll rows
-export const ProductCardCompact: React.FC<{ product: ProductMatch; onPress?: () => void }> = ({
-  product,
-  onPress,
-}) => {
-  const config = TIER_CONFIG[product.matchTier];
-
-  return (
-    <Pressable
-      style={[styles.compactCard, { borderColor: config.borderColor }]}
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onPress?.();
-        openShopUrl(product.shopUrl);
-      }}
-    >
-      {product.imageUrl ? (
-        <Image source={{ uri: product.imageUrl }} style={styles.compactImage} resizeMode="cover" />
-      ) : (
-        <View style={[styles.compactImage, { backgroundColor: product.color + '18' }]}>
-          <Text style={[styles.brandInitial, { color: product.color, fontSize: 20 }]}>
-            {(product.brand || 'S').charAt(0).toUpperCase()}
-          </Text>
-        </View>
-      )}
-      <View style={styles.compactInfo}>
-        <Text style={styles.compactBrand}>{product.brand}</Text>
-        <Text style={[styles.compactPrice, { color: config.accentColor }]}>{product.price}</Text>
-      </View>
-    </Pressable>
-  );
-};
-
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.card.bg,
@@ -307,29 +274,5 @@ const styles = StyleSheet.create({
   tryOnText: {
     ...typography.labelLarge,
     color: colors.text.secondary,
-  },
-  compactCard: {
-    width: 100,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    backgroundColor: colors.card.bg,
-    overflow: 'hidden',
-  },
-  compactImage: {
-    width: '100%',
-    height: 90,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  compactInfo: {
-    padding: 8,
-    gap: 2,
-  },
-  compactBrand: {
-    ...typography.caption,
-    color: colors.text.tertiary,
-  },
-  compactPrice: {
-    ...typography.labelLarge,
   },
 });
